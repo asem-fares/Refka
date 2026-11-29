@@ -1,7 +1,8 @@
 // Owner console end to end test. Runs the whole journey in English and in Arabic at 390x844.
 //   node app/owner/tests/e2e.js            against the local dev server (http://localhost:54321, see dev/READY)
 //   RF_MOCK=1 RF_BASE=http://localhost:8099 node app/owner/tests/e2e.js   no backend: window.rf is replaced by tests/mock-api.js
-// CDN libraries are served from tests/vendor (same pinned versions) so the test also runs without internet.
+// v1.1 journey (staff, money, attendance, claims, location, password reset) runs at 390x844 and 1366x768.
+// Scripts and fonts are self-hosted (app/vendor, assets/fonts): the test fails if the page asks any other host.
 const { chromium } = require('playwright');
 const fs = require('fs');
 const path = require('path');
@@ -10,7 +11,6 @@ const BASE = process.env.RF_BASE || 'http://localhost:54321';
 const MOCK = !!process.env.RF_MOCK;
 const SHOTS = process.env.RF_SHOTS || '';
 const ATLAS = { email: 'owner@atlas.test', password: 'atlas1234' };
-const V = f => fs.readFileSync(path.join(__dirname, 'vendor', f), 'utf8');
 const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAgAAAAICAIAAABLbSncAAAAFklEQVR4nGNkaGDACpiwC48sCWoAABFtAI8WMZq5AAAAAElFTkSuQmCC', 'base64');
 const stamp = Date.now().toString(36);
 const iso = n => new Date(Date.now() + n * 864e5).toISOString().slice(0, 10);
@@ -20,12 +20,12 @@ const TXT = {
   ar: { owner: 'هاني تجربة', gym: 'Power Zone', gymAr: 'باور زون', m1: 'أحمد علي', m2: 'منى سمير', m3: 'طارق فتحي', m4: 'نور عماد' },
 };
 
-async function runLang(browser, lang) {
-  const L = TXT[lang], log = m => console.log(`[${lang}] ${m}`);
-  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, locale: lang === 'ar' ? 'ar-EG' : 'en-US', permissions: ['clipboard-read', 'clipboard-write'] });
-  await ctx.route('https://cdn.jsdelivr.net/**/supabase.js', r => r.fulfill({ contentType: 'application/javascript', body: V('supabase.js') }));
-  await ctx.route('https://cdnjs.cloudflare.com/**/qrcode.min.js', r => r.fulfill({ contentType: 'application/javascript', body: V('qrcode.js') }));
-  await ctx.route('https://fonts.googleapis.com/**', r => r.fulfill({ contentType: 'text/css', body: '' }));
+// Shared by both journeys: console/page errors, other hosts, and the per screen layout and language checks.
+async function kit(browser, lang, L, viewport, extra) {
+  const log = m => console.log(`[${lang} ${viewport.width}] ${m}`);
+  const ctx = await browser.newContext(Object.assign({ viewport, locale: lang === 'ar' ? 'ar-EG' : 'en-US', permissions: ['clipboard-read', 'clipboard-write'] }, extra || {}));
+  const origin = new URL(BASE).origin, foreign = [];
+  await ctx.route('**/*', r => { const u = new URL(r.request().url()); if (u.origin !== origin && !/^(data|blob):/.test(u.protocol)) { foreign.push(u.href); return r.abort(); } return r.fallback(); });
   if (MOCK) await ctx.route('**/app/lib/api.js', r => r.fulfill({ contentType: 'application/javascript', body: fs.readFileSync(path.join(__dirname, 'mock-api.js'), 'utf8') }));
   const page = await ctx.newPage();
   const problems = []; let allowHttp = false; const known = new Set(Object.values(L));
@@ -38,7 +38,6 @@ async function runLang(browser, lang) {
   });
   const expectFail = async fn => { allowHttp = true; try { await fn(); await page.waitForTimeout(150); } finally { allowHttp = false; } };
   const must = (ok, msg) => { if (!ok) throw new Error(msg); };
-  const screen = async name => { await page.waitForSelector(`main[data-screen="${name}"]`, { timeout: 15000 }); await page.waitForTimeout(120); await check(name); };
   const rpc = (name, args) => page.evaluate(([n, a]) => window.rf.rpc(n, a), [name, args || {}]);
   const learn = v => { if (typeof v === 'string') { if (v.length > 1) known.add(v); } else if (v && typeof v === 'object') Object.values(v).forEach(learn); };
   let shot = 0;
@@ -59,7 +58,7 @@ async function runLang(browser, lang) {
       }
       const c = document.createElement('div');
       for (const id of ['app', 'layer']) c.appendChild(document.getElementById(id).cloneNode(true));
-      c.querySelectorAll('input,textarea,code,.ltr,.plink,.pw,[lang],script').forEach(x => x.remove());
+      c.querySelectorAll('input,textarea,code,.ltr,.plink,.pw,[lang],script,title').forEach(x => x.remove());
       return { over: document.documentElement.scrollWidth - vw, out: out.slice(0, 5), small: small.slice(0, 5), text: c.textContent, dir: document.documentElement.dir, lang: document.documentElement.lang };
     });
     must(r.lang === lang && r.dir === (lang === 'ar' ? 'rtl' : 'ltr'), `${name}: wrong lang/dir ${r.lang}/${r.dir}`);
@@ -74,11 +73,19 @@ async function runLang(browser, lang) {
     must(!/[—–]/.test(text), `${name}: dash in copy`);
     must(!/\b[a-z]+_[a-z_0-9]+\b/.test(text), `${name}: raw key in copy: ${(text.match(/\b[a-z]+_[a-z_0-9]+\b/) || [])[0]}`);
     must(!problems.length, `${name}: ${problems.join(' ; ')}`);
-    if (SHOTS) await page.screenshot({ path: path.join(SHOTS, `${lang}-${String(++shot).padStart(2, '0')}-${name}.png`), fullPage: true });
+    must(!foreign.length, `${name}: asked another host: ${foreign.slice(0, 3).join(' ')}`);
+    if (SHOTS) await page.screenshot({ path: path.join(SHOTS, `${lang}-${viewport.width}-${String(++shot).padStart(2, '0')}-${name}.png`), fullPage: true });
   }
-  const next = () => page.click('[data-act="next"]');
+  const screen = async name => { await page.waitForSelector(`main[data-screen="${name}"]`, { timeout: 15000 }); await page.waitForTimeout(120); await check(name); };
   const errShown = async sel => { await page.waitForFunction(s => [...document.querySelectorAll(s)].some(e => e.textContent.trim()), sel, { timeout: 8000 }); };
   const toast = async () => { await page.waitForSelector('#layer .toast', { timeout: 8000 }); };
+  return { ctx, page, log, problems, known, expectFail, must, rpc, learn, check, screen, errShown, toast, foreign };
+}
+
+async function runLang(browser, lang) {
+  const L = TXT[lang];
+  const { ctx, page, log, problems, known, expectFail, must, rpc, learn, check, screen, errShown, toast } = await kit(browser, lang, L, { width: 390, height: 844 });
+  const next = () => page.click('[data-act="next"]');
   const tab = async name => { await page.click(`.tabs [data-tab="${name}"]`); await screen(name); };
   const signOut = async () => {
     await tab('settings'); await page.click('[data-act="signout"]'); await page.click('#layer .sheet .btn.danger'); await screen('signin');

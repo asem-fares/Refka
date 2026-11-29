@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#0D6B6E">
+<!-- Keep in step with app/config.js: connect-src must allow the Supabase project URL. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data: blob:; media-src 'self' blob: mediastream:; connect-src 'self' https://*.supabase.co wss://*.supabase.co http://localhost:54321 http://127.0.0.1:54321; worker-src 'self'; manifest-src 'self'; base-uri 'self'; form-action 'self'; object-src 'none'">
+<title>Refka Desk</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="../../assets/icons/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="../../assets/icons/refka-apple-touch-180.png">
+<link rel="stylesheet" href="../../assets/css/fonts.css">
+<link rel="stylesheet" href="desk.css">
+</head>
+<body>
+<div id="app"><div class="boot" role="status" aria-label="Refka"><span class="spin big"></span></div></div>
+<div id="layer"></div>
+<div id="toasts" aria-live="polite"></div>
+<div id="update" class="update" hidden></div>
+<div id="print"></div>
+<noscript><p style="padding:24px;font-family:system-ui">The desk needs JavaScript. الاستقبال محتاج JavaScript عشان يشتغل.</p></noscript>
+<script src="../vendor/supabase.js"></script>
+<script src="../config.js"></script>
+<script src="../lib/api.js"></script>
+<script src="../vendor/qrcode.js"></script>
+<script src="../vendor/jsQR.js"></script>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>

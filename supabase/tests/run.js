@@ -231,14 +231,29 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   await rejects('join with birth year making him 5 -> bad_input', join('g2', 'alpha', 'Guest Two', 'm', year - 5), 'bad_input');
   await rejects('join with gender "x" -> bad_input', join('g2', 'alpha', 'Guest Two', 'x', 1998), 'bad_input');
   await rejects('join with 1 char name -> bad_input', join('g2', 'alpha', 'G', 'm', 1998), 'bad_input');
+  // v1.1 (F1): a listed phone no longer activates directly. It becomes 'pending' until the gym confirms it is him.
+  const pendingIds = {};
   for (const [k, , name, g, y] of ppl) {
     const r = await ok(`${k} joins alpha`, join(k, 'alpha', name, g, y));
     const guest = /^g[0-9]$/.test(k);
-    check(`${k} ${guest ? 'is a guest (not matched)' : 'is matched and active'}`, r && r.matched === !guest && r.membership.status === (guest ? 'guest' : 'active'), r);
+    check(`${k} ${guest ? 'is a guest (not matched)' : 'is pending (listed phone, F1)'}`, r && r.matched === false && r.membership.status === (guest ? 'guest' : 'pending') && r.pending === !guest, r);
+    if (!guest && r) pendingIds[k] = r.membership.id;
+  }
+  const ohP = await as('oA', 'owner_home');
+  check('owner_home lists the 10 pending identity claims', ohP.needs.filter(n => n.k === 'pending').length === 10, ohP.needs.map(n => n.k));
+  const mhPend = await as('m1', 'member_home', { p_gym: 'alpha' });
+  check('pending member_home: status pending, no qr, no social', mhPend.membership.status === 'pending' && mhPend.membership.pending === true && mhPend.qr === null && mhPend.social === false, mhPend.membership);
+  await rejects('pending member cannot list people -> not_member', as('m1', 'people', { p_gym: 'alpha', p_q: '' }), 'not_member');
+  for (const k of Object.keys(pendingIds)) {
+    const d = await ok(`owner confirms ${k}'s claim`, as('oA', 'owner_decide_pending', { p_membership_id: pendingIds[k], p_ok: true }));
+    check(`${k} is active after the confirmation`, d && d.status === 'active');
   }
   const again = await join('m1', 'alpha', 'Changed Name', 'f', 1980);
   check('joining again is idempotent and does not change name or gender', again.matched === true && (await as('m1', 'me')).profile.name === 'Member One' && (await as('m1', 'me')).profile.gender === 'm');
-  for (const [k, n, g] of [['b1', 'Bravo One', 'm'], ['b2', 'Bravo Two', 'f'], ['b3', 'Bravo Three', 'm'], ['bg', 'Bravo Guest', 'm']]) await join(k, 'bravo', n, g, 1990);
+  for (const [k, n, g] of [['b1', 'Bravo One', 'm'], ['b2', 'Bravo Two', 'f'], ['b3', 'Bravo Three', 'm'], ['bg', 'Bravo Guest', 'm']]) {
+    const r = await join(k, 'bravo', n, g, 1990);
+    if (r.membership.status === 'pending') await as('oB', 'owner_decide_pending', { p_membership_id: r.membership.id, p_ok: true });
+  }
   const meW3 = await as('w3', 'me');
   check("gym's gender record wins over the typed one", meW3.profile.gender === 'f', meW3.profile);
   const meM1 = await as('m1', 'me');
@@ -264,7 +279,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   const dg1 = await ok('owner accepts guest g1 with 1 month', as('oA', 'owner_decide_guest', { p_membership_id: mid('g1'), p_ok: true, p_package_id: p1.id, p_ends: null }));
   check('accepted guest ends today + 1 month', dg1 && dg1.ends === await addMonths(today, 1), dg1);
   mhG = await as('g1', 'member_home', { p_gym: 'alpha' });
-  check('accepted guest is active and gets a QR', mhG.membership.status === 'active' && mhG.qr && mhG.qr.token.startsWith('rf1.'));
+  check('accepted guest is active and gets a QR (v1.1: rf2 token + 6 digit code)', mhG.membership.status === 'active' && mhG.qr && mhG.qr.token.startsWith('rf2.') && /^\d{6}$/.test(mhG.qr.code));
   await ok('owner rejects guest g2', as('oA', 'owner_decide_guest', { p_membership_id: mid('g2'), p_ok: false }));
   await rejects('rejected guest has no membership -> not_member', as('g2', 'member_home', { p_gym: 'alpha' }), 'not_member');
   await rejects('decide_guest on an active member -> not_found', as('oA', 'owner_decide_guest', { p_membership_id: mid('m1'), p_ok: false }), 'not_found');
@@ -276,8 +291,9 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   // ================================================================== 4. visibility matrix
   console.log('\n# visibility matrix (people + feed)');
   const postId = {};
-  for (const k of ['m1', 'm2', 'w1', 'w2', 'w3', 'k1', 'k2', 'n1', 'gr'])
+  for (const k of ['m1', 'm2', 'w1', 'w2', 'w3', 'n1', 'gr'])
     postId[k] = (await as(k, 'post_create', { p_gym: 'alpha', p_body: 'post by ' + k, p_img: null })).post.id;
+  await rejects('minor cannot post (F7) -> not_allowed', as('k1', 'post_create', { p_gym: 'alpha', p_body: 'x', p_img: null }), 'not_allowed');
   await rejects('expired member cannot post -> not_member', as('ex', 'post_create', { p_gym: 'alpha', p_body: 'x', p_img: null }), 'not_member');
   await rejects('guest cannot post -> not_member', as('g3', 'post_create', { p_gym: 'alpha', p_body: 'x', p_img: null }), 'not_member');
   const matrix = [
@@ -286,11 +302,13 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     ['m1', 'w2', true, 'both vis all, cross on'], ['w2', 'm1', true, 'both vis all, cross on'],
     ['w1', 'w2', true, 'same gender'], ['w2', 'w1', true, 'same gender, target vis gender'], ['w1', 'w3', true, 'same gender'],
     ['m1', 'n1', false, 'target vis none'], ['n1', 'm1', true, 'viewer vis none still sees'],
-    ['m1', 'k1', false, 'adult -> minor'], ['k1', 'm1', false, 'minor -> adult'], ['k1', 'k2', true, 'minor -> minor'], ['w2', 'k1', false, 'adult woman -> minor'],
+    ['m1', 'k1', false, 'adult -> minor'], ['k1', 'm1', false, 'minor -> adult'], ['k1', 'k2', false, 'minor -> minor (v1.1: minors have no social)'], ['w2', 'k1', false, 'adult woman -> minor'],
     ['m1', 'gr', true, 'expired 3 days (grace)'], ['gr', 'm1', true, 'grace viewer'],
     ['m1', 'ex', false, 'expired 10 days'], ['m1', 'g3', false, 'guest'], ['m1', 'b1', false, 'other gym'],
   ];
+  const minorKeys = new Set(['k1', 'k2']);
   for (const [v, t, exp, why] of matrix) {
+    if (minorKeys.has(v)) { await rejects(`people: minor ${v} -> not_allowed (${why})`, as(v, 'people', { p_gym: 'alpha', p_q: '' }), 'not_allowed'); continue; }
     check(`people: ${v} ${exp ? 'sees' : 'does not see'} ${t} (${why})`, (await sees(v, t)) === exp);
     if (postId[t]) check(`feed: ${v} ${exp ? 'sees' : 'does not see'} post of ${t} (${why})`, has(await feed(v), postId[t]) === exp);
   }
@@ -319,13 +337,19 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   const secretA = (await one(`select qr_secret from gyms where slug = 'alpha'`)).qr_secret;
   const secretB = (await one(`select qr_secret from gyms where slug = 'bravo'`)).qr_secret;
   const tok = (secret, m, b) => `rf1.${m}.${b}.` + crypto.createHmac('sha256', secret).update(m + '.' + b).digest('hex').slice(0, 32);
+  // v1.1 reference implementation (what the desk does offline): day key, rf2 token, 6 digit code
+  const cairoDay = sec => new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Cairo', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(sec * 1000));
+  const dayKey = (secret, d) => crypto.createHmac('sha256', secret).update('day:' + d).digest('hex');
+  const sig2 = (secret, m, b) => crypto.createHmac('sha256', Buffer.from(dayKey(secret, cairoDay(b * 60)), 'hex')).update(m + ':' + b).digest('hex').slice(0, 32);
+  const tok2 = (secret, m, b) => `rf2.${m}.${b}.` + sig2(secret, m, b);
+  const code2 = (secret, m, b) => String(parseInt(sig2(secret, m, b).slice(0, 8), 16) % 1000000).padStart(6, '0');
   const nowEpoch = async () => Number((await one(`select extract(epoch from clock_timestamp()) as e`)).e);
   if ((await nowEpoch()) % 60 > 40) await sleep((62 - (await nowEpoch()) % 60) * 1000);  // keep the sequence inside one minute
   const b = Math.floor((await nowEpoch()) / 60);
   const mh2 = await as('m2', 'member_home', { p_gym: 'alpha' });
   const mid2 = mh2.membership.id;
-  check('member_home QR token shape', /^rf1\.[0-9a-f-]{36}\.\d+\.[0-9a-f]{32}$/.test(mh2.qr.token), mh2.qr);
-  check('member_home QR is the current bucket, signed with the gym secret', mh2.qr.token === tok(secretA, mid2, b));
+  check('member_home QR token shape (v1.1: rf2)', /^rf2\.[0-9a-f-]{36}\.\d+\.[0-9a-f]{32}$/.test(mh2.qr.token), mh2.qr);
+  check('member_home QR is the current bucket, signed with the day key', mh2.qr.token === tok2(secretA, mid2, b) && mh2.qr.code === code2(secretA, mid2, b), mh2.qr);
   const cnt = async m => Number((await one(`select count(*) as n from checkins where membership_id = $1`, [m])).n);
   const scan = (o, t) => as(o, 'owner_scan', { p_token: t });
   let sc = await ok('scan previous-bucket token', scan('oA', tok(secretA, mid2, b - 1)));
@@ -455,17 +479,16 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   check('cancelled request gone from incoming', !has((await as('w2', 'requests_list', { p_gym: 'alpha' })).incoming, r3.request.id));
   let sent = 0;
   for (let i = 0; i < 5; i++) {
-    try { const r = await send('k1', 'k2'); sent++; await as('k1', 'request_cancel', { p_id: r.request.id }); } catch (e) { /* counted below */ }
+    try { const r = await send('gr', 'g1'); sent++; await as('gr', 'request_cancel', { p_id: r.request.id }); } catch (e) { /* counted below */ }
   }
   check('5 requests a day go through (send + cancel)', sent === 5);
-  await rejects('6th request in a day -> limit', send('k1', 'k2'), 'limit');
-  await sql(`update requests set created_at = created_at - interval '1 day' where from_user = $1`, [U.k1.id]);
-  const rK = await ok('next day the limit resets', send('k1', 'k2'));
-  check('minor sees request from minor', has((await as('k2', 'requests_list', { p_gym: 'alpha' })).incoming, rK && rK.request.id));
-  await sql(`update profiles set birth_year = 1990 where user_id = $1`, [U.k1.id]);
-  check('requests_list: incoming from an adult hidden from a minor', !has((await as('k2', 'requests_list', { p_gym: 'alpha' })).incoming, rK && rK.request.id));
-  check('people: minor does not see the adult', !(await sees('k2', 'k1')));
-  await sql(`update profiles set birth_year = $2 where user_id = $1`, [U.k1.id, year - 15]);
+  await rejects('6th request in a day -> limit', send('gr', 'g1'), 'limit');
+  await sql(`update requests set created_at = created_at - interval '1 day' where from_user = $1`, [U.gr.id]);
+  const rK = await ok('next day the limit resets', send('gr', 'g1'));
+  check('the request reaches the adult', has((await as('g1', 'requests_list', { p_gym: 'alpha' })).incoming, rK && rK.request.id));
+  await as('gr', 'request_cancel', { p_id: rK.request.id });
+  await rejects('minor cannot send a request (F7) -> not_allowed', send('k1', 'k2'), 'not_allowed');
+  await rejects('minor has no requests_list (F7) -> not_allowed', as('k2', 'requests_list', { p_gym: 'alpha' }), 'not_allowed');
 
   const r4 = await ok('m2 -> w2 request again (after cancel)', send('m2', 'w2'));
   const acc4 = await ok('w2 accepts', as('w2', 'request_respond', { p_id: r4.request.id, p_accept: true }));
@@ -671,13 +694,21 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   check("B's payment, guest and report untouched", ohB.needs.some(n => n.id === payB) && ohB.needs.some(n => n.id === bgMid) && ohB.needs.some(n => n.id === reportB));
   check("B's package untouched", (await as('oB', 'owner_get_gym')).packages[0].price === 900);
 
+  // ================================================================== 10b. v1.1
+  const V11_FNS = ['owner_update_member', 'owner_decide_pending', 'owner_money', 'staff_list', 'staff_upsert', 'staff_remove',
+    'staff_reset_device', 'staff_me', 'gym_staff_public', 'desk_snapshot', 'desk_sync', 'close_day', 'desk_reset_pin', 'staff_clock',
+    'attendance_report', 'attendance_today', 'attendance_edit', 'workout_save', 'workouts_list', 'exercise_bests',
+    'trainer_link_request', 'trainer_link_invite', 'trainer_link_respond', 'trainer_clients', 'delete_my_account'];
+  //@@V11@@
+
   // ================================================================== 11. access control
   console.log('\n# access control');
   const AUTH_FNS = ['owner_create_gym', 'owner_get_gym', 'owner_update_gym', 'owner_upsert_package', 'owner_delete_package',
     'owner_import_members', 'owner_go_live', 'owner_home', 'owner_members', 'owner_decide_payment', 'owner_decide_guest',
     'owner_decide_post', 'owner_resolve_report', 'owner_scan', 'owner_checkin', 'me', 'member_join', 'update_profile',
     'member_home', 'member_renew', 'people', 'request_send', 'request_respond', 'request_cancel', 'requests_list',
-    'refkas_list', 'refka_end', 'chat_list', 'chat_send', 'block_user', 'report', 'feed', 'post_create', 'post_respect', 'post_delete'];
+    'refkas_list', 'refka_end', 'chat_list', 'chat_send', 'block_user', 'report', 'feed', 'post_create', 'post_respect', 'post_delete',
+    ...V11_FNS];
   const fns = await sql(`select p.proname, p.oid::regprocedure::text as sig, p.prosecdef, p.proconfig, p.provolatile, p.prosrc,
       has_function_privilege('anon', p.oid, 'execute') as anon, has_function_privilege('authenticated', p.oid, 'execute') as auth
     from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname = 'public'`);
@@ -702,7 +733,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   const tables = await sql(`select c.relname, c.relrowsecurity,
       (select a.attname from pg_attribute a where a.attrelid = c.oid and a.attnum > 0 and not a.attisdropped order by a.attnum limit 1) as col
     from pg_class c join pg_namespace n on n.oid = c.relnamespace where n.nspname = 'public' and c.relkind in ('r', 'p', 'v', 'm') order by 1`);
-  check('14 public tables', tables.length === 14, tables.map(t => t.relname));
+  check('23 public tables (14 of v1 + 9 of v1.1)', tables.length === 23, tables.map(t => t.relname));
   for (const t of tables) {
     check(`${t.relname}: RLS enabled`, t.relrowsecurity === true);
     for (const role of ['anon', 'authenticated']) {

@@ -34,8 +34,9 @@ function socialLoad(box, fetcher, paint) {
   if (isGuest()) return fill(box, gate(t('gateGuest', { g: gymName() })));
   return load(box, async () => {
     try { return { ok: await fetcher() }; }
-    catch (e) { if (e && e.code === 'not_member') return { gate: true }; throw e; }
+    catch (e) { if (e && e.code === 'not_member') return { gate: true }; if (e && e.code === 'not_allowed') return { off: true }; throw e; }
   }, r => {
+    if (r.off) return fill(box, gate(t('gateSocialOff'), 'info'));
     if (r.gate) return fill(box, gate(t('gateExpired')), btn(t('renew'), () => push('renew'), 'gold wide'));
     paint(r.ok);
   });

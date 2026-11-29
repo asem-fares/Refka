@@ -205,3 +205,102 @@ textarea.in{resize:none;line-height:1.45}
 .opt.sel .rd{border-color:var(--gt)}
 .opt.sel .rd::after{content:"";width:10px;height:10px;border-radius:50%;background:var(--gt)}
 .opt.busy{opacity:.6;pointer-events:none}
+
+/* ---------- v1.1: native feel ---------- */
+button,.btn,.ch,.tile,.li,.tabs button{touch-action:manipulation;-webkit-user-select:none;user-select:none}
+.scr,.entry,.sheet{overscroll-behavior:contain}
+img{-webkit-user-drag:none}
+.offbar{flex:0 0 auto;display:flex;align-items:center;justify-content:center;gap:8px;background:var(--warnc);color:#1A1205;font-size:13px;font-weight:700;padding:8px 14px;text-align:center}
+.offbar:first-child{padding-top:calc(8px + env(safe-area-inset-top,0px))}
+.offbar svg{flex:0 0 auto}
+
+/* pending identity, member number, 6-digit code */
+.pend{gap:12px}
+.pend.big{padding:18px}
+.pend h2{font:800 18px var(--display);overflow-wrap:anywhere}
+[dir=rtl] .pend h2{font-family:var(--ar)}
+.pend h2.big{font-size:22px}
+.bigic.sm{width:48px;height:48px;border-radius:14px;flex:0 0 auto}
+.bigic.bad{color:var(--bad)}
+.idrows{display:flex;flex-direction:column;gap:8px;background:var(--mcard2);border-radius:12px;padding:12px}
+.idrows>div{display:flex;justify-content:space-between;align-items:baseline;gap:10px;flex-wrap:wrap}
+.idrows b{font-size:18px;overflow-wrap:anywhere}
+#pendno{font:800 26px var(--display);letter-spacing:.06em}
+.memno{display:flex;align-items:baseline;gap:8px}
+.memno b{font:800 20px var(--display);letter-spacing:.06em;font-variant-numeric:tabular-nums}
+.qrcode{display:flex;flex-direction:column;align-items:center;gap:2px}
+.qrcode b{font:800 40px/1.1 var(--display);letter-spacing:.12em;font-variant-numeric:tabular-nums;direction:ltr}
+
+/* install helper */
+.inst .appic{width:48px;height:48px;border-radius:12px;overflow:hidden;flex:0 0 auto}
+.inst .appic img{width:100%;height:100%;display:block}
+.steps{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
+.steps li{display:flex;align-items:center;gap:10px;background:var(--mcard2);border-radius:12px;padding:10px 12px;font-size:14px}
+.stepn{width:26px;height:26px;border-radius:50%;background:var(--g);color:var(--gon);display:grid;place-items:center;font-weight:800;font-size:13px;flex:0 0 auto}
+.stepic{color:var(--gt);flex:0 0 auto;display:grid;place-items:center}
+
+/* onboarding + answers */
+.obtop{min-height:44px}
+.dots{display:flex;gap:8px;align-items:center}
+.dots span{width:9px;height:9px;border-radius:5px;background:var(--mline);transition:width .2s}
+.dots span.on{width:26px;background:var(--gt)}
+.dots span.done{background:color-mix(in srgb,var(--gt) 55%,var(--mline))}
+.q{gap:10px}
+.q>.lbl{font:700 15px var(--body)}
+[dir=rtl] .q>.lbl{font-family:var(--ar)}
+.tiles{display:grid;grid-template-columns:1fr;gap:8px}
+.tiles.c2{grid-template-columns:1fr 1fr}
+.tiles.c3{grid-template-columns:repeat(3,1fr)}
+.tiles.c7{grid-template-columns:repeat(7,1fr);gap:5px}
+.tile{border:1.5px solid var(--mline);background:var(--mcard);border-radius:14px;min-height:54px;padding:10px 8px;font-weight:700;font-size:14.5px;cursor:pointer;color:var(--mfg);text-align:center;line-height:1.25;min-width:0;overflow-wrap:anywhere}
+.tiles.c7 .tile{padding:8px 0;font-size:17px;min-height:50px;min-width:44px}
+.tile.on{background:var(--g);border-color:var(--g);color:var(--gon)}
+.obnav{position:sticky;bottom:0;background:var(--mbg);padding-top:8px}
+.private{border-style:dashed}
+.privnote{display:flex;align-items:center;gap:8px;color:var(--okc);font-size:14px}
+.privnote svg{flex:0 0 auto}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+
+/* delete account */
+.delb{color:var(--bad);align-self:center}
+.bul{margin:0;padding-inline-start:20px;display:flex;flex-direction:column;gap:4px;font-size:14px}
+.btn.danger.solid{background:var(--bad);color:#fff;border:0}
+
+/* lists of people and lifts */
+.card.list{gap:0;padding-block:4px}
+.card.list>.row{padding:8px 0;border-bottom:1px solid var(--mline);min-height:56px}
+.card.list>.row:last-child,.card.list>.li:last-child{border-bottom:0}
+.li .ic.gold,.row .ic.gold{color:color-mix(in srgb,var(--g2) 80%,var(--mfg))}
+.row>.ic{width:36px;height:36px;border-radius:11px;background:var(--mcard2);display:grid;place-items:center;flex:0 0 auto}
+.bestv{font-variant-numeric:tabular-nums;white-space:nowrap}
+.shift{gap:4px}
+
+/* train */
+.trainhero{gap:10px}
+.btn.big{min-height:56px;font-size:16px;border-radius:14px}
+button.card.wk{gap:6px}
+.wkd{gap:6px;padding:12px}
+.linkask{gap:0}
+.linkask .row{width:100%}
+.logscr{padding-bottom:16px}
+.logtop{justify-content:space-between}
+.logtop .tag{font-size:12.5px;padding:5px 10px}
+.logfoot{flex:0 0 auto;padding:8px 14px calc(10px + env(safe-area-inset-bottom,0px));border-top:1px solid var(--mline);background:var(--mbg)}
+.logfoot .err:not(:empty){margin-bottom:6px}
+.excard{gap:8px}
+.sets{gap:6px}
+.sethead,.setrow{display:grid;grid-template-columns:44px 1fr 1fr;gap:6px;align-items:center}
+.setrow.t{grid-template-columns:44px 1fr}
+.sethead{font-size:11.5px;color:var(--mmut);font-weight:700;text-align:center;text-transform:uppercase;letter-spacing:.04em}
+[dir=rtl] .sethead{letter-spacing:0}
+.sethead span:first-child{text-align:center}
+.setn{width:44px;height:48px;border-radius:12px;border:1.5px solid var(--mline);background:var(--mcard2);font-weight:800;cursor:pointer;display:grid;place-items:center;color:var(--mfg);padding:0}
+.setn.on{background:var(--okc);border-color:var(--okc);color:#06140d}
+.step{display:flex;align-items:stretch;background:var(--mcard2);border:1px solid var(--mline);border-radius:12px;overflow:hidden;min-width:0;height:48px}
+.step .sb{width:44px;flex:0 0 44px;border:0;background:transparent;color:var(--gt);cursor:pointer;display:grid;place-items:center;padding:0}
+.step .sb:active{background:var(--mline)}
+.step .stepin{flex:1;min-width:44px;width:44px;border:0;border-radius:0;background:transparent;text-align:center!important;font:800 18px var(--display);padding:0;min-height:0;letter-spacing:0;box-shadow:none}
+.sheet.tall{height:88%}
+.exlist{gap:8px}
+.exli{min-height:52px}
+.exli .ic{width:32px;height:32px}

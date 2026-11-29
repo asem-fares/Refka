@@ -5,6 +5,7 @@
 const { execFileSync } = require('child_process');
 const path = require('path');
 const C = require('./common');
+const { seedEgo, printEgo } = require('./seed-ego');
 
 const PIN = '123456';
 const img = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==';
@@ -72,7 +73,9 @@ const img = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJA
   ];
   for (const [key, phone, name, gender, year, patch] of joined) {
     await memberUser(key, phone);
-    await as(key, 'member_join', { p_slug: 'atlas', p_name: name, p_gender: gender, p_birth_year: year });
+    const j = await as(key, 'member_join', { p_slug: 'atlas', p_name: name, p_gender: gender, p_birth_year: year });
+    // v1.1 (F1): a listed phone waits for the gym to confirm it is him; the seeded ones are confirmed
+    if (j.membership.status === 'pending') await as('owner', 'owner_decide_pending', { p_membership_id: j.membership.id, p_ok: true });
     await as(key, 'update_profile', { p_patch: patch });
   }
   // a guest: joined, but his phone is not on the gym's list -> owner sees a "guest" need
@@ -129,6 +132,7 @@ const img = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJA
     select m.gym_id, m.id, now() - (d || ' days')::interval - interval '5 hours', 'qr'
     from memberships m cross join generate_series(1, 6) d
     where m.status = 'active' and (hashtext(m.id::text || d::text) % 3) <> 0`);
+  const ego = await seedEgo(pool, user, users, as, memberUser);
   await pool.end();
 
   console.log('\nSeeded "Atlas Gym"  ->  http://localhost:54321/app/?g=atlas   (owner console: http://localhost:54321/app/owner/)');
@@ -139,6 +143,8 @@ const img = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJA
   console.log('  01000000021  Hazem Guest    m  (guest, waits for the owner)');
   console.log('On the list, not joined yet (sign up with any 6 digit PIN): 01000000008 .. 01000000014');
   console.log('Not on the list (joins as guest): any other phone, e.g. 01000000099');
+  printEgo(ego);
 })().catch(e => { console.error('seed failed:', e.body || e); process.exit(1); });
+
 
 function daysFromNow(n) { const d = new Date(Date.now() + n * 86400000); return d.toISOString().slice(0, 10); }
