@@ -47,13 +47,17 @@ export function membersScreen(main) {
 }
 
 // ---------------------------------------------------------------- member sheet
+let openMember = null;
+/** The member whose sheet is open (F4 renews him). */
+export const sheetMemberId = () => openMember;
 export function memberSheet(id) {
   const m0 = member(id); if (!m0) return;
+  openMember = id;
   let box;
   const close = sheet(close => {
     box = h('div', { class: 'list' });
     return box;
-  }, { name: 'member', wide: true, onClose: () => off() });
+  }, { name: 'member', wide: true, onClose: () => { off(); if (openMember === id) openMember = null; } });
   const paint = () => {
     const m = member(id); if (!m || !box) return;
     const st = standing(m), left = daysLeft(m.ends), pk = packageById(m.package_id), err = h('div', { class: 'err', role: 'alert' });

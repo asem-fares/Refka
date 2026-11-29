@@ -2507,9 +2507,11 @@ drop function if exists public.owner_scan(text);
 
 create or replace function public.rf_perm_subset(p_a jsonb, p_b jsonb) returns boolean
 language sql immutable security definer set search_path = public, extensions, pg_temp as $$
-  -- every flag that is true in p_a is also true in p_b
+  -- every flag that is true in p_a is also true in p_b. "train" is ignored: it only lets a trainer log workouts for
+  -- clients who linked him, so HR may hand it out without holding it
   select not exists (select 1 from jsonb_each(coalesce(p_a, '{}'::jsonb)) e
-                     where e.value = 'true'::jsonb and coalesce(p_b -> e.key, 'false'::jsonb) <> 'true'::jsonb)
+                     where e.key <> 'train' and e.value = 'true'::jsonb
+                       and coalesce(p_b -> e.key, 'false'::jsonb) <> 'true'::jsonb)
 $$;
 
 create or replace function public.rf_staff_json(s public.staff) returns jsonb
@@ -4609,20 +4611,23 @@ begin
   g := rf_gym(p_gym);
   v_user := coalesce(p_user, rf_uid());
   perform rf_workout_access(g, v_user);
-  return (select coalesce(jsonb_agg(jsonb_build_object('exercise', b.ex, 'kg', b.kg, 'reps', b.reps, 'day', b.day,
-            'est_1rm', round(b.kg * (1 + b.reps / 30.0), 1), 'sessions', b.n) order by lower(b.ex)), '[]'::jsonb)
-    from (
-      select distinct on (lower(i ->> 'exercise')) i ->> 'exercise' as ex, (st ->> 'kg')::numeric as kg,
-             coalesce((st ->> 'reps')::int, 0) as reps, w.day,
-             count(distinct w.id) over (partition by lower(i ->> 'exercise')) as n
+  return (
+    with sets as (
+      select lower(i ->> 'exercise') as k, i ->> 'exercise' as ex, (st ->> 'kg')::numeric as kg,
+             coalesce((st ->> 'reps')::int, 0) as reps, w.day, w.id as wid
       from workouts w
       cross join lateral jsonb_array_elements(w.items) i
       cross join lateral jsonb_array_elements(i -> 'sets') st
       where w.gym_id = g.id and w.user_id = v_user
         and jsonb_typeof(st -> 'kg') = 'number' and coalesce((st ->> 'done')::boolean, true)
-        and coalesce((st ->> 'reps')::int, 0) > 0
-      order by lower(i ->> 'exercise'), (st ->> 'kg')::numeric desc, coalesce((st ->> 'reps')::int, 0) desc, w.day
-    ) b);
+        and coalesce((st ->> 'reps')::int, 0) > 0),
+    best as (
+      select distinct on (k) k, ex, kg, reps, day from sets order by k, kg desc, reps desc, day),
+    cnt as (
+      select k, count(distinct wid)::int as n from sets group by k)
+    select coalesce(jsonb_agg(jsonb_build_object('exercise', b.ex, 'kg', b.kg, 'reps', b.reps, 'day', b.day,
+             'est_1rm', round(b.kg * (1 + b.reps / 30.0), 1), 'sessions', c.n) order by b.k), '[]'::jsonb)
+    from best b join cnt c on c.k = b.k);
 end $$;
 
 -- ================================================================ trainer links (consent both ways)
@@ -4807,6 +4812,42 @@ end $$;
 drop trigger if exists rf_user_deleted on auth.users;
 create trigger rf_user_deleted before delete on auth.users
   for each row execute function public.rf_user_deleted_trg();
+
+-- ================================================================ renew (v1.1: a pending identity claim cannot pay yet)
+create or replace function public.member_renew(p_gym text, p_package_id uuid, p_method text, p_ref text)
+returns jsonb
+language plpgsql security definer set search_path = public, extensions, pg_temp as $$
+declare v_uid uuid; g gyms; m memberships; pk packages; v_ref text; pay payments;
+begin
+  v_uid := rf_uid();
+  g := rf_gym(p_gym);
+  select * into m from memberships where gym_id = g.id and user_id = v_uid for update;
+  if not found then raise exception 'not_member'; end if;
+  if m.status = 'pending' then raise exception 'pending_identity'; end if;
+  if g.status <> 'live' then raise exception 'not_found'; end if;
+  select * into pk from packages where id = p_package_id and gym_id = g.id and active and deleted_at is null;
+  if not found then raise exception 'not_found'; end if;
+
+  if p_method is null or p_method not in ('instapay', 'wallet', 'cash') then raise exception 'bad_input'; end if;
+  if (p_method = 'cash' and not coalesce((g.pay ->> 'cash') = 'true', false))
+     or (p_method in ('instapay', 'wallet') and coalesce(btrim(g.pay ->> p_method), '') = '') then
+    raise exception 'bad_input';
+  end if;
+  v_ref := rf_line(p_ref);
+  if v_ref is not null and char_length(v_ref) > 60 then raise exception 'bad_input'; end if;
+  if p_method <> 'cash' and (v_ref is null or char_length(v_ref) < 4) then raise exception 'bad_input'; end if;
+
+  if exists (select 1 from payments where membership_id = m.id and status = 'pending') then
+    raise exception 'pending_exists';
+  end if;
+  begin
+    insert into payments (gym_id, membership_id, package_id, amount, method, ref)
+    values (g.id, m.id, pk.id, rf_pkg_price(pk), p_method, v_ref) returning * into pay;
+  exception when unique_violation then raise exception 'pending_exists';
+  end;
+  return jsonb_build_object('payment', jsonb_build_object('id', pay.id, 'amount', pay.amount, 'method', pay.method,
+    'ref', pay.ref, 'status', pay.status, 'created_at', pay.created_at, 'package', rf_pkg_brief(pay.package_id)));
+end $$;
 
 -- ==================================================================== 0010_v11_grants.sql
 -- Who may call what, v1.1 (replaces the lists of 0004; same rules). Runs after every function exists.

@@ -535,20 +535,23 @@ begin
   g := rf_gym(p_gym);
   v_user := coalesce(p_user, rf_uid());
   perform rf_workout_access(g, v_user);
-  return (select coalesce(jsonb_agg(jsonb_build_object('exercise', b.ex, 'kg', b.kg, 'reps', b.reps, 'day', b.day,
-            'est_1rm', round(b.kg * (1 + b.reps / 30.0), 1), 'sessions', b.n) order by lower(b.ex)), '[]'::jsonb)
-    from (
-      select distinct on (lower(i ->> 'exercise')) i ->> 'exercise' as ex, (st ->> 'kg')::numeric as kg,
-             coalesce((st ->> 'reps')::int, 0) as reps, w.day,
-             count(distinct w.id) over (partition by lower(i ->> 'exercise')) as n
+  return (
+    with sets as (
+      select lower(i ->> 'exercise') as k, i ->> 'exercise' as ex, (st ->> 'kg')::numeric as kg,
+             coalesce((st ->> 'reps')::int, 0) as reps, w.day, w.id as wid
       from workouts w
       cross join lateral jsonb_array_elements(w.items) i
       cross join lateral jsonb_array_elements(i -> 'sets') st
       where w.gym_id = g.id and w.user_id = v_user
         and jsonb_typeof(st -> 'kg') = 'number' and coalesce((st ->> 'done')::boolean, true)
-        and coalesce((st ->> 'reps')::int, 0) > 0
-      order by lower(i ->> 'exercise'), (st ->> 'kg')::numeric desc, coalesce((st ->> 'reps')::int, 0) desc, w.day
-    ) b);
+        and coalesce((st ->> 'reps')::int, 0) > 0),
+    best as (
+      select distinct on (k) k, ex, kg, reps, day from sets order by k, kg desc, reps desc, day),
+    cnt as (
+      select k, count(distinct wid)::int as n from sets group by k)
+    select coalesce(jsonb_agg(jsonb_build_object('exercise', b.ex, 'kg', b.kg, 'reps', b.reps, 'day', b.day,
+             'est_1rm', round(b.kg * (1 + b.reps / 30.0), 1), 'sessions', c.n) order by b.k), '[]'::jsonb)
+    from best b join cnt c on c.k = b.k);
 end $$;
 
 -- ================================================================ trainer links (consent both ways)

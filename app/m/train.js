@@ -169,7 +169,8 @@ const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
 function stepper(label, value, step, max, onChange, cls) {
   const inp = h('input', { class: 'in num stepin', type: 'text', inputmode: 'decimal', value: kgText(value), 'aria-label': label, autocomplete: 'off' });
-  const set = v => { v = clamp(Math.round(num(v) / (step < 1 ? 0.25 : 1)) * (step < 1 ? 0.25 : 1), 0, max); inp.value = kgText(v); onChange(v); };
+  const grain = Number.isInteger(step) ? 1 : 0.25;     // kg go in quarter kilos (1.25 kg plates), reps and minutes whole
+  const set = v => { v = clamp(Math.round(num(v) / grain) * grain, 0, max); inp.value = kgText(v); onChange(v); };
   inp.addEventListener('change', () => set(inp.value.replace(',', '.')));
   inp.addEventListener('focus', () => inp.select());
   return h('div', { class: 'step ' + (cls || '') },
@@ -232,7 +233,9 @@ screens.log = (params) => ({
     const doSave = btn(t('saveW'), null, 'wide', { id: 'savew' });
     doSave.addEventListener('click', () => {
       err.textContent = '';
-      const items = d.items.map(it => ({ exercise: it.exercise, sets: it.sets.filter(s => num(s.reps) > 0 || num(s.kg) > 0).map(s => ({ kg: num(s.kg), reps: num(s.reps), done: s.done !== false })) })).filter(it => it.sets.length);
+      // ticking sets is optional: when nothing was ticked, every set counts as done (and as a best lift)
+      const ticked = d.items.some(it => it.sets.some(x => x.done === true));
+      const items = d.items.map(it => ({ exercise: it.exercise, sets: it.sets.filter(x => num(x.reps) > 0 || num(x.kg) > 0).map(x => ({ kg: num(x.kg), reps: num(x.reps), done: ticked ? x.done === true : true })) })).filter(it => it.sets.length);
       if (!items.length) { err.textContent = t('e_log'); return; }
       act(doSave, async () => {
         const p = { day: d.day, title: (d.title || '').trim() || null, note: (d.note || '').trim() || null, items };

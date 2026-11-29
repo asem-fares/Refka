@@ -1,15 +1,21 @@
 # Refka backend (Supabase)
 
-Everything the app needs lives in Postgres: 14 tables (RLS on, no policies, no table grants) and 36 RPC functions
+Everything the app needs lives in Postgres: 23 tables (RLS on, no policies, no table grants) and 61 RPC functions
 (`security definer`, `search_path = public, extensions, pg_temp`). The front ends only call `rpc()`. See
-`app/CONTRACT.md` for the API and its Deviations list.
+`app/CONTRACT.md` and `app/CONTRACT-v1.1.md` for the API and their Deviations lists.
 
 ```
 supabase/migrations/0001_schema.sql            tables, indexes, lock down
 supabase/migrations/0002_functions.sql         helpers, visibility rule, public + owner RPCs
 supabase/migrations/0003_member_functions.sql  member RPCs
-supabase/migrations/0004_grants.sql            who may execute what
-supabase/deploy.sql                            all four in one file (generated, do not edit)
+supabase/migrations/0004_grants.sql            who may execute what (v1)
+supabase/migrations/0005_v11_schema.sql        v1.1 tables, columns, member_no backfill
+supabase/migrations/0006_v11_helpers.sql       permissions (rf_gym_for), QR v2 / day keys, geofence, shifts, F7
+supabase/migrations/0007_v11_owner.sql         owner RPCs open to staff, staff, money, attendance reports
+supabase/migrations/0008_v11_desk.sql          desk snapshot / sync, close day, staff clock, PIN reset
+supabase/migrations/0009_v11_member.sql        F1, onboarding, workouts, trainer links, deletion (+ auth.users trigger)
+supabase/migrations/0010_v11_grants.sql        who may execute what (v1 + v1.1, last word)
+supabase/deploy.sql                            all migrations in one file (generated, do not edit)
 supabase/build-deploy.sh                       regenerates deploy.sql
 supabase/tests/local_prelude.sql               LOCAL ONLY: fakes auth.* and the roles on plain Postgres
 supabase/tests/run.js                          the test suite
@@ -21,7 +27,7 @@ supabase/tests/run.js                          the test suite
 2. Dashboard, SQL Editor, New query: paste all of `supabase/deploy.sql` and run it. It runs in one transaction.
    It is safe to run again later: tables use `if not exists`, functions `create or replace`, and grants are re-applied.
    Never run `tests/local_prelude.sql` on Supabase.
-3. Check: Table Editor shows the 14 tables with RLS enabled; Database, Functions lists the RPCs.
+3. Check: Table Editor shows the 23 tables with RLS enabled; Database, Functions lists the RPCs.
 4. Project Settings, API: copy the Project URL and the `anon` public key into `app/config.js`.
    Never put the `service_role` key in the front end.
 
@@ -51,7 +57,7 @@ the sign-up limit if a gym onboards many members at once.
 
 ```
 dev/db.sh start                 # local Postgres 16 on 127.0.0.1:55432
-node supabase/tests/run.js      # resets the database refka_test, runs about 950 checks, exit 1 on any failure
+node supabase/tests/run.js      # resets the database refka_test, runs about 1,970 checks, exit 1 on any failure
 node dev/seed.js                # resets the shared dev database refka with the demo gym (asks nobody, so warn people)
 node dev/server.js              # Supabase-compatible mock on :54321
 ```
@@ -66,7 +72,9 @@ and re-applies cleanly.
 
 - No proof of phone ownership: whoever signs up first with a phone's synthetic email owns that phone. The gym's list
   (or the owner's approval of a guest) is the only check. Members with a wrong account must be fixed by an admin.
-- PIN reset needs an admin (service role or dashboard: Authentication, Users, set a new password).
+- PIN reset: `desk_reset_pin` (desk staff) updates `auth.users.encrypted_password` from a security definer function owned by
+  postgres. It relies on postgres keeping UPDATE on `auth.users`; old sessions are not revoked.
+- Deleting a user in the dashboard runs the `rf_user_deleted` trigger (cleanup, memberships back to listed).
 - If a user changes his auth email before he has a profile, he could take an unclaimed phone. Keep "Secure email
   change" on, and do not offer an email change in the app.
 - The owner console shows members' phones by design. The member app never does.

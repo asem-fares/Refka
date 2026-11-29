@@ -189,7 +189,8 @@ async function runLang(browser, lang) {
   for (const n of [C.guestName, C.aName, C.newName, C.coach]) R.learn({ name: n });
   R.known.add('Trainer');
   // hook: the listed phone of this pass is unclaimed again (deleting a login purges it), so reruns need no reseed
-  await pool.query('delete from auth.users where email = $1', ['p2' + C.listed.slice(1) + '@m.refka.tech']);
+  await pool.query('delete from auth.users where email = $1', ['p2' + C.listed + '@m.refka.tech']);
+  await pool.query(`delete from payments where status = 'pending' and membership_id in (select id from memberships where phone = $1)`, ['+2' + C.listed]);
   // hook: the owner adds a trainer to the team (staff_upsert), phone on the staff list, no account yet
   const coachRow = await as(OWNER, 'staff_upsert', { p_gym: 'atlas', p: { name: C.coach, phone: '+2' + C.trainer, role_key: 'trainer', role_label: 'Trainer', role_label_ar: 'مدربة', gender: 'f' } });
   const coachId = coachRow.id || (coachRow.staff && coachRow.staff.id);
@@ -444,7 +445,9 @@ async function runLang(browser, lang) {
     await PA.page.click('.excard[data-ex="bench_press"] .setrow[data-set="1"] .kg .sb:last-child');
     await PA.page.click('.excard[data-ex="bench_press"] .setrow[data-set="1"] .reps .sb:first-child');
     await PA.page.click('.excard[data-ex="bench_press"] .setrow[data-set="0"] .setn');
-    must(await PA.page.inputValue('.excard[data-ex="bench_press"] .setrow[data-set="1"] .kg input') === '25', 'kg stepper did not add 2.5 twice');
+    await PA.page.click('.excard[data-ex="bench_press"] .setrow[data-set="1"] .setn');
+    must(await PA.page.locator('.excard[data-ex="bench_press"] .setn[aria-pressed="true"]').count() === 2, 'set done ticks do not toggle');
+    { const kv = await PA.page.inputValue('.excard[data-ex="bench_press"] .setrow[data-set="1"] .kg input'); must(kv === '25', 'kg stepper did not add 2.5 twice: ' + kv); }
     await PA.page.click('#addex'); await PA.sheet();
     await PA.page.click('#exparts [data-part="legs"]'); await PA.page.fill('input[name="exq"]', C.ex2);
     await PA.page.click('#exlist [data-key="squat"]'); await PA.page.waitForSelector('.excard[data-ex="squat"]');
@@ -488,7 +491,7 @@ async function runLang(browser, lang) {
     await PA.check('train-linked');
     await PA.page.click('#linkend'); await PA.sheet(); await PA.page.click('.sheet .btn.danger'); await PA.toast();
     await PA.page.waitForSelector('#linkask');
-    let lost; await PT.expectFail(async () => { lost = await PT.rpc('workouts_list', { p_gym: await PT.gid(), p_user: idA, p_before: null }).then(() => 'ok', e => e.code); });
+    let lost; await PT.expectFail(async () => { const g2 = await PT.gid(); lost = await PT.page.evaluate(([g, u]) => window.rf.rpc('workouts_list', { p_gym: g, p_user: u, p_before: null }).then(() => 'ok', e => e.code), [g2, idA]); });
     must(lost === 'consent_needed', 'trainer still reads the log after the member ended the link: ' + lost);
     await PT.page.click('.ah .ib.flip'); await PT.screen('staff'); await PT.page.waitForSelector('#clients .card');
     must(await PT.page.locator(`[data-client="${idA}"]`).count() === 0, 'ended client still listed for the trainer');
@@ -548,7 +551,7 @@ async function runLang(browser, lang) {
     await PG.page.click('#delcancel'); await PG.screen('me');
     await PG.page.click('#li-delete'); await PG.screen('delete'); await PG.page.click('#delnext'); await PG.page.click('#delgo');
     await PG.screen('deleted');
-    const gone = await pool.query(`select (select count(*) from auth.users where email = $1)::int as u, (select count(*) from memberships where phone = $2)::int as m`, ['p2' + C.guest.slice(1) + '@m.refka.tech', '+2' + C.guest]);
+    const gone = await pool.query(`select (select count(*) from auth.users where email = $1)::int as u, (select count(*) from memberships where phone = $2)::int as m`, ['p2' + C.guest + '@m.refka.tech', '+2' + C.guest]);
     must(gone.rows[0].u === 0 && gone.rows[0].m === 0, 'account or guest membership still there after delete: ' + JSON.stringify(gone.rows[0]));
     await PG.page.reload(); await PG.screen('auth');
     log('account deleted after an in-page confirmation');

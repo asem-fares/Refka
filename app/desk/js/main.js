@@ -4,7 +4,7 @@ import { h, fill, icon, logoMark, run, field, friendly, sheet, confirmSheet, clo
 import { D, loadDesk, saveDesk, forgetDesk, refreshSnapshot, startLoops, onChange, waiting, failed, kick, ping, clearAuth, can, setNet } from './core.js';
 import { persist, isMemoryOnly } from './store.js';
 import { checkinScreen, focusCheckin, currentMember } from './checkin.js';
-import { membersScreen, renewSheet } from './members.js';
+import { membersScreen, renewSheet, sheetMemberId } from './members.js';
 import { moneyScreen } from './money.js';
 import { staffScreen } from './staffcode.js';
 import { needsScreen, needsCount } from './needs.js';
@@ -260,8 +260,9 @@ document.addEventListener('keydown', e => {
   if (e.key === 'F2') { e.preventDefault(); closeAllSheets(); if (route() !== 'checkin') go('checkin'); setTimeout(focusCheckin, 0); }
   else if (e.key === 'F4') {
     e.preventDefault();
-    const m = currentMember();
-    if (m) renewSheet(m.id);
+    if (document.querySelector('[data-sheet=renew]')) return;
+    const id = sheetMemberId() || (currentMember() && currentMember().id);
+    if (id) renewSheet(id);
     else { closeAllSheets(); if (route() !== 'checkin') go('checkin'); setTimeout(() => focusCheckin(t('k_renew_first')), 0); }
   } else if (e.key === 'Escape') {
     if (closeTopSheet()) { e.preventDefault(); return; }
@@ -270,11 +271,12 @@ document.addEventListener('keydown', e => {
 });
 
 // ---------------------------------------------------------------- boot
-let painted = 0;
+let paintQueued = false;
 onChange(() => {
-  // Light refresh: the pill, the nav badge and the banner. Screens listen for their own parts.
-  const now = Date.now(); if (now - painted < 30) return; painted = now;
-  if (document.getElementById('top')) { paintTop(); paintNav(); }
+  // Light refresh of the pill, the nav badge and the banner, at most once per frame but always with the last state.
+  if (paintQueued) return;
+  paintQueued = true;
+  setTimeout(() => { paintQueued = false; if (document.getElementById('top')) { paintTop(); paintNav(); } }, 16);
 });
 window.addEventListener('hashchange', () => { if (D.desk) renderMain(); });
 window.addEventListener('desk-needs', () => paintNav());

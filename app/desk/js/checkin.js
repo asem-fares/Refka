@@ -79,7 +79,8 @@ export function checkinScreen(main) {
       h('div', { class: 'scanrow' }, h('span', { class: 'scan-ic' }, icon('search')), input, goBtn, camBtn),
       hint, noKeysNote(), resultBox),
     todayBox));
-  setTimeout(() => input.focus(), 0);
+  input.focus();
+  setTimeout(() => { if (input && !sheetOpen()) input.focus(); }, 0);
   return () => { off(); window.removeEventListener('desk-escape', onEsc); input = null; resultBox = null; };
 }
 

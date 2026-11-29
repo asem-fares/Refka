@@ -90,7 +90,7 @@ button.card.sel{border-color:var(--g);box-shadow:0 0 0 1px var(--g)}
 .btn.busy:not(.sec):not(.ghost):not(.danger)::after{border-top-color:var(--gon)}
 .btns{display:flex;gap:8px;flex-wrap:wrap}
 .btns>.btn{flex:1 1 0;min-width:0}
-.linkb{border:0;background:none;color:var(--gt);font-weight:700;cursor:pointer;min-height:44px;padding:0 6px;display:inline-flex;align-items:center;gap:6px}
+.linkb{border:0;background:none;color:var(--gt);font-weight:700;cursor:pointer;min-height:44px;min-width:44px;justify-content:center;padding:0 6px;display:inline-flex;align-items:center;gap:6px}
 .plain{border:0;background:none;padding:0;cursor:pointer;color:inherit;text-align:start;min-width:0;min-height:44px;display:flex;align-items:center;gap:10px}
 
 /* chips, segments, tags */

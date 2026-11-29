@@ -34,14 +34,17 @@ async function runLang(browser, lang) {
     const tx = m.text();
     // While the test cuts the internet, the browser logs the refused requests (pings, sync). That is the point.
     if (offline && /ERR_INTERNET_DISCONNECTED|Failed to fetch|Failed to load resource/.test(tx)) return;
-    if (allowAuthFail && /Failed to load resource: the server responded with a status of 400/.test(tx)) return;
+    // The dead-session step breaks the refresh token on purpose: the browser logs the refused refresh and supabase-js
+    // logs its own AuthApiError from the auto refresh tick. Allowed only inside that step.
+    if (allowAuthFail && (/Failed to load resource: the server responded with a status of 400/.test(tx) || /AuthApiError: Invalid Refresh Token/.test(tx))) return;
     problems.push('console error: ' + tx);
   });
   const must = (ok, msg) => { if (!ok) throw new Error(`[${lang}] ${msg}`); };
   const waitFor = async (fn, what, ms = 20000) => {
     const end = Date.now() + ms; let last;
     while (Date.now() < end) { try { last = await fn(); if (last) return last; } catch (e) { last = e.message; } await page.waitForTimeout(150); }
-    throw new Error(`[${lang}] timed out: ${what} (last: ${JSON.stringify(last)})`);
+    const dbg = await page.evaluate(() => { const D = window.__desk && window.__desk.D; return D && { net: D.net, auth: D.auth, syncing: D.syncing, ops: D.ops.map(o => [o.kind, o.status, o.code, o.tries, o.hold_until > Date.now()]) }; }).catch(e => e.message);
+    throw new Error(`[${lang}] timed out: ${what} (last: ${JSON.stringify(last)}, status ${JSON.stringify(await status().catch(() => null))}, desk ${JSON.stringify(dbg)})`);
   };
   const status = () => page.evaluate(() => { const s = document.getElementById('status'); return s ? { st: s.dataset.state, n: +s.dataset.waiting, text: s.textContent } : null; });
   const waitStatus = (st, n, ms) => waitFor(async () => { const s = await status(); return s && s.st === st && (n == null || s.n === n) && s; }, `status ${st} ${n}`, ms);
@@ -62,6 +65,13 @@ async function runLang(browser, lang) {
     must(!r.length, `${name}: overflow ${r.join(' | ')}`);
     await snap(name);
   }
+  // run a UI action that adds one op, then wait until the server has answered it
+  const sent = async fn => {
+    const n0 = await page.evaluate(() => window.__desk.D.ops.length);
+    await fn();
+    await waitFor(() => page.evaluate(n => window.__desk.D.ops.length > n, n0), 'op added');
+    await waitFor(() => page.evaluate(() => window.__desk.D.ops.every(o => o.status !== 'queued')), 'op sent', 25000);
+  };
   const scan = async v => { await page.fill('#scan', String(v)); await page.press('#scan', 'Enter'); };
   const resultFor = (id, kind) => page.waitForSelector(`#result .rcard[data-member="${id}"][data-result="${kind}"]`, { timeout: 8000 });
   const nav = async r => { await page.click(`[data-nav="${r}"]`); await page.waitForSelector(`main[data-screen="${r}"]`); await page.waitForTimeout(150); };
@@ -199,7 +209,7 @@ async function runLang(browser, lang) {
   await page.waitForSelector('#receipt');
   await check('day-summary');
   await page.click('[data-sheet=summary] [data-act=done]');
-  await waitStatus('online', 0, 20000);
+  await waitFor(() => page.evaluate(() => window.__desk.D.ops.every(o => o.status !== 'queued')), 'close sent', 25000);
   mo = await ownerMoney();
   const close = (mo.closes || [])[0];
   must(close && close.counted_cash === 340 && close.expected_cash === 350, 'day close stored: ' + JSON.stringify(mo.closes));
@@ -232,14 +242,12 @@ async function runLang(browser, lang) {
   await page.waitForSelector(`#in-now li[data-staff="${F.trainer.id}"]`);
   // cleaner: one tap in and out; the trainer (own login) has no button and the server refuses a desk mark
   must(!(await page.$(`#cleaners li[data-staff="${F.trainer.id}"]`)), 'staff with a login are not in the desk list');
-  await page.click(`#cleaners li[data-staff="${F.cleaner.id}"] [data-act=mark-in]`);
-  await waitStatus('online', 0, 20000);
+  await sent(() => page.click(`#cleaners li[data-staff="${F.cleaner.id}"] [data-act=mark-in]`));
   let att = await c.rpc(F.owner, 'attendance_today', { p_gym: F.gym.id });
   must(att.find(a => a.staff_id === F.cleaner.id).in_now === true, 'cleaner marked in on the server');
   await page.waitForSelector(`#cleaners li[data-staff="${F.cleaner.id}"] [data-act=mark-out]`);
   await check('cleaner-in');
-  await page.click(`#cleaners li[data-staff="${F.cleaner.id}"] [data-act=mark-out]`);
-  await waitStatus('online', 0, 20000);
+  await sent(() => page.click(`#cleaners li[data-staff="${F.cleaner.id}"] [data-act=mark-out]`));
   att = await c.rpc(F.owner, 'attendance_today', { p_gym: F.gym.id });
   must(att.find(a => a.staff_id === F.cleaner.id).in_now === false, 'cleaner marked out on the server');
   const refused = await page.evaluate(async ([gym, sid]) => (await window.rf.rpc('desk_sync', { p_gym: gym, p_ops: [{ op_id: crypto.randomUUID(), kind: 'staff_mark', at: new Date().toISOString(), data: { staff_id: sid, kind: 'in' } }] })).results[0], [F.gym.id, F.trainer.id]);
@@ -332,7 +340,7 @@ async function runLang(browser, lang) {
   await nav('members');
   await page.keyboard.press('F2');
   await page.waitForSelector('main[data-screen="checkin"]');
-  must(await page.evaluate(() => document.activeElement.id === 'scan'), 'F2 goes to the scan box');
+  await waitFor(() => page.evaluate(() => document.activeElement && document.activeElement.id === 'scan'), 'F2 goes to the scan box', 3000);
   await page.click('[data-act=lang]');
   await page.waitForSelector('main[data-screen="checkin"]');
   must(await page.evaluate(() => document.documentElement.dir) === (lang === 'ar' ? 'ltr' : 'rtl'), 'language toggle');

@@ -76,7 +76,11 @@ async function kit(browser, lang, L, viewport, extra) {
     must(!foreign.length, `${name}: asked another host: ${foreign.slice(0, 3).join(' ')}`);
     if (SHOTS) await page.screenshot({ path: path.join(SHOTS, `${lang}-${viewport.width}-${String(++shot).padStart(2, '0')}-${name}.png`), fullPage: true });
   }
-  const screen = async name => { await page.waitForSelector(`main[data-screen="${name}"]`, { timeout: 15000 }); await page.waitForTimeout(120); await check(name); };
+  const screen = async name => {
+    try { await page.waitForSelector(`main[data-screen="${name}"]`, { timeout: 15000 }); }
+    catch (e) { const cur = await page.evaluate(() => { const m = document.querySelector('main'); return (m ? m.dataset.screen : 'none') + ' ' + location.hash + ' ' + ((document.querySelector('.err:not(:empty)') || {}).textContent || ''); }).catch(() => '?'); throw new Error(`waiting for screen ${name}, showing ${cur}; ${problems.join(' ; ')}`); }
+    await page.waitForTimeout(120); await check(name);
+  };
   const errShown = async sel => { await page.waitForFunction(s => [...document.querySelectorAll(s)].some(e => e.textContent.trim()), sel, { timeout: 8000 }); };
   const toast = async () => { await page.waitForSelector('#layer .toast', { timeout: 8000 }); };
   return { ctx, page, log, problems, known, expectFail, must, rpc, learn, check, screen, errShown, toast, foreign };
@@ -257,13 +261,262 @@ async function runLang(browser, lang) {
   log('PASS');
 }
 
+
+// ================================================================ v1.1
+const T11 = {
+  en: { owner: 'Salma Owner', gym: 'Delta Fit', gymAr: 'دلتا فيت', m1: 'Hassan Ends Soon', m2: 'Rania Renew', m3: 'Khaled Listed', claim: 'Khaled K',
+    hr: 'Baraa HR', rec: 'Mai Reception', cl: 'Saeed Cleaner', tr: 'Omar Trainer', note: 'Big order', close: 'Shift end' },
+  ar: { owner: 'سلمى صاحبة الجيم', gym: 'Nile Fit', gymAr: 'نايل فيت', m1: 'حسن قرب يخلص', m2: 'رانيا تجديد', m3: 'خالد في القايمة', claim: 'خالد ك',
+    hr: 'براء شؤون', rec: 'مي استقبال', cl: 'سعيد نضافة', tr: 'عمر كابتن', note: 'طلبية كبيرة', close: 'آخر الشيفت' },
+};
+const cairo = (d = new Date()) => {
+  const p = Object.fromEntries(new Intl.DateTimeFormat('en-GB', { timeZone: 'Africa/Cairo', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', weekday: 'short', hour12: false }).formatToParts(d).map(x => [x.type, x.value]));
+  return { day: `${p.year}-${p.month}-${p.day}`, min: (+p.hour % 24) * 60 + +p.minute, dow: ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].indexOf(p.weekday) };
+};
+const hhmm = m => String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0');
+
+async function runV11(browser, lang, viewport) {
+  const L = T11[lang], wide = viewport.width >= 1024, tag = `${lang}${viewport.width}${stamp}`.replace(/[^a-z0-9]/g, '');
+  const K = await kit(browser, lang, L, viewport, { geolocation: { latitude: 30.4802591, longitude: 31.1824282, accuracy: 12 }, permissions: ['clipboard-read', 'clipboard-write', 'geolocation'] });
+  const { ctx, page, log, must, rpc, learn, check, screen, errShown, toast, known, expectFail } = K;
+  const tab = async name => { await page.click(`.tabs [data-tab="${name}"] >> visible=true`); };
+  const n = Number(String(Date.now()).slice(-5)) + (lang === 'ar' ? 50000 : 0) + (wide ? 20000 : 0);
+  const ph = k => '010' + String((n * 10 + k) % 1e8).padStart(8, '0');     // 01 0 + 8 digits, unique per run
+  const P = { m1: ph(1), m2: ph(2), m3: ph(3), hr: ph(4), rec: ph(5), tr: ph(6) };
+  const email = `e2e11-${tag}@owner.test`, pass = 'owner-pass-11', slug = `e2e11-${tag}`.slice(0, 30);
+  known.add(slug); [L.m1, L.m2, L.m3, L.claim, L.hr, L.rec, L.cl, L.tr, L.note, L.close, L.gym, L.gymAr].forEach(x => known.add(x));
+  const ownerIn = () => page.evaluate(([e, p]) => window.rf.ownerSignIn(e, p), [email, pass]);
+  const out = () => page.evaluate(() => window.rf.signOut());
+  const open = async hash => { await page.goto('about:blank'); await page.goto(BASE + '/app/owner/' + hash); };   // a fresh load, so the app reads the session again
+
+  // ---------- setup by RPC: a live gym with three members (one ends in 3 days, one gets renewed at the desk, one to be claimed)
+  await page.goto(BASE + '/app/owner/');
+  await page.waitForSelector('main[data-screen]');
+  const gym = await page.evaluate(async ([e, p, L, slug, P]) => {
+    const rf = window.rf, iso = n => new Date(Date.now() + n * 864e5).toISOString().slice(0, 10);
+    await rf.ownerSignUp(e, p, L.owner);
+    const g = await rf.rpc('owner_create_gym', { p_name: L.gym, p_name_ar: L.gymAr, p_slug: slug });
+    const pk = await rf.rpc('owner_upsert_package', { p: { name: '1 month', name_ar: 'شهر', months: 1, price: 500, active: true, sort: 1 } });
+    await rf.rpc('owner_update_gym', { p_patch: { pay: { cash: true } } });
+    await rf.rpc('owner_import_members', { p_rows: [{ phone: P.m1, name: L.m1, gender: 'm', package_id: pk.id, ends: iso(3) }, { phone: P.m2, name: L.m2, gender: 'f', package_id: pk.id, ends: iso(20) }, { phone: P.m3, name: L.m3, gender: 'm' }] });
+    await rf.rpc('owner_go_live');
+    return { id: g.id, pk: pk.id };
+  }, [email, pass, L, slug, P]);
+  learn(await rpc('owner_get_gym'));
+  await open('#/home');
+  await screen('home');
+  if (wide) must(await page.isVisible('.tabs nav .side-brand'), 'desktop: no sidebar');
+  else must(await page.isVisible('.tabs nav') && !(await page.isVisible('.tabs nav .side-brand')), 'phone: bottom bar changed');
+  for (const t of ['home', 'members', 'money', 'staff', 'scan', 'settings']) must(await page.isVisible(`.tabs [data-tab="${t}"]`), 'owner should see tab ' + t);
+
+  // ending this week, with WhatsApp
+  await page.waitForSelector('#ending [data-ending]');
+  const wa = await page.getAttribute('#ending [data-ending] a[data-act="wa"]', 'href');
+  must(wa && wa.startsWith('https://wa.me/2' + P.m1 + '?text='), 'WhatsApp link is not wa.me/<digits>: ' + wa);
+  must(await page.locator('#ending [data-ending]').count() === 1, 'only one membership ends this week');
+  await page.waitForSelector('[data-money="today"]'); await check('home-v11');
+  // a tile opens the filtered member list
+  await page.click('[data-stat="st_expiring"]'); await screen('members');
+  must(await page.getAttribute('[data-f="soon"]', 'aria-selected') === 'true', 'tile did not open the "ending soon" filter');
+  await page.waitForSelector('[data-member]'); must(await page.locator('[data-member]').count() === 1, 'ending soon should list one member');
+  if (wide) {
+    await page.click('[data-f="all"]'); await page.waitForSelector('#members-table');
+    await page.click('[data-sort="ends"]');
+    const order = await page.$$eval('#members-table tbody tr', rs => rs.map(r => r.querySelector('b').textContent));
+    must(order[0] === L.m1 && order[1] === L.m2, 'sort by end date: ' + order.join(', '));
+    await page.click('[data-sort="ends"]');
+    const rev = await page.$$eval('#members-table tbody tr', rs => rs.map(r => r.querySelector('b').textContent));
+    must(rev[rev.length - 1] === L.m1 || rev[0] === L.m3, 'sort direction did not change: ' + rev.join(', '));
+    await check('members-table');
+  }
+  log('home and members ok');
+
+  // ---------- money: rows written by the desk through desk_sync
+  const ms = await rpc('owner_members', { p_q: '' }); learn(ms);
+  const m2 = ms.find(m => m.name === L.m2);
+  const sync = await page.evaluate(async ([g, mid, pk, note, close]) => {
+    const op = (kind, data) => ({ op_id: crypto.randomUUID(), kind, at: new Date(Date.now() - 6e4).toISOString(), data });
+    const a = await window.rf.rpc('desk_sync', { p_gym: g, p_ops: [op('renew', { membership_id: mid, package_id: pk, amount: 450, method: 'cash' }), op('cash_in', { amount: 150, method: 'cash', category: 'supplements', note }), op('cash_out', { amount: 80, method: 'cash', category: 'electricity', note: null })] });
+    const b = await window.rf.rpc('desk_sync', { p_gym: g, p_ops: [op('close_day', { counted_cash: 500, note: close })] });
+    return [a, b];
+  }, [gym.id, m2.id, gym.pk, L.note, L.close]);
+  const res = [...sync[0].results, ...sync[1].results];
+  must(res.length === 4 && res.every(r => r.ok), 'desk_sync refused an op: ' + JSON.stringify(res));
+  await tab('money'); await screen('money');
+  await page.waitForSelector('#money-totals');
+  const tot = await page.$$eval('#money-totals .stat b', bs => bs.map(b => b.textContent.replace(/[^\d−-]/g, '')));
+  must(tot[0] === '600' && tot[1] === '80' && tot[2] === '520', 'money totals in/out/net: ' + tot.join(' '));
+  must(await page.locator('#money-rows [data-money-row]').count() === 3, 'expected 3 money rows');
+  must(await page.locator('#by-method').count() === 1 && await page.locator('#by-category').count() === 1 && await page.locator('#by-staff').count() === 1, 'money splits missing');
+  await page.waitForSelector('#closes [data-close="short"]');
+  must((await page.getAttribute('#closes [data-diff]', 'data-diff')) === '-20', 'day close difference should be -20');
+  await check('money-today');
+  await page.click('[data-range="month"]'); await page.waitForSelector('#money-chart svg rect.bar-in'); await check('money-month');
+  await page.click('[data-range="custom"]'); await page.waitForSelector('[data-act="range-apply"]');
+  await page.click('[data-act="range-apply"]'); await page.waitForSelector('#money-totals'); await check('money-custom');
+  log('money ok');
+
+  // ---------- staff: reception, cleaner with a shift that started 90 minutes ago, trainer with a shift, HR
+  await tab('staff'); await screen('staff'); await check('staff-empty');
+  const addStaff = async (role, name, phone, shift) => {
+    await page.click('[data-act="add-staff"]'); await screen('staff-new');
+    await page.click(`[data-role="${role}"]`);
+    await page.fill('input[name="name"]', name);
+    if (phone) await page.fill('input[name="phone"]', phone);
+    if (shift) {
+      await page.click('[data-act="shift-add"]');
+      for (const d of [0, 1, 2, 3, 4, 5, 6]) {
+        const on = await page.getAttribute(`[data-block="0"] [data-day="${d}"]`, 'aria-pressed') === 'true';
+        if (on !== shift.days.includes(d)) await page.click(`[data-block="0"] [data-day="${d}"]`);
+      }
+      await page.fill('[data-block="0"] input[data-k="start"]', shift.start); await page.fill('[data-block="0"] input[data-k="end"]', shift.end);
+    }
+    await check('staff-new-' + role);
+    await page.click('[data-act="save"]'); await toast(); await screen('staff');
+  };
+  const now = cairo(), start = Math.max(0, now.min - 90);
+  await addStaff('reception', L.rec, P.rec);
+  await addStaff('cleaner', L.cl, null, { days: [0, 1, 2, 3, 4, 5, 6], start: hhmm(start), end: '00:00' });
+  await addStaff('trainer', L.tr, P.tr, { days: [6, 1, 3], start: '10:00', end: '14:00' });
+  await addStaff('hr', L.hr, P.hr);
+  const staff = await rpc('staff_list', { p_gym: gym.id }); learn(staff);
+  const S = k => staff.find(x => x.name === L[k]);
+  must(S('cl') && S('cl').needs_login === false && !Object.values(S('cl').perms || {}).some(Boolean), 'cleaner should have no login and no permissions');
+  must(JSON.stringify(S('cl').shift) === JSON.stringify([{ days: [0, 1, 2, 3, 4, 5, 6], start: hhmm(start), end: '24:00' }]), 'cleaner shift: ' + JSON.stringify(S('cl').shift));
+  must(S('tr').shift && S('tr').shift[0].start === '10:00' && S('tr').shift[0].days.length === 3, 'trainer shift not saved: ' + JSON.stringify(S('tr').shift));
+  must(S('rec').perms.desk && S('rec').perms.expenses && !S('rec').perms.money, 'reception permissions');
+  must(S('hr').perms.staff && S('hr').perms.attendance && S('hr').perms.members && !S('hr').perms.money, 'HR permissions');
+  must(await page.locator('[data-staff]').count() === 4, 'staff list should show 4');
+  await check('staff-list');
+  // edit: the editor opens with the saved values and explains each permission
+  await page.click(`[data-staff="${S('hr').id}"]`); await screen('staff-edit');
+  must(await page.getAttribute('[data-perm="attendance"]', 'aria-checked') === 'true' && await page.getAttribute('[data-perm="money"]', 'aria-checked') === 'false', 'editor shows wrong permissions');
+  await page.click('.bar .back'); await screen('staff');
+  log('staff added');
+
+  // ---------- attendance: the desk marks the cleaner in 30 minutes after the shift start (late)
+  const markAt = new Date(Date.now() - 60 * 6e4).toISOString();
+  const mk = await page.evaluate(async ([g, sid, at]) => window.rf.rpc('desk_sync', { p_gym: g, p_ops: [{ op_id: crypto.randomUUID(), kind: 'staff_mark', at, data: { staff_id: sid, kind: 'in' } }] }), [gym.id, S('cl').id, markAt]);
+  must(mk.results[0].ok, 'staff_mark refused: ' + JSON.stringify(mk));
+  const lateOk = now.min >= 100;    // a shift that started 90 minutes ago is still today in Cairo
+  await page.click('[data-sub="attendance"]'); await screen('attendance');
+  await page.waitForSelector(`#in-now [data-in="${S('cl').id}"]`);
+  const card = `[data-att-staff="${S('cl').id}"]`;
+  await page.waitForSelector(card);
+  if (lateOk) must((await page.textContent(`${card} [data-k="at_late"] b`)).trim() !== '0', 'attendance report does not show the late arrival');
+  must(await page.locator(`${card} [data-flag="desk_marked"]`).count() >= 1, 'desk mark flag missing');
+  await page.click(`${card} [data-act="att-rows"]`);
+  if (lateOk) await page.waitForSelector(`${card} .att-row .late`);
+  await check('attendance');
+  // correct the row with a reason: it gets the "edited" flag
+  await page.click(`${card} [data-act="att-edit"]`); await page.waitForSelector('#layer .sheet [data-act="att-save"]');
+  await page.click('[data-act="att-save"]'); await errShown('#layer .sheet .err'); await check('attendance-edit-noreason');
+  await page.fill('#layer .sheet textarea', lang === 'ar' ? 'نسي يسجّل' : 'Forgot to mark');
+  known.add(lang === 'ar' ? 'نسي يسجّل' : 'Forgot to mark');
+  await page.click('[data-act="att-save"]'); await toast();
+  await page.waitForSelector(`${card} [data-flag="edited"]`);
+  await page.click('#flags-help summary'); await check('attendance-edited');
+  log('attendance ok' + (lateOk ? ' (late shown)' : ' (late check skipped near Cairo midnight)'));
+
+  // ---------- settings: location from the (mocked) phone position, desk link
+  await tab('settings'); await screen('settings');
+  await page.click('[data-go="settings/location"]'); await screen('settings-location');
+  await page.click('[data-act="here"]'); await page.waitForSelector('#loc-acc:not([hidden])');
+  must((await page.inputValue('input[name="lat"]')).startsWith('30.48025') && (await page.inputValue('input[name="lng"]')).startsWith('31.18242'), 'location was not filled from the phone');
+  must((await page.getAttribute('[data-act="maps"]', 'href')).startsWith('https://www.google.com/maps?q=30.48'), 'Google Maps link');
+  await page.fill('input[name="radius"]', '150');
+  await page.click('[data-act="save"]'); await toast(); await check('location');
+  const geo = (await rpc('owner_get_gym')).gym.geo;
+  must(geo && Math.abs(geo.lat - 30.4802591) < 1e-6 && Math.abs(geo.lng - 31.1824282) < 1e-6 && geo.radius_m === 150, 'location not saved: ' + JSON.stringify(geo));
+  await page.click('.bar .back'); await screen('settings');
+  await page.click('[data-go="settings/desk"]'); await screen('settings-desk');
+  must((await page.textContent('#desk-link')) === new URL(BASE).origin + '/app/desk/', 'desk link');
+  await page.click('.bar .back'); await screen('settings');
+
+  // ---------- other phones: a member claims a listed phone; HR and reception make their accounts once
+  await out();
+  await page.evaluate(async ([P, L, slug]) => {
+    const rf = window.rf;
+    await rf.memberSignUp(P.m3, '135790'); await rf.rpc('member_join', { p_slug: slug, p_name: L.claim, p_gender: 'm', p_birth_year: 1995 }); await rf.signOut();
+    await rf.memberSignUp(P.hr, '111222'); await rf.rpc('staff_me'); await rf.signOut();
+    await rf.memberSignUp(P.rec, '333444'); await rf.rpc('staff_me'); await rf.signOut();
+  }, [P, L, slug]);
+  await ownerIn(); await open('#/home'); await screen('home');
+  const m3 = (await rpc('owner_members', { p_q: '' })).find(m => m.name === L.m3);
+  must(m3 && m3.status === 'pending', 'claim should be pending: ' + JSON.stringify(m3));
+  await page.waitForSelector(`.card[data-need="pending"][data-id="${m3.id}"]`); await check('home-claim');
+  await page.click(`.card[data-need="pending"][data-id="${m3.id}"] [data-act="approve"]`); await toast();
+  await page.waitForSelector(`.card[data-id="${m3.id}"]`, { state: 'detached' });
+  must((await rpc('owner_members', { p_q: '' })).find(m => m.id === m3.id).status === 'active', 'claim approve did not activate');
+  log('identity claim approved');
+
+  // reset the HR PIN: shown once
+  await tab('staff'); await screen('staff');
+  await page.click(`[data-staff="${S('hr').id}"]`); await screen('staff-edit');
+  await page.click('[data-act="reset-pin"]'); await page.click('#layer .sheet .btn.primary');
+  await page.waitForSelector('#new-pin'); const pin = (await page.textContent('#new-pin')).trim();
+  must(/^\d{6}$/.test(pin), 'new PIN not shown: ' + pin); await check('pin-shown');
+  await page.click('[data-act="pin-done"]');
+
+  // ---------- forgot password screen, then a reset from the email link
+  await out(); await open('#/auth/in'); await screen('signin');
+  let recover = null;
+  if (!MOCK) await page.route('**/auth/v1/recover**', r => { recover = r.request().url(); r.fulfill({ status: 200, contentType: 'application/json', body: '{}' }); });
+  await page.click('[data-act="forgot"]'); await screen('forgot');
+  await page.fill('input[name="email"]', email); await page.click('[data-act="fp-send"]'); await page.waitForSelector('#fp-sent:not([hidden])');
+  if (!MOCK) must(recover && decodeURIComponent(recover).includes(new URL(BASE).origin + '/app/owner/#reset'), 'reset email redirect: ' + recover);
+  await check('forgot-sent');
+  await ownerIn(); await open('#reset'); await screen('reset');
+  await page.fill('input[name="password"]', 'brand-new-pass'); await page.fill('input[name="password2"]', 'brand-new-pass2');
+  await page.click('[data-act="rp-save"]'); await errShown('form .field .err'); await check('reset-mismatch');
+  await page.fill('input[name="password2"]', 'brand-new-pass'); await page.click('[data-act="rp-save"]'); await screen('home');
+  await out();
+  must(await page.evaluate(([e]) => window.rf.ownerSignIn(e, 'brand-new-pass').then(() => true, () => false), [email]), 'new password does not work');
+  await out();
+  log('forgot + reset ok');
+
+  // ---------- HR signs in with phone + the new PIN: staff and attendance, no money
+  await open('#/auth/staff'); await screen('signin-staff');
+  await expectFail(async () => { await page.fill('input[name="phone"]', P.hr); await page.fill('input[name="pin"]', '000000'); await page.click('[data-act="auth"]'); await errShown('form > .err'); });
+  await page.fill('input[name="pin"]', pin); await page.click('[data-act="auth"]');
+  await screen('home');
+  for (const t of ['home', 'members', 'staff', 'settings']) must(await page.isVisible(`.tabs [data-tab="${t}"]`), 'HR should see tab ' + t);
+  for (const t of ['money', 'scan']) must(!(await page.isVisible(`.tabs [data-tab="${t}"]`)), 'HR should not see tab ' + t);
+  must(await page.locator('[data-money]').count() === 0, 'HR sees money on home');
+  await tab('staff'); await screen('staff'); must(await page.locator('[data-staff]').count() === 4, 'HR should see the team');
+  await page.click('[data-sub="attendance"]'); await screen('attendance');
+  await page.goto(BASE + '/app/owner/#/money'); await screen('no-perm');
+  await tab('settings'); await screen('settings');
+  must(await page.locator('[data-go="settings/location"]').count() === 0, 'HR should not edit gym settings');
+  await page.click('[data-act="signout"]'); await page.click('#layer .sheet .btn.danger');
+  await page.waitForSelector('main[data-screen="signin-staff"], main[data-screen="signin"]');
+  log('HR ok');
+
+  // ---------- reception: the console is not for the desk role
+  await open('#/auth/staff'); await screen('signin-staff');
+  await page.fill('input[name="phone"]', P.rec); await page.fill('input[name="pin"]', '333444'); await page.click('[data-act="auth"]');
+  await screen('no-access');
+  for (const r of ['money', 'staff', 'staff/team', 'members']) { await page.goto(BASE + '/app/owner/#/' + r); await screen('no-access'); }
+  must(await page.locator('.tabs').count() === 0, 'reception sees console tabs');
+  await page.click('[data-act="signout"]'); await page.waitForSelector('main[data-screen="signin"], main[data-screen="signin-staff"]');
+  log('reception kept out');
+
+  must(!K.problems.length, K.problems.join(' ; '));
+  await ctx.close();
+  log('PASS');
+}
+
 (async () => {
   const browser = await chromium.launch();
   let failed = false;
+  const only = process.env.RF_ONLY || '';   // "v1" or "v11" to run one journey
   for (const lang of ['en', 'ar']) {
-    try { await runLang(browser, lang); } catch (e) { failed = true; console.error(`[${lang}] FAIL: ${e.message.split('\n')[0]}`); if (process.env.RF_DEBUG) console.error(e.stack); }
+    if (only !== 'v11') try { await runLang(browser, lang); } catch (e) { failed = true; console.error(`[${lang}] FAIL: ${e.message.split('\n')[0]}`); if (process.env.RF_DEBUG) console.error(e.stack); }
+    if (only !== 'v1') for (const vp of [{ width: 390, height: 844 }, { width: 1366, height: 768 }]) {
+      try { await runV11(browser, lang, vp); } catch (e) { failed = true; console.error(`[${lang} ${vp.width}] v1.1 FAIL: ${e.message.split('\n')[0]}`); if (process.env.RF_DEBUG) console.error(e.stack); }
+    }
   }
   await browser.close();
-  console.log(failed ? 'E2E FAILED' : `E2E PASSED (en + ar, 390x844, ${MOCK ? 'in-page mock' : BASE})`);
+  console.log(failed ? 'E2E FAILED' : `E2E PASSED (en + ar; v1 at 390x844, v1.1 at 390x844 and 1366x768; ${MOCK ? 'in-page mock' : BASE})`);
   process.exit(failed ? 1 : 0);
 })();
