@@ -4,7 +4,11 @@ import { h, fill, icon, logoMark, run, field, friendly, sheet, confirmSheet, clo
 import { D, loadDesk, saveDesk, forgetDesk, refreshSnapshot, startLoops, onChange, waiting, failed, kick, ping, clearAuth, can, setNet } from './core.js';
 import { persist, isMemoryOnly } from './store.js';
 import { checkinScreen, focusCheckin, currentMember } from './checkin.js';
-import { membersScreen, renewSheet, sheetMemberId } from './members.js';
+import { membersScreen, sheetMemberId } from './members.js';
+import { renewSheet, newMemberSheet, singleSheet } from './actions.js';
+import { salesScreen } from './sales.js';
+import { insightsScreen } from './insights.js';
+import { muted, setMuted, play } from './sound.js';
 import { moneyScreen } from './money.js';
 import { staffScreen } from './staffcode.js';
 import { needsScreen, needsCount } from './needs.js';
@@ -151,8 +155,10 @@ export function reauthSheet() {
 // ---------------------------------------------------------------- shell
 const NAV = [
   ['checkin', 'door', 'nav_checkin', 'F2'],
-  ['members', 'users', 'nav_members'],
-  ['money', 'cash', 'nav_money'],
+  ['members', 'users', 'nav_members', 'F3'],
+  ['sales', 'bag', 'nav_sales', 'F7'],
+  ['money', 'cash', 'nav_money', 'F8'],
+  ['insights', 'chart', 'nav_insights'],
   ['staff', 'qr', 'nav_staff'],
   ['needs', 'bell', 'nav_needs'],
 ];
@@ -204,18 +210,25 @@ function paintTop() {
     pill(),
     h('div', { class: 'sp' }),
     h('span', { class: 'who' }, D.desk && D.desk.name ? D.desk.name : ''),
+    h('button', { type: 'button', class: 'chip-btn icon-only', 'data-act': 'mute', 'aria-pressed': String(muted()), 'aria-label': muted() ? t('sound_on') : t('sound_off'), title: muted() ? t('sound_on') : t('sound_off'),
+      onclick: () => { setMuted(!muted()); if (!muted()) play('ok'); paintTop(); } }, icon(muted() ? 'mute' : 'volume')),
     langButton(),
     h('button', { type: 'button', class: 'chip-btn', 'data-act': 'signout', onclick: signOutFlow }, t('sign_out')));
   const b = document.getElementById('banner-slot'); if (b) fill(b, authBanner());
 }
+function keysSheet() {
+  const K = [['F2', t('k_search')], ['F3', t('nav_members')], ['F4', t('k_renew')], ['F6', t('mem_new')], ['F7', t('nav_sales')], ['F8', t('nav_money')], ['F9', t('sl_title')], ['Esc', t('k_close')], ['Enter', t('k_enter')]];
+  sheet(() => [h('h3', null, t('k_title')), h('dl', { class: 'keys-list' }, K.map(([k, v]) => [h('dt', null, h('kbd', null, k)), h('dd', null, v)]))], { name: 'keys' });
+}
 function paintNav() {
   const nav = document.getElementById('nav'); if (!nav) return;
   const cur = route(), nc = needsCount() + failed().length;
-  fill(nav, NAV.map(([r, ic, key, kb]) => h('button', { type: 'button', class: cur === r ? 'on' : '', 'data-nav': r, 'aria-current': cur === r ? 'page' : null, onclick: () => go(r) },
-    icon(ic), h('span', null, t(key)), kb ? h('kbd', null, kb) : null,
-    r === 'needs' && nc ? h('span', { class: 'badge' }, nc > 99 ? '99+' : nc) : null)),
+  fill(nav, NAV.map(([r, ic, key, kb]) => h('button', { type: 'button', class: cur === r ? 'on' : '', 'data-nav': r, 'aria-current': cur === r ? 'page' : null,
+    'aria-keyshortcuts': kb || null, title: kb ? t(key) + ' (' + kb + ')' : t(key), onclick: () => go(r) },
+    icon(ic), h('span', { class: 'lb' }, t(key)),
+    r === 'needs' && nc ? h('span', { class: 'badge', 'aria-label': t('nd_count', { n: nc }) }, nc > 99 ? '99+' : nc) : null)),
   h('div', { class: 'sp' }),
-  h('div', { class: 'keys' }, h('div', null, h('kbd', null, 'F2'), ' ', t('k_search')), h('div', null, h('kbd', null, 'F4'), ' ', t('k_renew')), h('div', null, h('kbd', null, 'Esc'), ' ', t('k_close'))));
+  h('button', { type: 'button', class: 'keys-btn', 'data-act': 'keys', 'aria-label': t('k_title'), onclick: keysSheet }, h('kbd', null, '?')));
 }
 
 let leave = null;
@@ -224,11 +237,12 @@ function renderMain() {
   if (leave) { try { leave(); } catch (e) { console.warn('[desk]', e); } leave = null; }
   closeAllSheets();
   const r = route();
-  const screens = { checkin: checkinScreen, members: membersScreen, money: moneyScreen, staff: staffScreen, needs: needsScreen };
+  const screens = { checkin: checkinScreen, members: membersScreen, sales: salesScreen, money: moneyScreen, insights: insightsScreen, staff: staffScreen, needs: needsScreen };
   const fn = screens[r] || checkinScreen;
   clearChildren(main);
   main.setAttribute('data-screen', r in screens ? r : 'checkin');
   leave = fn(main) || null;
+  window.scrollTo(0, 0);
   paintNav();
 }
 setRenderer(() => renderMain());
@@ -240,6 +254,8 @@ function shell() {
     h('header', { class: 'top', id: 'top' }),
     h('div', { id: 'banner-slot' }),
     h('div', { class: 'body' }, h('nav', { class: 'side', id: 'nav', 'aria-label': t('nav') }), h('main', { class: 'main', id: 'main' })));
+  const br = D.gym && D.gym.brand && D.gym.brand.primary;
+  if (br && /^#[0-9a-fA-F]{6}$/.test(br)) document.documentElement.style.setProperty('--brand', br);
   paintTop(); renderMain();
   document.title = nameOf(D.gym) + ' · ' + t('desk_title');
 }
@@ -257,6 +273,11 @@ async function signOutFlow() {
 // ---------------------------------------------------------------- keys
 document.addEventListener('keydown', e => {
   if (!D.desk || !document.getElementById('main')) return;
+  if (e.key === 'F3') { e.preventDefault(); closeAllSheets(); go('members'); return; }
+  if (e.key === 'F6') { e.preventDefault(); closeAllSheets(); newMemberSheet(); return; }
+  if (e.key === 'F7') { e.preventDefault(); closeAllSheets(); go('sales'); return; }
+  if (e.key === 'F8') { e.preventDefault(); closeAllSheets(); go('money'); return; }
+  if (e.key === 'F9') { e.preventDefault(); closeAllSheets(); singleSheet(); return; }
   if (e.key === 'F2') { e.preventDefault(); closeAllSheets(); if (route() !== 'checkin') go('checkin'); setTimeout(focusCheckin, 0); }
   else if (e.key === 'F4') {
     e.preventDefault();

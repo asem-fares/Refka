@@ -40,8 +40,16 @@ async function build(api, tag) {
   F.slug = ('dk' + tag + stamp).toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 28);
   F.gym = await c.rpc(F.owner, 'owner_create_gym', { p_name: 'Desk Gym ' + stamp, p_name_ar: 'جيم الاستقبال', p_slug: F.slug });
   await c.rpc(F.owner, 'owner_update_gym', { p_patch: { pay: { cash: true, instapay: 'deskgym@instapay' }, geo: { lat: 30.4802591, lng: 31.1824282, radius_m: 120 } } });
-  F.pk1 = await c.rpc(F.owner, 'owner_upsert_package', { p: { name: '1 month', name_ar: 'شهر', months: 1, price: 500, sort: 1 } });
-  F.pk3 = await c.rpc(F.owner, 'owner_upsert_package', { p: { name: '3 months', name_ar: '٣ شهور', months: 3, price: 1300, sort: 2 } });
+  const V12 = process.env.RF_V11 ? {} : null;   // v1.2 package fields unless RF_V11 is set
+  const pkg = (p, extra) => c.rpc(F.owner, 'owner_upsert_package', { p: Object.assign(p, V12 ? {} : extra) });
+  F.pk1 = await pkg({ name: '1 month', name_ar: 'شهر', months: 1, price: 500, sort: 1 }, { days: 30, category: 'Men', guest_passes: 2, freeze_days: 7, extras: { inbody: 1 } });
+  F.pk3 = await pkg({ name: '3 months', name_ar: '٣ شهور', months: 3, price: 1300, sort: 2 }, { days: 90, category: 'Men', guest_passes: 4, freeze_days: 14 });
+  if (!V12) {
+    F.pkW = await pkg({ name: '12 visits', name_ar: '١٢ زيارة', months: 1, price: 450, sort: 3 }, { days: 30, sessions: 12, category: 'Women' });
+    F.pkDay = await pkg({ name: 'Day pass', name_ar: 'يوم واحد', months: 1, price: 100, sort: 10 }, { kind: 'single' });
+    F.pkCup = await pkg({ name: 'Cupping', name_ar: 'حجامة', months: 1, price: 250, sort: 11 }, { kind: 'single' });
+    F.pkPT = await pkg({ name: '8 Sessions', name_ar: '٨ حصص', months: 1, price: 1200, sort: 20 }, { kind: 'pt', sessions: 8, days: 28 });
+  }
   await c.rpc(F.owner, 'owner_go_live', {});
 
   // members on the list: A, B join the app; C, D, E for the offline part (E expired); X stays as is
@@ -53,7 +61,9 @@ async function build(api, tag) {
   };
   F.m = {};
   for (const k of Object.keys(rows)) F.m[k] = { key: k, name: rows[k][0], gender: rows[k][1], phone: phone(), ends: isoDay(rows[k][2]) };
-  const imp = await c.rpc(F.owner, 'owner_import_members', { p_rows: Object.values(F.m).map(x => ({ phone: x.phone, name: x.name, gender: x.gender, package_id: F.pk1.id, starts: isoDay(-30), ends: x.ends })) });
+  F.m.C.card = 'C' + stamp.slice(-6).toUpperCase(); F.m.D.card = '000' + String(Math.floor(Math.random() * 1e6));
+  const imp = await c.rpc(F.owner, 'owner_import_members', { p_rows: Object.values(F.m).map(x => Object.assign({ phone: x.phone, name: x.name, gender: x.gender, package_id: F.pk1.id, starts: isoDay(-30), ends: x.ends },
+    x.card && !process.env.RF_V11 ? { card_code: x.card } : {})) });
   if (imp.errors && imp.errors.length) throw new Error('import errors ' + JSON.stringify(imp.errors));
   const list = await c.rpc(F.owner, 'owner_members', { p_q: '' });
   for (const k of Object.keys(F.m)) {
@@ -72,6 +82,7 @@ async function build(api, tag) {
   // staff: reception (phone + PIN, desk + expenses), trainer (own login), cleaner (no login)
   F.recPhone = phone(); F.trainerPhone = phone();
   F.reception = await c.rpc(F.owner, 'staff_upsert', { p_gym: F.gym.id, p: { name: tag === 'ar' ? 'رنا الاستقبال' : 'Rana Reception', phone: F.recPhone, role_key: 'reception', role_label: 'Reception', role_label_ar: 'استقبال' } });
+  if (!process.env.RF_V11) await c.rpc(F.owner, 'staff_upsert', { p_gym: F.gym.id, p: { id: F.reception.id || F.reception.staff.id, perms: { desk: true, expenses: true, discount: true } } });
   F.trainer = await c.rpc(F.owner, 'staff_upsert', { p_gym: F.gym.id, p: { name: tag === 'ar' ? 'يوسف المدرب' : 'Youssef Trainer', phone: F.trainerPhone, role_key: 'trainer', role_label: 'Trainer', role_label_ar: 'مدرب', gender: 'm' } });
   F.cleaner = await c.rpc(F.owner, 'staff_upsert', { p_gym: F.gym.id, p: { name: tag === 'ar' ? 'سعيد النضافة' : 'Saeed Cleaner', role_key: 'cleaner', role_label: 'Cleaner', role_label_ar: 'نضافة' } });
   for (const s of ['reception', 'trainer', 'cleaner']) F[s] = F[s].staff || F[s];

@@ -1,8 +1,8 @@
 # Refka backend (Supabase)
 
-Everything the app needs lives in Postgres: 23 tables (RLS on, no policies, no table grants) and 61 RPC functions
+Everything the app needs lives in Postgres: 27 tables (RLS on, no policies, no table grants) and 67 RPC functions
 (`security definer`, `search_path = public, extensions, pg_temp`). The front ends only call `rpc()`. See
-`app/CONTRACT.md` and `app/CONTRACT-v1.1.md` for the API and their Deviations lists.
+`app/CONTRACT.md`, `app/CONTRACT-v1.1.md` and `app/CONTRACT-v1.2.md` for the API and their Deviations lists.
 
 ```
 supabase/migrations/0001_schema.sql            tables, indexes, lock down
@@ -14,7 +14,11 @@ supabase/migrations/0006_v11_helpers.sql       permissions (rf_gym_for), QR v2 /
 supabase/migrations/0007_v11_owner.sql         owner RPCs open to staff, staff, money, attendance reports
 supabase/migrations/0008_v11_desk.sql          desk snapshot / sync, close day, staff clock, PIN reset
 supabase/migrations/0009_v11_member.sql        F1, onboarding, workouts, trainer links, deletion (+ auth.users trigger)
-supabase/migrations/0010_v11_grants.sql        who may execute what (v1 + v1.1, last word)
+supabase/migrations/0010_v11_grants.sql        who may execute what (v1 + v1.1)
+supabase/migrations/0011_v12_schema.sql        packages v2, card codes, counters, freeze, PT, installments, guests
+supabase/migrations/0012_v12_owner.sql         perms discount/refund, packages, import/export, filters, dashboard, money
+supabase/migrations/0013_v12_desk.sql          check-in rules, new desk ops, snapshot, member sheet, PT reports
+supabase/migrations/0014_v12_reports_grants.sql owner_report, who may execute what (last word)
 supabase/deploy.sql                            all migrations in one file (generated, do not edit)
 supabase/build-deploy.sh                       regenerates deploy.sql
 supabase/tests/local_prelude.sql               LOCAL ONLY: fakes auth.* and the roles on plain Postgres
@@ -27,7 +31,7 @@ supabase/tests/run.js                          the test suite
 2. Dashboard, SQL Editor, New query: paste all of `supabase/deploy.sql` and run it. It runs in one transaction.
    It is safe to run again later: tables use `if not exists`, functions `create or replace`, and grants are re-applied.
    Never run `tests/local_prelude.sql` on Supabase.
-3. Check: Table Editor shows the 23 tables with RLS enabled; Database, Functions lists the RPCs.
+3. Check: Table Editor shows the 27 tables with RLS enabled; Database, Functions lists the RPCs.
 4. Project Settings, API: copy the Project URL and the `anon` public key into `app/config.js`.
    Never put the `service_role` key in the front end.
 
@@ -57,7 +61,7 @@ the sign-up limit if a gym onboards many members at once.
 
 ```
 dev/db.sh start                 # local Postgres 16 on 127.0.0.1:55432
-node supabase/tests/run.js      # resets the database refka_test, runs about 1,970 checks, exit 1 on any failure
+node supabase/tests/run.js      # resets the database refka_test, runs about 2,490 checks, exit 1 on any failure
 node dev/seed.js                # resets the shared dev database refka with the demo gym (asks nobody, so warn people)
 node dev/server.js              # Supabase-compatible mock on :54321
 ```

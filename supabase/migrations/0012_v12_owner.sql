@@ -276,10 +276,11 @@ end $$;
 -- ================================================================ import from Smart Manager (v1.2)
 -- rows: {phone, name, gender?, package_id? | package_name?, starts?, ends?, birth_year?, card_code?, visits_left?,
 --        balance_due?, notes?}. Matched by phone, then by card_code (update), so re-importing the same file is safe.
--- p_options: {create_packages: true} turns unknown package names into inactive placeholder packages.
+-- p_create_packages: unknown package names become inactive placeholder packages (else row error unknown_package).
+-- A row may have no phone when it has a card_code (listed only; it checks in by card and cannot join the app yet).
 -- Row error codes: bad_row, bad_phone, bad_name, bad_gender, bad_package, unknown_package, bad_date, bad_year,
 -- bad_card, card_taken, card_conflict, bad_visits, bad_balance, bad_notes.
-create or replace function public.owner_import_members(p_rows jsonb, p_gym text default null, p_options jsonb default null)
+create or replace function public.owner_import_members(p_rows jsonb, p_gym text default null, p_create_packages boolean default false)
 returns jsonb
 language plpgsql security definer set search_path = public, extensions, pg_temp as $$
 declare
@@ -292,8 +293,7 @@ begin
   g := rf_gym_for(p_gym, 'members');
   if p_rows is null or jsonb_typeof(p_rows) <> 'array' then raise exception 'bad_input'; end if;
   if jsonb_array_length(p_rows) > 5000 then raise exception 'limit'; end if;
-  if p_options is not null and jsonb_typeof(p_options) <> 'object' then raise exception 'bad_input'; end if;
-  v_create := coalesce((p_options ->> 'create_packages') = 'true', false);
+  v_create := coalesce(p_create_packages, false);
   v_cur := extract(year from rf_today())::int;
 
   for r in select * from jsonb_array_elements(p_rows) loop
@@ -305,7 +305,8 @@ begin
     else
       v_phone := rf_phone(r ->> 'phone');
       v_name := rf_line(r ->> 'name');
-      if v_phone is null then v_code := 'bad_phone';
+      if v_phone is null and (coalesce(btrim(r ->> 'phone'), '') <> '' or coalesce(btrim(r ->> 'card_code'), '') = '') then
+        v_code := 'bad_phone';                      -- a bad phone, or neither phone nor card code
       elsif v_name is null or char_length(v_name) not between 2 and 60 then v_code := 'bad_name';
       end if;
       if v_code is null and coalesce(btrim(r ->> 'gender'), '') <> '' then
@@ -365,13 +366,16 @@ begin
         end;
       end if;
       if v_code is null then
-        select * into m from memberships where gym_id = g.id and phone = v_phone for update;
+        if v_phone is not null then
+          select * into m from memberships where gym_id = g.id and phone = v_phone for update;
+        end if;
         if v_card is not null then
           select * into mc from memberships where gym_id = g.id and lower(card_code) = lower(v_card) for update;
           if m.id is not null and mc.id is not null and mc.id <> m.id then v_code := 'card_taken';
           elsif m.id is null and mc.id is not null then
-            -- the card is known under another phone: the phone changed in the old system
-            if mc.user_id is not null then v_code := 'card_conflict'; else m := mc; end if;
+            -- the card is known under another (or no) phone: the phone changed in the old system
+            if mc.user_id is not null and v_phone is not null and v_phone is distinct from mc.phone then v_code := 'card_conflict';
+            else m := mc; end if;
           end if;
         end if;
       end if;
@@ -385,7 +389,7 @@ begin
     v_new := m.id is null;
     if not v_new then
       update memberships set
-        phone = v_phone,
+        phone = coalesce(v_phone, phone),
         name = v_name,
         gender = coalesce(v_gender, gender),
         birth_year = coalesce(v_year, birth_year),
@@ -426,8 +430,9 @@ end $$;
 
 -- ================================================================ member filters, list and export
 
--- p_filter keys: status (one or a list of active, expired, frozen, pending, guest, listed), package_id, category,
--- gender, expiring_days (ends within N days and not expired), has_balance, joined_from, joined_to (Cairo dates)
+-- p_filter keys: status ('active'|'expired'|'frozen'|'pending'|'guest'|'listed'|'soon', or a list of them), package_id,
+-- category, gender, expiring_days (ends within N days, not expired), has_balance, visited_today, joined_from, joined_to
+-- (Cairo dates), sort ('name'|'ends'|'last'|'member_no'), limit (default 300, max 2000), offset
 create or replace function public.rf_filter_clean(p jsonb) returns jsonb
 language plpgsql immutable security definer set search_path = public, extensions, pg_temp as $$
 declare v_st jsonb;
@@ -435,36 +440,53 @@ begin
   if p is null or jsonb_typeof(p) = 'null' then return '{}'::jsonb; end if;
   if jsonb_typeof(p) <> 'object' then raise exception 'bad_input'; end if;
   if exists (select 1 from jsonb_object_keys(p) k where k not in ('status', 'package_id', 'category', 'gender',
-             'expiring_days', 'has_balance', 'joined_from', 'joined_to')) then
+             'expiring_days', 'has_balance', 'visited_today', 'joined_from', 'joined_to', 'sort', 'limit', 'offset')) then
     raise exception 'bad_input';
   end if;
-  v_st := case jsonb_typeof(p -> 'status') when 'string' then jsonb_build_array(p -> 'status') when 'array' then p -> 'status'
-               when 'null' then null when null then null else '"bad"'::jsonb end;
-  if v_st is not null and (jsonb_typeof(v_st) <> 'array' or exists (select 1 from jsonb_array_elements_text(v_st) s
-        where s not in ('active', 'expired', 'frozen', 'pending', 'guest', 'listed'))) then
+  v_st := case coalesce(jsonb_typeof(p -> 'status'), 'null') when 'string' then jsonb_build_array(p -> 'status')
+               when 'array' then p -> 'status' when 'null' then null else '"bad"'::jsonb end;
+  if v_st is not null and (jsonb_typeof(v_st) <> 'array' or exists (select 1 from jsonb_array_elements(v_st) s
+        where jsonb_typeof(s) <> 'string' or s #>> '{}' not in ('active', 'expired', 'frozen', 'pending', 'guest', 'listed', 'soon'))) then
     raise exception 'bad_input';
   end if;
   if p ? 'package_id' then perform rf_uuid(p ->> 'package_id'); end if;
+  if p ? 'category' and jsonb_typeof(p -> 'category') not in ('string', 'null') then raise exception 'bad_input'; end if;
   if p ? 'gender' and coalesce(p ->> 'gender', 'm') not in ('m', 'f') then raise exception 'bad_input'; end if;
   if p ? 'expiring_days' and jsonb_typeof(p -> 'expiring_days') <> 'null'
      and ((p ->> 'expiring_days') !~ '^[0-9]{1,3}$') then raise exception 'bad_input'; end if;
   if p ? 'has_balance' and jsonb_typeof(p -> 'has_balance') not in ('boolean', 'null') then raise exception 'bad_input'; end if;
+  if p ? 'visited_today' and jsonb_typeof(p -> 'visited_today') not in ('boolean', 'null') then raise exception 'bad_input'; end if;
+  if p ? 'sort' and coalesce(p ->> 'sort', 'name') not in ('name', 'ends', 'last', 'member_no') then raise exception 'bad_input'; end if;
+  if p ? 'limit' and jsonb_typeof(p -> 'limit') <> 'null' and ((p ->> 'limit') !~ '^[0-9]{1,4}$' or (p ->> 'limit')::int not between 1 and 2000) then
+    raise exception 'bad_input';
+  end if;
+  if p ? 'offset' and jsonb_typeof(p -> 'offset') <> 'null' and (p ->> 'offset') !~ '^[0-9]{1,6}$' then raise exception 'bad_input'; end if;
   perform rf_date(p ->> 'joined_from');
   perform rf_date(p ->> 'joined_to');
-  return (p - 'status') || jsonb_build_object('status', v_st);
+  return jsonb_strip_nulls((p - 'status') || jsonb_build_object('status', v_st));
 end $$;
 
+-- 'soon' = active and ending within 7 days
+create or replace function public.rf_mstate_in(m public.memberships, p_states jsonb, p_day date) returns boolean
+language sql immutable security definer set search_path = public, extensions, pg_temp as $$
+  select p_states is null
+      or p_states ? public.rf_mstate(m, p_day)
+      or (p_states ? 'listed' and m.status = 'listed')
+      or (p_states ? 'soon' and public.rf_mstate(m, p_day) = 'active' and m.ends between p_day and p_day + 7)
+$$;
+
+-- every filter except status, sort, limit, offset
 create or replace function public.rf_member_match(m public.memberships, f jsonb, p_day date) returns boolean
 language sql stable security definer set search_path = public, extensions, pg_temp as $$
-  select (f -> 'status' is null or jsonb_typeof(f -> 'status') = 'null'
-          or f -> 'status' ? public.rf_mstate(m, p_day)
-          or (f -> 'status' ? 'listed' and m.status = 'listed'))
-     and (f ->> 'package_id' is null or m.package_id = (f ->> 'package_id')::uuid)
+  select (f ->> 'package_id' is null or m.package_id = (f ->> 'package_id')::uuid)
      and (f ->> 'category' is null or exists (select 1 from public.packages p where p.id = m.package_id
                                               and lower(p.category) = lower(f ->> 'category')))
      and (f ->> 'gender' is null or m.gender = f ->> 'gender')
      and (f ->> 'expiring_days' is null or (m.ends between p_day and p_day + (f ->> 'expiring_days')::int))
      and (f ->> 'has_balance' is null or ((m.balance_due > 0) = ((f ->> 'has_balance')::boolean)))
+     and (f ->> 'visited_today' is null or (exists (select 1 from public.checkins c where c.gym_id = m.gym_id
+              and c.membership_id = m.id and c.at >= (p_day::timestamp at time zone 'Africa/Cairo')))
+              = ((f ->> 'visited_today')::boolean))
      and (f ->> 'joined_from' is null or public.rf_cairo_day(m.created_at) >= (f ->> 'joined_from')::date)
      and (f ->> 'joined_to' is null or public.rf_cairo_day(m.created_at) <= (f ->> 'joined_to')::date)
 $$;
@@ -478,14 +500,25 @@ language sql stable security definer set search_path = public, extensions, pg_te
     'balance_due', m.balance_due, 'frozen_from', m.frozen_from, 'frozen_until', m.frozen_until,
     'freeze_days_left', m.freeze_days_left, 'has_photo', m.photo is not null, 'notes', m.notes,
     'claimed_name', case when m.status = 'pending' then (select p.name from public.profiles p where p.user_id = m.user_id) end,
-    'last_checkin', (select max(c.at) from public.checkins c where c.membership_id = m.id))
+    'last_checkin', (select max(c.at) from public.checkins c where c.gym_id = m.gym_id and c.membership_id = m.id))
 $$;
 
--- v1.2: p_filter (+). Without p_filter the result is the v1 array; with it {rows, totals}.
+-- the text search of owner_members: name part, phone digits, member number, card code
+create or replace function public.rf_member_q(m public.memberships, p_q text, p_digits text, p_no int) returns boolean
+language sql immutable security definer set search_path = public, extensions, pg_temp as $$
+  select p_q = '' or position(p_q in lower(m.name)) > 0
+      or (p_digits <> '' and m.phone is not null and position(p_digits in m.phone) > 0)
+      or (p_no is not null and m.member_no = p_no)
+      or (m.card_code is not null and lower(m.card_code) = p_q)
+$$;
+
+-- v1.2: p_filter (+). Without p_filter the result is the v1 array (all rows, by name); with it
+-- {rows, total, counts} where counts ignore the status filter (all other filters and p_q apply).
 create or replace function public.owner_members(p_q text default '', p_gym text default null, p_filter jsonb default null)
 returns jsonb
 language plpgsql stable security definer set search_path = public, extensions, pg_temp as $$
-declare g gyms; v_q text; v_digits text; v_no int; f jsonb; v_rows jsonb; v_day date;
+declare g gyms; v_q text; v_digits text; v_no int; f jsonb; v_day date; v_sort text; v_limit int; v_offset int;
+  v_rows jsonb; v_total int; v_counts jsonb;
 begin
   g := rf_gym_for(p_gym, 'members,desk');
   f := rf_filter_clean(p_filter);
@@ -494,31 +527,55 @@ begin
   v_digits := regexp_replace(v_q, '[^0-9]', '', 'g');
   if v_q ~ '^#?[0-9]{1,7}$' then v_no := regexp_replace(v_q, '[^0-9]', '', 'g')::int; end if;
   if v_digits ~ '^0[0-9]' then v_digits := substr(v_digits, 2); end if;
-  select coalesce(jsonb_agg(x.j order by x.name, x.id), '[]'::jsonb) into v_rows from (
-    select m.name, m.id, rf_member_row(m, v_day) as j
+  if p_filter is null then
+    return (select coalesce(jsonb_agg(x.j order by x.name, x.id), '[]'::jsonb) from (
+      select m.name, m.id, rf_member_row(m, v_day) as j from memberships m
+      where m.gym_id = g.id and rf_member_q(m, v_q, v_digits, v_no)
+      order by m.name, m.id limit 5000) x);
+  end if;
+  v_sort := coalesce(f ->> 'sort', 'name');
+  v_limit := coalesce((f ->> 'limit')::int, 300);
+  v_offset := coalesce((f ->> 'offset')::int, 0);
+  with base as (
+    select m as mr, m.id, m.name, m.ends, m.member_no, m.status, m.gender, m.balance_due,
+           (select max(c.at) from checkins c where c.gym_id = m.gym_id and c.membership_id = m.id) as last_at
     from memberships m
-    where m.gym_id = g.id
-      and (v_q = '' or position(v_q in lower(m.name)) > 0
-           or (v_digits <> '' and position(v_digits in m.phone) > 0)
-           or (v_no is not null and m.member_no = v_no)
-           or (m.card_code is not null and lower(m.card_code) = v_q))
-      and rf_member_match(m, f, v_day)
-    order by m.name, m.id
-    limit 5000
-  ) x;
-  if p_filter is null then return v_rows; end if;
-  return jsonb_build_object('rows', v_rows, 'totals', (
-    select jsonb_build_object('count', count(*),
-      'active', count(*) filter (where rf_mstate(m, v_day) = 'active'),
-      'expired', count(*) filter (where rf_mstate(m, v_day) = 'expired'),
-      'frozen', count(*) filter (where rf_mstate(m, v_day) = 'frozen'),
-      'balance_due', coalesce(sum(m.balance_due), 0))
-    from memberships m where m.gym_id = g.id and rf_member_match(m, f, v_day)
-      and (v_q = '' or position(v_q in lower(m.name)) > 0 or (v_digits <> '' and position(v_digits in m.phone) > 0)
-           or (v_no is not null and m.member_no = v_no) or (m.card_code is not null and lower(m.card_code) = v_q))));
+    where m.gym_id = g.id and rf_member_q(m, v_q, v_digits, v_no) and rf_member_match(m, f, v_day)
+  ), hit as (
+    select * from base b where rf_mstate_in(b.mr, f -> 'status', v_day)
+  )
+  select (select count(*) from hit),
+         (select coalesce(jsonb_agg(x.j order by x.rn), '[]'::jsonb) from (
+            select row_number() over (order by
+                     case when v_sort = 'ends' then h.ends end nulls last,
+                     case when v_sort = 'last' then h.last_at end desc nulls last,
+                     case when v_sort = 'member_no' then h.member_no end,
+                     lower(h.name), h.id) as rn,
+                   rf_member_row(h.mr, v_day) as j
+            from hit h
+            order by case when v_sort = 'ends' then h.ends end nulls last,
+                     case when v_sort = 'last' then h.last_at end desc nulls last,
+                     case when v_sort = 'member_no' then h.member_no end,
+                     lower(h.name), h.id
+            limit v_limit offset v_offset) x),
+         (select jsonb_build_object('all', count(*),
+            'active', count(*) filter (where rf_mstate(b.mr, v_day) = 'active'),
+            'expired', count(*) filter (where rf_mstate(b.mr, v_day) = 'expired'),
+            'frozen', count(*) filter (where rf_mstate(b.mr, v_day) = 'frozen'),
+            'soon', count(*) filter (where rf_mstate(b.mr, v_day) = 'active' and b.ends between v_day and v_day + 7),
+            'pending', count(*) filter (where b.status = 'pending'),
+            'guest', count(*) filter (where b.status = 'guest'),
+            'listed', count(*) filter (where b.status = 'listed'),
+            'visited_today', count(*) filter (where b.last_at >= (v_day::timestamp at time zone 'Africa/Cairo')),
+            'has_balance', count(*) filter (where b.balance_due > 0),
+            'male', count(*) filter (where b.gender = 'm'),
+            'female', count(*) filter (where b.gender = 'f'),
+            'balance_due', coalesce(sum(b.balance_due), 0)) from base b)
+  into v_total, v_rows, v_counts;
+  return jsonb_build_object('rows', v_rows, 'total', v_total, 'counts', v_counts, 'limit', v_limit, 'offset', v_offset);
 end $$;
 
--- rows for a CSV / Excel download (perm members). Flat values only.
+-- rows for a CSV / Excel download (perm members). Flat values only; sort/limit/offset are ignored (all rows).
 create or replace function public.owner_export_members(p_gym text, p_filter jsonb default null) returns jsonb
 language plpgsql security definer set search_path = public, extensions, pg_temp as $$
 declare g gyms; f jsonb; v_day date; v_rows jsonb;
@@ -530,14 +587,94 @@ begin
            'phone', m.phone, 'gender', m.gender, 'package', p.name, 'category', p.category, 'starts', m.starts, 'ends', m.ends,
            'status', rf_mstate(m, v_day), 'joined', m.user_id is not null, 'visits_left', m.visits_left,
            'balance_due', m.balance_due,
-           'last_checkin', (select max(c.at) from checkins c where c.membership_id = m.id)) order by m.member_no), '[]'::jsonb)
+           'last_checkin', (select max(c.at) from checkins c where c.gym_id = m.gym_id and c.membership_id = m.id))
+           order by m.member_no), '[]'::jsonb)
   into v_rows
   from memberships m left join packages p on p.id = m.package_id
-  where m.gym_id = g.id and rf_member_match(m, f, v_day);
+  where m.gym_id = g.id and rf_member_match(m, f, v_day) and rf_mstate_in(m, f -> 'status', v_day);
   perform rf_audit(g.id, 'members_export', null, jsonb_build_object('rows', jsonb_array_length(v_rows), 'filter', f));
   return jsonb_build_object('columns', jsonb_build_array('member_no', 'card_code', 'name', 'phone', 'gender', 'package',
            'category', 'starts', 'ends', 'status', 'joined', 'visits_left', 'balance_due', 'last_checkin'),
            'rows', v_rows, 'count', jsonb_array_length(v_rows));
+end $$;
+
+-- v1.2: owner_update_member also sets phone (only while nobody joined with the row), card_code and notes
+create or replace function public.owner_update_member(p_membership_id uuid, p jsonb) returns jsonb
+language plpgsql security definer set search_path = public, extensions, pg_temp as $$
+declare g gyms; m memberships; t text; v_pkg packages; v_cur int;
+begin
+  g := rf_row_gym((select gym_id from memberships where id = p_membership_id), 'members');
+  select * into m from memberships where id = p_membership_id and gym_id = g.id for update;
+  if not found then raise exception 'not_found'; end if;
+  if p is null or jsonb_typeof(p) <> 'object' then raise exception 'bad_input'; end if;
+  if exists (select 1 from jsonb_object_keys(p) x
+             where x not in ('name', 'gender', 'birth_year', 'package_id', 'starts', 'ends', 'phone', 'card_code', 'notes')) then
+    raise exception 'bad_input';
+  end if;
+  v_cur := extract(year from rf_today())::int;
+  if p ? 'name' then
+    t := rf_line(p ->> 'name');
+    if t is null or char_length(t) not between 2 and 60 then raise exception 'bad_input'; end if;
+    m.name := t;
+  end if;
+  if p ? 'gender' then
+    if jsonb_typeof(p -> 'gender') = 'null' then m.gender := null;
+    else
+      m.gender := rf_gender(p ->> 'gender');
+      if m.gender is null then raise exception 'bad_input'; end if;
+    end if;
+  end if;
+  if p ? 'birth_year' then
+    if jsonb_typeof(p -> 'birth_year') = 'null' then m.birth_year := null;
+    else
+      m.birth_year := rf_int(p ->> 'birth_year');
+      if m.birth_year not between v_cur - 100 and v_cur - 3 then raise exception 'bad_input'; end if;
+    end if;
+  end if;
+  if p ? 'package_id' then
+    if jsonb_typeof(p -> 'package_id') = 'null' then m.package_id := null;
+    else
+      select * into v_pkg from packages where id = rf_uuid(p ->> 'package_id') and gym_id = g.id and deleted_at is null;
+      if not found then raise exception 'not_found'; end if;
+      m.package_id := v_pkg.id;
+    end if;
+  end if;
+  if p ? 'starts' then m.starts := rf_date(p ->> 'starts'); end if;
+  if p ? 'ends' then m.ends := rf_date(p ->> 'ends'); end if;
+  if p ? 'phone' then
+    t := rf_phone(p ->> 'phone');
+    if t is null and coalesce(btrim(p ->> 'phone'), '') <> '' then raise exception 'bad_input'; end if;
+    if t is distinct from m.phone then
+      if m.user_id is not null then raise exception 'not_allowed'; end if;     -- his login is tied to that phone
+      if t is not null and exists (select 1 from memberships x where x.gym_id = g.id and x.phone = t and x.id <> m.id) then
+        raise exception 'dup';
+      end if;
+      m.phone := t;
+    end if;
+  end if;
+  if p ? 'card_code' then
+    t := nullif(btrim(coalesce(p ->> 'card_code', '')), '');
+    if t is not null and t !~ '^[A-Za-z0-9_-]{1,32}$' then raise exception 'bad_input'; end if;
+    if t is not null and exists (select 1 from memberships x where x.gym_id = g.id and lower(x.card_code) = lower(t) and x.id <> m.id) then
+      raise exception 'dup';
+    end if;
+    m.card_code := t;
+  end if;
+  if p ? 'notes' then
+    t := rf_line(p ->> 'notes');
+    if t is not null and char_length(t) > 500 then raise exception 'bad_input'; end if;
+    m.notes := t;
+  end if;
+  if m.phone is null and m.card_code is null then raise exception 'bad_input'; end if;
+  if m.starts is not null and m.ends is not null and m.ends < m.starts then raise exception 'bad_input'; end if;
+  if m.ends is not null and (m.ends > rf_today() + 3660 or m.ends < rf_today() - 3660) then raise exception 'bad_input'; end if;
+  update memberships set name = m.name, gender = m.gender, birth_year = m.birth_year, package_id = m.package_id,
+    starts = m.starts, ends = m.ends, phone = m.phone, card_code = m.card_code, notes = m.notes
+  where id = m.id;
+  perform rf_audit(g.id, 'member_update', m.id::text, p);
+  return jsonb_build_object('ok', true, 'id', m.id, 'member_no', m.member_no, 'name', m.name, 'gender', m.gender,
+    'birth_year', m.birth_year, 'package', rf_pkg_brief(m.package_id), 'starts', m.starts, 'ends', m.ends, 'status', m.status,
+    'phone', m.phone, 'card_code', m.card_code, 'notes', m.notes);
 end $$;
 
 -- ================================================================ home (v1.2 counters)
@@ -545,7 +682,7 @@ end $$;
 create or replace function public.owner_home(p_gym text default null) returns jsonb
 language plpgsql stable security definer set search_path = public, extensions, pg_temp as $$
 declare g gyms; v_perms jsonb; v_needs jsonb; v_stats jsonb; v_money jsonb := null; v_month jsonb := null;
-  v_pay boolean; v_mem boolean; v_mod boolean; v_staff boolean; v_day date;
+  v_prev jsonb := null; v_pay boolean; v_mem boolean; v_mod boolean; v_staff boolean; v_day date;
 begin
   g := rf_gym_for(p_gym, 'any');
   v_perms := rf_perms(g.id);
@@ -629,7 +766,24 @@ begin
                       order by a.at desc limit 1) = 'in')
   ) into v_stats;
 
+  -- check-ins per Cairo hour today, and the same weekday last week up to this hour
+  v_stats := v_stats || jsonb_build_object(
+    'checkins_hourly', (select jsonb_agg(coalesce(c.n, 0) order by h.h) from generate_series(0, 23) h(h)
+                        left join (select extract(hour from at at time zone 'Africa/Cairo')::int hr, count(*)::int n
+                                   from checkins where gym_id = g.id and at >= rf_day_start() group by 1) c on c.hr = h.h),
+    'checkins_prev', (select count(*) from checkins where gym_id = g.id
+                      and at >= rf_day_start() - interval '7 days' and at < now() - interval '7 days'));
+
   if rf_perm_ok(v_perms, 'money') then
+    select jsonb_build_object('in', coalesce(sum(amount) filter (where dir = 'in'), 0),
+                              'out', coalesce(sum(amount) filter (where dir = 'out'), 0),
+                              'net', coalesce(sum(case when dir = 'in' then amount else -amount end), 0))
+    into v_prev from money
+    where gym_id = g.id
+      and at >= ((date_trunc('month', v_day::timestamp) - interval '1 month') at time zone 'Africa/Cairo')
+      and rf_cairo_day(at) <= least((date_trunc('month', v_day::timestamp) - interval '1 day')::date,
+                                    (date_trunc('month', v_day::timestamp) - interval '1 month')::date
+                                      + (extract(day from v_day)::int - 1));
     select jsonb_build_object('in', coalesce(sum(amount) filter (where dir = 'in'), 0),
                               'out', coalesce(sum(amount) filter (where dir = 'out'), 0),
                               'net', coalesce(sum(case when dir = 'in' then amount else -amount end), 0),
@@ -644,7 +798,8 @@ begin
   end if;
 
   return jsonb_build_object('gym', rf_gym_json(g), 'needs', v_needs, 'stats', v_stats,
-    'money_today', v_money, 'money_month', v_month, 'perms', v_perms, 'is_owner', rf_is_owner(g.id));
+    'money_today', v_money, 'money_month', v_month, 'money_prev_month', v_prev, 'perms', v_perms,
+    'is_owner', rf_is_owner(g.id));
 end $$;
 
 -- ================================================================ money report (v1.2: discounts and refunds)

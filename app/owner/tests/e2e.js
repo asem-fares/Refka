@@ -91,6 +91,7 @@ async function runLang(browser, lang) {
   const { ctx, page, log, problems, known, expectFail, must, rpc, learn, check, screen, errShown, toast } = await kit(browser, lang, L, { width: 390, height: 844 });
   const next = () => page.click('[data-act="next"]');
   const tab = async name => { await page.click(`.tabs [data-tab="${name}"]`); await screen(name); };
+  const toScan = async () => { await tab('home'); await page.click('[data-act="scan"]'); await screen('scan'); };   // Scan opens from Home since v1.2
   const signOut = async () => {
     await tab('settings'); await page.click('[data-act="signout"]'); await page.click('#layer .sheet .btn.danger'); await screen('signin');
   };
@@ -132,8 +133,8 @@ async function runLang(browser, lang) {
   await next(); await errShown('.pkg[data-months="3"] .field .err'); await check('setup-3-offer-needs-date');
   await page.fill('.pkg[data-months="3"] [data-k="until"]', iso(20));
   await page.click('.pkg[data-months="12"] .iconbtn');                                         // remove a suggestion
-  await page.click('main .list > .btn.ghost.full');                                            // add a package
-  await page.fill('.pkg >> nth=3 >> [data-k="months"]', '2'); await page.fill('.pkg >> nth=3 >> [data-k="price"]', '950');
+  await page.click('[data-act="pk-add"]');                                                    // add a package
+  await page.fill('.pkg >> nth=3 >> [data-k="days"]', '60'); await page.fill('.pkg >> nth=3 >> [data-k="price"]', '950');
   await next();
 
   await screen('setup-4');
@@ -181,7 +182,7 @@ async function runLang(browser, lang) {
   await page.reload(); await screen('home');                 // the session survives a reload
   await tab('members'); await page.waitForSelector('[data-member]');
   must(await page.locator('[data-member]').count() === 4, 'expected 4 imported members'); await check('members-new');
-  await tab('scan');
+  await toScan();
   await expectFail(async () => { await page.fill('main input', 'not-a-code'); await page.click('[data-act="scan-send"]'); await page.waitForSelector('[data-result="bad"]'); });
   await check('scan-bad');
   await tab('settings');
@@ -254,7 +255,7 @@ async function runLang(browser, lang) {
   must((await rpc('owner_home')).stats.checkins_today === inToday + 1, 'manual check-in was not counted'); await check('members-checkin');
   await page.fill('main input[type="search"]', ''); await page.click('[data-f="soon"]'); await page.waitForTimeout(150); await check('members-chip');
   await page.click('[data-act="add-members"]'); await screen('members-add'); await page.click('.bar .back'); await screen('members');
-  await tab('scan'); await tab('home');
+  await toScan(); await tab('home');
   await signOut();
   must(!problems.length, problems.join(' ; '));
   await ctx.close();
@@ -307,7 +308,8 @@ async function runV11(browser, lang, viewport) {
   await screen('home');
   if (wide) must(await page.isVisible('.tabs nav .side-brand'), 'desktop: no sidebar');
   else must(await page.isVisible('.tabs nav') && !(await page.isVisible('.tabs nav .side-brand')), 'phone: bottom bar changed');
-  for (const t of ['home', 'members', 'money', 'staff', 'scan', 'settings']) must(await page.isVisible(`.tabs [data-tab="${t}"]`), 'owner should see tab ' + t);
+  for (const t of ['home', 'members', 'money', 'reports', 'staff', 'settings']) must(await page.isVisible(`.tabs [data-tab="${t}"]`), 'owner should see tab ' + t);
+  must(await page.isVisible('[data-act="scan"]'), 'owner should reach Scan from Home');
 
   // ending this week, with WhatsApp
   await page.waitForSelector('#ending [data-ending]');
@@ -320,13 +322,15 @@ async function runV11(browser, lang, viewport) {
   must(await page.getAttribute('[data-f="soon"]', 'aria-selected') === 'true', 'tile did not open the "ending soon" filter');
   await page.waitForSelector('[data-member]'); must(await page.locator('[data-member]').count() === 1, 'ending soon should list one member');
   if (wide) {
-    await page.click('[data-f="all"]'); await page.waitForSelector('#members-table');
+    await page.click('[data-f="all"]');
+    await page.waitForFunction(() => document.querySelectorAll('#members-table tbody tr').length >= 3, null, { timeout: 8000 });
+    const names = () => page.$$eval('#members-table tbody tr', rs => rs.map(r => r.querySelector('td:nth-child(2) b').textContent));
     await page.click('[data-sort="ends"]');
-    const order = await page.$$eval('#members-table tbody tr', rs => rs.map(r => r.querySelector('b').textContent));
-    must(order[0] === L.m1 && order[1] === L.m2, 'sort by end date: ' + order.join(', '));
+    await page.waitForFunction(n => { const b = document.querySelector('#members-table tbody tr td:nth-child(2) b'); return b && b.textContent === n && document.querySelector('[data-sort="ends"]').closest('th').getAttribute('aria-sort') === 'ascending'; }, L.m1, { timeout: 8000 })
+      .catch(async () => { throw new Error('sort by end date: ' + (await names()).join(', ')); });
     await page.click('[data-sort="ends"]');
-    const rev = await page.$$eval('#members-table tbody tr', rs => rs.map(r => r.querySelector('b').textContent));
-    must(rev[rev.length - 1] === L.m1 || rev[0] === L.m3, 'sort direction did not change: ' + rev.join(', '));
+    await page.waitForFunction(n => { const r = [...document.querySelectorAll('#members-table tbody tr td:nth-child(2) b')]; return r.length >= 3 && r[0].textContent !== n && document.querySelector('[data-sort="ends"]').closest('th').getAttribute('aria-sort') === 'descending'; }, L.m1, { timeout: 8000 })
+      .catch(async () => { throw new Error('sort direction did not change: ' + (await names()).join(', ')); });
     await check('members-table');
   }
   log('home and members ok');
@@ -481,7 +485,7 @@ async function runV11(browser, lang, viewport) {
   await expectFail(async () => { await page.fill('input[name="phone"]', P.hr); await page.fill('input[name="pin"]', '000000'); await page.click('[data-act="auth"]'); await errShown('form > .err'); });
   await page.fill('input[name="pin"]', pin); await page.click('[data-act="auth"]');
   await screen('home');
-  for (const t of ['home', 'members', 'staff', 'settings']) must(await page.isVisible(`.tabs [data-tab="${t}"]`), 'HR should see tab ' + t);
+  for (const t of ['home', 'members', 'reports', 'staff', 'settings']) must(await page.isVisible(`.tabs [data-tab="${t}"]`), 'HR should see tab ' + t);
   for (const t of ['money', 'scan']) must(!(await page.isVisible(`.tabs [data-tab="${t}"]`)), 'HR should not see tab ' + t);
   must(await page.locator('[data-money]').count() === 0, 'HR sees money on home');
   await tab('staff'); await screen('staff'); must(await page.locator('[data-staff]').count() === 4, 'HR should see the team');
@@ -507,17 +511,219 @@ async function runV11(browser, lang, viewport) {
   log('PASS');
 }
 
+
+// ================================================================ v1.2: Smart Manager parity
+const XLSX = require(path.join(__dirname, '..', 'vendor', 'xlsx.full.min.js'));
+const T12 = {
+  en: { owner: 'Ahmed Owner', gym: 'Ego Test', gymAr: 'إيجو تجربة', tr: 'Kareem Coach', pass: 'Day pass', passAr: 'يوم واحد', massage: 'Massage', women: 'Women', men: 'Men' },
+  ar: { owner: 'أحمد صاحب الجيم', gym: 'Ego Test', gymAr: 'إيجو تجربة', tr: 'كريم كابتن', pass: 'Day pass', passAr: 'يوم واحد', massage: 'مساج', women: 'ستات', men: 'رجالة' },
+};
+const dmy = n => { const d = new Date(Date.now() + n * 864e5); return `${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')}/${d.getFullYear()}`; };
+/** A Smart Manager "all members" export: Arabic headers, codes with leading zeros, dd/mm/yyyy dates, one real date cell. */
+function smFile(tag, n) {
+  const ph = k => '011' + String((n * 10 + k) % 1e8).padStart(8, '0');
+  const rows = [
+    ['#', 'اسم اللاعب', 'كود اللاعب', 'حالة العضوية', 'بداية الاشتراك', 'مدة الاشتراك', 'انتهاء الاشتراك', 'التليفون', 'التمارين المتبقية'],
+    [1, 'إياد أحمد منير', '0000000555', 'نشط', dmy(-10), '1', dmy(20), ph(1), '0'],
+    [2, 'مصطفى منير', `00${tag}1`, 'نشط', dmy(-5), '1', dmy(25), '', ''],
+    [3, 'ممحمود خالد', '', 'غير نشط', dmy(-60), '1', dmy(-30), '', ''],
+    [4, 'علي عماد', '0000000555', 'نشط', dmy(-3), '1', dmy(27), ph(4), ''],
+    [5, 'نور السيد محمد', `00${tag}5`, 'نشط', dmy(-2), 'شهر + نص شهر', null, ph(5), ''],
+    [6, 'tamara ahmed', `00${tag}6`, 'نشط', dmy(-1), '8 Sessions', dmy(27), ph(6), '6'],
+  ];
+  const ws = XLSX.utils.aoa_to_sheet(rows);
+  ws['G6'] = { t: 'd', v: new Date(Date.now() + 43 * 864e5), z: 'dd/mm/yyyy' };   // a real Excel date cell
+  ['C2', 'C3', 'C5', 'C6', 'C7'].forEach(c => { if (ws[c]) ws[c].t = 's'; });
+  const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, 'الأعضاء');
+  return { buf: XLSX.write(wb, { type: 'buffer', bookType: 'xlsx' }), rows, ph };
+}
+
+async function runV12(browser, lang, viewport) {
+  const L = T12[lang], wide = viewport.width >= 1024, tag = `${lang}${viewport.width}${stamp}`.replace(/[^a-z0-9]/g, '').slice(-10);
+  const K = await kit(browser, lang, L, viewport, { acceptDownloads: true });
+  const { ctx, page, log, must, rpc, learn, check, screen, errShown, toast, known } = K;
+  const tab = async name => { await page.click(`.tabs [data-tab="${name}"] >> visible=true`); };
+  const n = Number(String(Date.now()).slice(-6)) + (lang === 'ar' ? 300000 : 0) + (wide ? 600000 : 0);
+  const email = `e2e12-${tag}@owner.test`, slug = `e2e12-${tag}`.slice(0, 30);
+  known.add(slug); Object.values(L).forEach(x => known.add(x));
+  const file = smFile(tag, n);
+  file.rows.slice(1).forEach(r => { known.add(r[1]); if (typeof r[5] === 'string') known.add(r[5]); });
+  ['Sessions', '8 Sessions'].forEach(x => known.add(x));
+  const open = async hash => { await page.goto('about:blank'); await page.goto(BASE + '/app/owner/' + hash); };
+  const download = async fn => { const [d] = await Promise.all([page.waitForEvent('download', { timeout: 10000 }), fn()]); const p = await d.path(); return { name: d.suggestedFilename(), text: fs.readFileSync(p, 'utf8') }; };
+
+  // ---------- a live gym with v2 packages, a trainer and two members, by RPC
+  await page.goto(BASE + '/app/owner/'); await page.waitForSelector('main[data-screen]');
+  const G = await page.evaluate(async ([e, L, slug, n]) => {
+    const rf = window.rf, iso = k => new Date(Date.now() + k * 864e5).toISOString().slice(0, 10), ph = k => '012' + String((n * 10 + k) % 1e8).padStart(8, '0');
+    await rf.ownerSignUp(e, 'owner-pass-12', L.owner);
+    const g = await rf.rpc('owner_create_gym', { p_name: L.gym, p_name_ar: L.gymAr, p_slug: slug });
+    const m30 = await rf.rpc('owner_upsert_package', { p: { name: '1 month', name_ar: 'شهر', kind: 'membership', days: 30, months: 1, category: L.men, price: 500, active: true, sort: 30 } });
+    const pt8 = await rf.rpc('owner_upsert_package', { p: { name: '8 PT sessions', name_ar: '8 حصص تدريب خاص', kind: 'pt', days: 28, months: 1, sessions: 8, category: 'PT', price: 1200, active: true, sort: 5028 } });
+    await rf.rpc('owner_update_gym', { p_patch: { pay: { cash: true } } });
+    await rf.rpc('owner_import_members', { p_rows: [{ phone: ph(1), name: 'Sara Due', gender: 'f', package_id: m30.id, ends: iso(10) }, { phone: ph(2), name: 'Hany Freeze', gender: 'm', package_id: m30.id, ends: iso(15) }] });
+    await rf.rpc('owner_go_live');
+    const tr = await rf.rpc('staff_upsert', { p_gym: g.id, p: { name: L.tr, phone: ph(3), role_key: 'trainer', role_label: 'Trainer', role_label_ar: 'كابتن', perms: { train: true }, needs_login: true } });
+    return { id: g.id, m30: m30.id, pt8: pt8.id, tr: tr.id };
+  }, [email, L, slug, n]);
+  ['Sara Due', 'Hany Freeze', '1 month', '8 PT sessions', 'Trainer', 'PT'].forEach(x => known.add(x));
+  log('gym ready');
+
+  // ---------- packages v2: grouped by category, a women's package with every option, and a single item
+  await open('#/settings/packages'); await screen('settings-packages');
+  must(await page.locator(`.pk-group[data-cat="${L.men}"] .pkg`).count() === 1 && await page.locator('.pk-group[data-cat="PT"] .pkg').count() === 1, 'packages are not grouped by category');
+  await page.click('[data-act="pk-add"]');
+  const card = '.pkg >> nth=-1';
+  await page.fill(`${card} >> [data-k="category"]`, L.women); await page.press(`${card} >> [data-k="category"]`, 'Tab');
+  const wcard = `.pk-group[data-cat="${L.women}"] .pkg`;
+  await page.waitForSelector(wcard);
+  await page.click(`${wcard} [data-days="45"]`); await page.fill(`${wcard} [data-k="price"]`, '700');
+  await page.click(`${wcard} [data-act="more"]`);
+  await page.fill(`${wcard} [data-k="sessions"]`, '12'); await page.fill(`${wcard} [data-k="guests"]`, '2'); await page.fill(`${wcard} [data-k="freeze"]`, '7');
+  await page.fill(`${wcard} [data-k="inbody"]`, '1'); await page.fill(`${wcard} [data-k="steam"]`, '2');
+  await page.click(`${wcard} [data-act="extra-add"]`); await page.fill(`${wcard} .extra-row input >> nth=0`, L.massage); await page.fill(`${wcard} .extra-row input >> nth=1`, '1');
+  await check('packages-v2-women');
+  await page.click('[data-act="pk-add"]');
+  const scard = '.pk-group[data-cat=""] .pkg >> nth=-1';
+  await page.click(`${scard} [data-pkind="single"]`); await page.fill(`${scard} [data-k="price"]`, '100');
+  await page.click(`${scard} [data-act="more"]`); await page.fill(`${scard} input.ltr >> nth=-1`, L.pass); await page.fill(`${scard} input[lang="ar"]`, L.passAr);
+  must(await page.isHidden(`${scard} [data-k="days"]`), 'a single item has no duration');
+  await check('packages-v2-single');
+  await page.click('[data-act="save"]'); await errShown('main .okmsg');
+  const pks = (await rpc('owner_get_gym')).packages; learn(pks);
+  const W = pks.find(p => p.category === L.women), P1 = pks.find(p => p.kind === 'single');
+  must(W && W.days === 45 && W.sessions === 12 && W.guest_passes === 2 && W.freeze_days === 7 && W.price === 700, 'women package fields: ' + JSON.stringify(W));
+  must(W.extras && W.extras.inbody === 1 && W.extras.steam === 2 && W.extras[L.massage] === 1, 'extras: ' + JSON.stringify(W && W.extras));
+  must(P1 && P1.price === 100 && P1.name === L.pass && !P1.days, 'single item: ' + JSON.stringify(P1));
+  log('packages v2 ok');
+
+  // ---------- import the Smart Manager export
+  await open('#/members/add'); await screen('members-add');
+  await page.click('[data-go="members/import"]'); await screen('members-import');
+  await page.setInputFiles('input[data-act="imx-file"]', { name: 'smart-manager.xlsx', mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', buffer: file.buf });
+  await page.waitForSelector('#imx-sum');
+  const colOf = async f => page.$eval(`select[data-col="${f}"]`, s => s.value);
+  must(await colOf('name') === '1' && await colOf('card_code') === '2' && await colOf('phone') === '7' && await colOf('starts') === '4' && await colOf('ends') === '6' && await colOf('duration') === '5' && await colOf('visits_left') === '8',
+    'column guesses: ' + JSON.stringify(await page.$$eval('select[data-col]', ss => ss.map(s => s.dataset.col + '=' + s.value))));
+  const sum = async k => Number((await page.textContent(`#imx-sum [data-k="${k}"] b`)).replace(/[^\d]/g, ''));
+  must(await sum('ok') === 4 && await sum('bad') === 2 && await sum('nophone') === 1, `import preview counts ok/bad/nophone: ${await sum('ok')}/${await sum('bad')}/${await sum('nophone')}`);
+  must(await page.$eval('select[data-pkmap="1"]', s => s.value) === 'p:' + G.m30, '"1" should map to the 30 day package');
+  must((await page.$eval('select[data-pkmap="8 Sessions"]', s => s.value)) === 'p:' + G.pt8, '"8 Sessions" should map to the 8 session PT package');
+  must((await page.$eval('select[data-pkmap="شهر + نص شهر"]', s => s.value)) === 'new', 'an unknown package should become a new hidden one');
+  await page.click('[data-view="bad"]'); await page.waitForSelector('#imx-preview .irow.bad');
+  must(await page.locator('#imx-preview .irow').count() === 2, 'problem filter');
+  await check('import-preview');
+  const bad = await download(() => page.click('[data-act="imx-bad-csv"]'));
+  must(bad.text.charCodeAt(0) === 0xFEFF && bad.text.split('\r\n').length >= 3, 'problem rows CSV');
+  await page.click('[data-act="imx-send"]'); await page.waitForSelector('#imx-result:not([hidden])', { timeout: 30000 });
+  await check('import-done');
+  const all1 = await rpc('owner_members', { p_q: '', p_filter: { limit: 2000 } });
+  const rows1 = Array.isArray(all1) ? all1 : all1.rows;
+  must(rows1.length === 6, 'members after import: ' + rows1.length);
+  const coded = rows1.find(m => m.card_code === '0000000555');
+  must(coded && coded.visits_left === 0 && coded.ends, 'imported member with code, visits and end date: ' + JSON.stringify(coded));
+  const nophone = rows1.find(m => m.card_code === `00${tag}1`); must(nophone && !nophone.phone, 'phone-less member with a code');
+  const half = rows1.find(m => m.card_code === `00${tag}5`); must(half && half.ends && half.package, 'real Excel date cell and new package: ' + JSON.stringify(half));
+  // safe to run again: nothing is added twice
+  await page.setInputFiles('input[data-act="imx-file"]', { name: 'smart-manager.xlsx', mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', buffer: file.buf });
+  await page.waitForSelector('#imx-sum'); await page.click('[data-act="imx-send"]'); await page.waitForFunction(() => /\d/.test(document.querySelector('#imx-result').textContent) && !document.querySelector('#imx-result').hidden, null, { timeout: 30000 });
+  const all2 = await rpc('owner_members', { p_q: '', p_filter: { limit: 2000 } });
+  must((Array.isArray(all2) ? all2 : all2.rows).length === 6, 're-import added members twice');
+  // a CSV export works too (UTF-8 with BOM, Arabic headers)
+  const csv = '﻿' + 'اسم اللاعب,كود اللاعب,التليفون,انتهاء الاشتراك\r\n' + `سلمى من ملف,00${tag}9,,${dmy(30)}\r\n`;
+  known.add('سلمى من ملف');
+  await page.setInputFiles('input[data-act="imx-file"]', { name: 'members.csv', mimeType: 'text/csv', buffer: Buffer.from(csv, 'utf8') });
+  await page.waitForFunction(() => document.querySelector('#imx-sum [data-k="ok"] b') && document.querySelector('#imx-sum [data-k="ok"] b').textContent.trim() === '1', null, { timeout: 8000 });
+  await page.click('[data-act="imx-send"]'); await page.waitForFunction(() => !document.querySelector('#imx-result').hidden, null, { timeout: 30000 });
+  learn(await rpc('owner_get_gym')); learn(await rpc('owner_members', { p_q: '', p_filter: { limit: 2000 } }));
+  log('import ok');
+
+  // ---------- the desk sells: renewal with a discount and an installment, refund, PT with commission, a guest, a freeze
+  const mem = (await rpc('owner_members', { p_q: '', p_filter: { limit: 2000 } })); const ms = Array.isArray(mem) ? mem : mem.rows;
+  const sara = ms.find(m => m.name === 'Sara Due'), hany = ms.find(m => m.name === 'Hany Freeze');
+  const ops = await page.evaluate(async ([G, sara, hany]) => {
+    const op = (kind, data) => ({ op_id: crypto.randomUUID(), kind, at: new Date(Date.now() - 6e4).toISOString(), data });
+    return window.rf.rpc('desk_sync', { p_gym: G.id, p_ops: [
+      op('renew', { membership_id: sara, package_id: G.m30, amount: 300, discount: 50, method: 'cash', due_date: new Date().toISOString().slice(0, 10) }),
+      op('refund', { membership_id: hany, amount: 40, method: 'cash', reason: 'Double paid' }),
+      op('pt_sell', { membership_id: hany, staff_id: G.tr, package_id: G.pt8, amount: 1200, discount: 0, method: 'cash', commission_pct: 30 }),
+      op('guest_visit', { membership_id: sara, guest_name: 'Mona Guest', guest_phone: null }),
+      op('freeze', { membership_id: hany, from: new Date().toISOString().slice(0, 10), days: 7 }),
+    ] });
+  }, [G, sara.id, hany.id]);
+  must(ops.results.every(r => r.ok), 'desk ops: ' + JSON.stringify(ops.results));
+  const ptSub = ops.results[2].result && ops.results[2].result.pt_sub_id;
+  if (ptSub) await page.evaluate(async ([g, id]) => window.rf.rpc('desk_sync', { p_gym: g, p_ops: [{ op_id: crypto.randomUUID(), kind: 'pt_attend', at: new Date().toISOString(), data: { pt_sub_id: id } }] }), [G.id, ptSub]);
+  ['Mona Guest', 'Double paid'].forEach(x => known.add(x));
+
+  // ---------- dashboard
+  await open('#/home'); await screen('home');
+  await page.waitForSelector('#hour-chart svg');
+  const stat = async k => (await page.textContent(`[data-stat="${k}"] b`)).replace(/[^\d]/g, '');
+  must(await stat('st_frozen') === '1', 'frozen tile: ' + await stat('st_frozen'));
+  must(await stat('st_pt') === '1', 'PT tile');
+  must(Number(await stat('st_balance')) === 150, 'balance due tile: ' + await stat('st_balance'));
+  must(await page.isVisible('#gender-split'), 'men and women split');
+  must(await page.locator('.card[data-need="installment_due"]').count() === 1, 'installment due card');
+  await check('dashboard');
+  await page.click('[data-stat="st_frozen"]'); await screen('members');
+  must(await page.getAttribute('[data-f="frozen"]', 'aria-selected') === 'true', 'frozen tile opens the frozen filter');
+  await page.waitForFunction(() => document.querySelectorAll('[data-member]').length === 1);
+  // members: add a phone to the member who came without one, and export
+  await page.click('[data-f="all"]'); await page.fill('main input[type="search"]', `00${tag}1`);
+  await page.waitForFunction(() => document.querySelectorAll('[data-member]').length === 1);
+  await page.click('[data-member] [data-act="member-edit"]'); await page.waitForSelector('#layer .sheet input[name="m-phone"]');
+  const newPhone = '0155' + String(n % 1e7).padStart(7, '0');
+  await page.fill('#layer .sheet input[name="m-phone"]', newPhone); await check('member-edit');
+  await page.click('[data-act="member-save"]'); await toast();
+  const upd = (await rpc('owner_members', { p_q: `00${tag}1`, p_filter: { limit: 5 } })); const u1 = (Array.isArray(upd) ? upd : upd.rows)[0];
+  must(u1 && u1.phone === '+2' + newPhone, 'phone was not added: ' + JSON.stringify(u1));
+  await page.fill('main input[type="search"]', '');
+  const ex = await download(() => page.click('[data-act="mem-export"]'));
+  must(ex.text.charCodeAt(0) === 0xFEFF && ex.text.split('\r\n').filter(Boolean).length === 1 + 7 + 2, 'members CSV: ' + ex.text.split('\r\n').length + ' lines');
+  must(ex.name.endsWith('.csv'), 'members CSV name');
+  log('dashboard and members ok');
+
+  // ---------- reports
+  await tab('reports'); await screen('reports');
+  const rep = async (k, rk) => { await page.click(`[data-report="${k}"]`); await page.waitForFunction(x => location.hash.includes('/' + x + '/') && document.querySelector('#report-totals, #report-empty'), k); if (rk) { await page.click(`[data-range="${rk}"]`); await page.waitForFunction(r => location.hash.endsWith('/' + r), rk); } await page.waitForSelector('#report-totals'); await page.waitForTimeout(200); };
+  const rowsN = async () => page.locator('#report-table tbody tr, #report-cards [data-row]').count();
+  const total = async k => (await page.textContent(`#report-totals [data-total="${k}"] b`)).replace(/[^\d]/g, '');
+  await rep('subs', 'today'); must(await rowsN() >= 1, 'memberships report rows'); await check('report-subs');
+  const dl = await download(() => page.click('[data-act="report-csv"]'));
+  must(dl.text.charCodeAt(0) === 0xFEFF && dl.name.startsWith('refka-subs-'), 'report CSV: ' + dl.name);
+  await rep('payments'); must(Number(await total('rt_amount')) >= 1500, 'payments total: ' + await total('rt_amount'));
+  await rep('installments'); must(await rowsN() === 1, 'installments rows'); await check('report-installments');
+  await rep('discounts'); must(await total('rt_discounts') === '50', 'discounts total'); must(await page.isVisible('#disc-by-staff'), 'discounts by staff');
+  await rep('refunds'); must(await total('rt_refunds') === '40', 'refunds total');
+  await rep('pt'); must(await total('rt_commission') === '360', 'PT commission: ' + await total('rt_commission')); await check('report-pt');
+  await rep('inactive'); must(await rowsN() >= 5, 'stopped coming: ' + await rowsN());
+  must(await page.locator('[data-act="wa"]').count() >= 1, 'WhatsApp links on stopped coming'); await check('report-inactive');
+  await rep('guests'); must(await rowsN() === 1, 'guests log');
+  log('reports ok');
+
+  // ---------- new permission flags
+  await tab('staff'); await screen('staff'); await page.click(`[data-staff="${G.tr}"]`); await screen('staff-edit');
+  must(await page.locator('[data-perm="discount"]').count() === 1 && await page.locator('[data-perm="refund"]').count() === 1, 'discount and refund switches');
+  await check('perms-v12');
+
+  must(!K.problems.length, K.problems.join(' ; '));
+  await ctx.close();
+  log('PASS');
+}
+
 (async () => {
   const browser = await chromium.launch();
   let failed = false;
   const only = process.env.RF_ONLY || '';   // "v1" or "v11" to run one journey
   for (const lang of ['en', 'ar']) {
-    if (only !== 'v11') try { await runLang(browser, lang); } catch (e) { failed = true; console.error(`[${lang}] FAIL: ${e.message.split('\n')[0]}`); if (process.env.RF_DEBUG) console.error(e.stack); }
-    if (only !== 'v1') for (const vp of [{ width: 390, height: 844 }, { width: 1366, height: 768 }]) {
-      try { await runV11(browser, lang, vp); } catch (e) { failed = true; console.error(`[${lang} ${vp.width}] v1.1 FAIL: ${e.message.split('\n')[0]}`); if (process.env.RF_DEBUG) console.error(e.stack); }
+    if (!only || only === 'v1') try { await runLang(browser, lang); } catch (e) { failed = true; console.error(`[${lang}] FAIL: ${e.message.split('\n')[0]}`); if (process.env.RF_DEBUG) console.error(e.stack); }
+    for (const vp of [{ width: 390, height: 844 }, { width: 1366, height: 768 }]) {
+      if (!only || only === 'v11') try { await runV11(browser, lang, vp); } catch (e) { failed = true; console.error(`[${lang} ${vp.width}] v1.1 FAIL: ${e.message.split('\n')[0]}`); if (process.env.RF_DEBUG) console.error(e.stack); }
+      if (!only || only === 'v12') try { await runV12(browser, lang, vp); } catch (e) { failed = true; console.error(`[${lang} ${vp.width}] v1.2 FAIL: ${e.message.split('\n')[0]}`); if (process.env.RF_DEBUG) console.error(e.stack); }
     }
   }
   await browser.close();
-  console.log(failed ? 'E2E FAILED' : `E2E PASSED (en + ar; v1 at 390x844, v1.1 at 390x844 and 1366x768; ${MOCK ? 'in-page mock' : BASE})`);
+  console.log(failed ? 'E2E FAILED' : `E2E PASSED (en + ar; v1 at 390x844, v1.1 and v1.2 at 390x844 and 1366x768; ${MOCK ? 'in-page mock' : BASE})`);
   process.exit(failed ? 1 : 0);
 })();

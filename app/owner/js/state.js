@@ -27,7 +27,9 @@ export async function loadGym() {
 
 // Permissions that open the console. desk, expenses and train belong to the desk and the member app.
 export const MANAGE = ['members', 'money', 'staff', 'attendance', 'settings'];
-export const PERMS = ['desk', 'expenses', 'money', 'members', 'staff', 'attendance', 'settings', 'train'];
+export const PERMS = ['desk', 'expenses', 'discount', 'refund', 'money', 'members', 'staff', 'attendance', 'settings', 'train'];
+// v1.2 flags: sent only when switched on, so a backend that does not know them yet still accepts the rest.
+export const NEW_PERMS = ['discount', 'refund'];
 
 /** Staff sign in: staff_me() lists the gyms this person works at. The first one with a management permission is used. */
 export async function loadStaff() {

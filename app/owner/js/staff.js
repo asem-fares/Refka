@@ -1,7 +1,7 @@
 // Staff tab: the team (roles, permissions, shifts, PIN and phone resets) and attendance (who is in, reports, corrections).
 import { t, lang, _T } from './i18n.js';
 import { h, fill, run, toast, sheet, confirmSheet, field, toggle, icon, friendly, errText, latinDigits, cairoDay, fmtDay, fmtTime, cairoLocal, fromCairoLocal, hoursText, showPhone, isWide, wideMq } from './ui.js';
-import { S, can, PERMS } from './state.js';
+import { S, can, PERMS, NEW_PERMS } from './state.js';
 import { go, onLeave, render } from './nav.js';
 import { frame } from './shell.js';
 import { A, shiftBlocks } from './api11.js';
@@ -9,7 +9,7 @@ import { rangePicker, rangeOf, periodText } from './money.js';
 
 // Role templates from the contract. The owner can rename any role or make a new one.
 export const TEMPLATES = {
-  manager: { perms: ['desk', 'expenses', 'money', 'members', 'staff', 'attendance', 'train'], login: true },
+  manager: { perms: ['desk', 'expenses', 'discount', 'refund', 'money', 'members', 'staff', 'attendance', 'train'], login: true },
   hr: { perms: ['staff', 'attendance', 'members'], login: true },
   reception: { perms: ['desk', 'expenses'], login: true },
   trainer: { perms: ['train'], login: true },
@@ -203,7 +203,7 @@ function editor(s) {
       if (!en) en = ar; if (!ar) ar = en;
       const p = {
         name: nm, phone: ph ? '+' + window.rf.phoneDigits(ph) : null, role_key: roleKey, role_label: en, role_label_ar: ar,
-        perms: login ? Object.fromEntries(PERMS.map(k => [k, !!perms[k]])) : Object.fromEntries(PERMS.map(k => [k, false])),
+        perms: Object.fromEntries(PERMS.filter(k => !NEW_PERMS.includes(k) || (login && perms[k])).map(k => [k, login && !!perms[k]])),
         shift: shift.value(), show_to_members: showM, gender, needs_login: login, active: true,
       };
       if (s && s.id) p.id = s.id;

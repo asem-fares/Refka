@@ -14,11 +14,12 @@ const ALL_TABS = [
   ['home', 'home', 'tab_home', () => true],
   ['members', 'users', 'tab_members', () => can('members')],
   ['money', 'money', 'tab_money', () => can('money')],
+  ['reports', 'report', 'tab_reports', () => can('money') || can('members') || can('staff')],
   ['staff', 'team', 'tab_staff', () => can('staff') || can('attendance')],
-  ['scan', 'scan', 'tab_scan', () => S.role === 'owner' || can('desk')],
+  ['scan', 'scan', 'tab_scan', () => S.role === 'owner' || can('desk'), 'off-bar'],   // opened from Home; the desk does most check-ins now
   ['settings', 'gear', 'tab_settings', () => true],
 ];
-export const visibleTabs = () => ALL_TABS.filter(x => x[3]()).map(x => x[0]);
+export const visibleTabs = () => ALL_TABS.filter(x => x[3]() && !x[4]).map(x => x[0]);
 export const tabAllowed = name => { const x = ALL_TABS.find(y => y[0] === name); return !x || x[3](); };
 
 /** opts: {title, back (path or fn), right (node), brand (bool), step:[n,total], tabs (bool), name (data-screen), wide (bool)} */
@@ -51,7 +52,7 @@ function tabs(sideOnly) {
   const cur = route()[0] || 'home';
   return h('div', { class: 'tabs' + (sideOnly ? ' side-only' : '') }, h('nav', { 'aria-label': t('nav') },
     h('div', { class: 'side-brand' }, logoMark(), h('span', { dir: 'auto' }, nameOf(S.gym) || 'Refka')),
-    ALL_TABS.filter(x => x[3]()).map(([path, ic, key]) =>
+    ALL_TABS.filter(x => x[3]() && !x[4]).map(([path, ic, key]) =>
       h('button', { type: 'button', class: cur === path ? 'on' : '', 'data-tab': path, 'aria-current': cur === path ? 'page' : null, onclick: () => go(path) },
         icon(ic), h('span', null, t(key)),
         path === 'home' && S.needsCount ? h('span', { class: 'dot', id: 'needs-dot' }, S.needsCount > 99 ? '99+' : S.needsCount) : null)),

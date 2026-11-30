@@ -5,6 +5,7 @@ import { S, rpc, setGym, loadGym, brandOf, payOf, hasPay, activePackages, mem, l
 import { go } from './nav.js';
 import { frame, langButton } from './shell.js';
 import { gymEditor, brandEditor, packagesEditor, payEditor, importer } from './parts.js';
+import { smImport } from './smimport.js';
 
 export const STEPS = 6;
 const stepKey = () => 'step_' + (S.gym ? S.gym.id : 'new');
@@ -49,8 +50,15 @@ export function wizard(n) {
   if (n === 5) {
     const im = importer();
     const cont = h('button', { type: 'button', class: 'btn primary full', 'data-act': 'next', onclick: () => go(to(6)) }, t('continue'));
+    // Coming from Smart Manager: the Excel export goes in as is.
+    let smBox = null;
+    const smBtn = h('button', { type: 'button', class: 'btn ghost full', 'data-act': 'imx-open', 'aria-expanded': 'false', onclick: () => {
+      if (!smBox) { smBox = smImport().el; smBtn.after(smBox); smBtn.setAttribute('aria-expanded', 'true'); }
+      else { smBox.hidden = !smBox.hidden; smBtn.setAttribute('aria-expanded', String(!smBox.hidden)); }
+    } }, t('imx_t'));
     return frame(opts, h('h2', null, t('wz5_t')), h('p', { class: 'lead' }, t('wz5_l')),
       S.counts.members ? h('div', { class: 'notice ok' }, t('wz5_have', { n: S.counts.members })) : null,
+      smBtn, h('div', { class: 'section-label' }, t('imx_or_paste')),
       im.el, cont,
       S.counts.members ? null : h('button', { type: 'button', class: 'btn link', 'data-act': 'skip', onclick: () => go(to(6)) }, t('wz5_skip')),
       h('p', { class: 'hint center' }, t('wz5_later')));
@@ -80,7 +88,7 @@ function review(opts) {
     h('div', { class: 'list' },
       line(1, 'gym', nameOf(g), h('span', { class: 'ltr' }, linkPrefix() + g.slug), true, true),
       line(2, 'brush', t('wz2_t'), b.logo ? t('rv_brand_logo') : t('rv_brand'), !!(g.brand && g.brand.primary), false),
-      line(3, 'tag', t('wz3_t'), pk.length ? pk.map(x => nameOf(x) + ' ' + money(x.price)).join(' · ') : t('rv_no_pk'), pk.length > 0, true),
+      line(3, 'tag', t('wz3_t'), pk.length ? pk.slice(0, 6).map(x => nameOf(x) + ' ' + money(x.price)).join(' · ') + (pk.length > 6 ? ' …' : '') : t('rv_no_pk'), pk.length > 0, true),
       line(4, 'cash', t('wz4_t'), payBits.length ? payBits.join(' · ') : t('rv_no_pay'), hasPay(g), true),
       line(5, 'users', t('wz5_t'), S.counts.members ? t('rv_members', { n: S.counts.members }) : t('rv_no_members'), !!S.counts.members, false)),
     h('div', { class: 'notice' }, t('wz6_note')),

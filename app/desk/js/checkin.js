@@ -1,17 +1,22 @@
-// Check-in: one always-focused box for the USB scanner (types the code and Enter), a 6 digit code,
-// a member number, a phone or a name. Codes are checked offline with the cached day keys.
+// Check-in home: today's counters, one always-focused box for the scanner (card code + Enter), the 6 digit code,
+// member number, phone or name, and a big result card with everything the desk needs and the quick actions.
+// Codes are checked offline with the cached day keys.
 import { t } from './i18n.js';
-import { h, fill, icon, sheet, sheetOpen, undoBar, toast, latinDigits, fmtDate, fmtTime, nameOf, initial } from './ui.js';
-import { D, addOp, undoOp, now, onChange, sendNow } from './core.js';
+import { h, fill, icon, sheetOpen, undoBar, toast, latinDigits, fmtDate, fmtTime, money, nameOf, initial } from './ui.js';
+import { D, addOp, undoOp, now, onChange, sendNow, can, todayCairo } from './core.js';
 import { checkMemberToken, findByCode } from './codes.js';
-import { member, members, search, byMemberNo, standing, daysLeft, packageById, checkinsToday, recentCheckin } from './model.js';
-import { memberSheet, renewSheet, decide } from './members.js';
+import { member, members, search, byMemberNo, byCard, standing, daysLeft, packageById, checkinsToday, recentCheckin, counters, ptSubs, loadDetail } from './model.js';
+import { memberSheet, decide } from './members.js';
+import { renewSheet, freezeSheet, payBalanceSheet, ptSellSheet, ptAttend, guestSheet, takePhoto, useExtra, extraName } from './actions.js';
+import { scanSheet } from './camera.js';
+import { play } from './sound.js';
 
-let input = null, resultBox = null, current = null, hint = null;
+let input = null, resultBox = null, current = null, hint = null, shown = null;
 export const currentMember = () => (current ? member(current) : null);
 export function focusCheckin(msg) {
   if (input && document.contains(input)) { input.focus(); input.select(); if (msg && hint) { hint.textContent = msg; hint.classList.add('flash'); } }
 }
+const cur = () => (D.gym && D.gym.currency) || 'EGP';
 
 // Keys the scanner sends, read by physical key so an Arabic keyboard layout does not turn "rf2." into Arabic letters.
 function codeChar(code) {
@@ -22,15 +27,23 @@ function codeChar(code) {
   return null;
 }
 
+/** Safe photo: only image data URLs from the gym's record. */
+export function avatar(m, big) {
+  const ok = m && typeof m.photo === 'string' && /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(m.photo);
+  return ok ? h('img', { class: 'av photo' + (big ? ' big' : ''), src: m.photo, alt: m.name || '' })
+    : h('span', { class: 'av' + (big ? ' big' : '') + ' ' + ((m && m.gender) || ''), 'aria-hidden': 'true' }, initial(m && m.name));
+}
+
 export function checkinScreen(main) {
-  current = null;
+  current = null; shown = null;
   input = h('input', { class: 'input scan', id: 'scan', type: 'text', dir: 'auto', autocomplete: 'off', autocapitalize: 'off', spellcheck: 'false',
     'aria-label': t('ci_label'), placeholder: t('ci_ph'), maxlength: 200 });
   hint = h('div', { class: 'hint big-hint', id: 'scan-hint' }, t('ci_hint'));
-  resultBox = h('section', { class: 'result', id: 'result', 'aria-live': 'polite' }, idle());
-  const camBtn = h('button', { type: 'button', class: 'btn ghost big', 'data-act': 'camera', onclick: cameraSheet }, icon('cam'), t('ci_camera'));
+  resultBox = h('section', { class: 'result', id: 'result', 'aria-live': 'polite', 'aria-label': t('ci_result') }, idle());
+  const camBtn = h('button', { type: 'button', class: 'btn ghost big', 'data-act': 'camera', onclick: () => scanSheet(v => handle(v, null).catch(e => console.warn('[desk]', e))) }, icon('cam'), t('ci_camera'));
   const goBtn = h('button', { type: 'button', class: 'btn primary big', 'data-act': 'go', onclick: () => submit() }, t('ci_go'));
-  const todayBox = h('aside', { class: 'today card', id: 'today' });
+  const todayBox = h('aside', { class: 'today card', id: 'today', 'aria-label': t('ci_today') });
+  const tiles = h('div', { class: 'counters', id: 'counters' });
 
   let keys = [];
   input.addEventListener('keydown', e => {
@@ -42,7 +55,7 @@ export function checkinScreen(main) {
   input.addEventListener('paste', () => { keys = null; });
   // Keep the box focused so a scan never goes nowhere (unless a sheet or another field is in use).
   input.addEventListener('blur', () => setTimeout(() => {
-    if (!document.contains(input) || sheetOpen()) return;
+    if (!input || !document.contains(input) || sheetOpen()) return;
     const a = document.activeElement;
     if (a && a !== document.body && /^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName)) return;
     input.focus({ preventScroll: true });
@@ -58,31 +71,40 @@ export function checkinScreen(main) {
     input.focus();
   }
 
-  const paintToday = () => {
+  const paint = () => {
+    const c = counters();
+    fill(tiles,
+      tile('checkins', t('ct_checkins'), c.checkins, 'door'), tile('in_gym', t('ct_in_gym'), c.inGym, 'users'),
+      tile('joined', t('ct_joined'), c.joined, 'plus'), tile('renewals', t('ct_renewals'), c.renewals, 'sync'),
+      tile('cash', t('ct_cash'), money(c.cashIn, cur()), 'cash'));
     const list = checkinsToday();
     fill(todayBox, h('div', { class: 'hd' }, h('h3', null, t('ci_today')), h('b', { class: 'count', id: 'today-count' }, String(list.length))),
-      list.length ? h('ol', { class: 'feed' }, list.slice(0, 40).map(c => {
-        const m = member(c.membership_id);
-        return h('li', { 'data-op': c.op_id || '' }, h('span', { class: 'tm' }, fmtTime(c.at)),
+      list.length ? h('ol', { class: 'feed' }, list.slice(0, 60).map(x => {
+        const m = member(x.membership_id);
+        return h('li', { 'data-op': x.op_id || '' }, h('span', { class: 'tm' }, fmtTime(x.at)),
           h('button', { type: 'button', class: 'lnk', onclick: () => m && memberSheet(m.id) }, m ? m.name : t('unknown_member')),
-          c.expired ? h('span', { class: 'pill bad' }, t('ci_expired_tag')) : null,
-          c.status === 'queued' ? h('span', { class: 'pill todo' }, t('waiting')) : c.status === 'failed' ? h('span', { class: 'pill bad' }, t('failed')) : null);
+          x.expired ? h('span', { class: 'pill bad' }, t('ci_expired_tag')) : null,
+          x.status === 'queued' ? h('span', { class: 'pill todo' }, t('waiting')) : x.status === 'failed' ? h('span', { class: 'pill bad' }, t('failed')) : null);
       })) : h('p', { class: 'muted' }, t('ci_today_none')));
+    if (shown && member(shown.id)) showMember(member(shown.id), shown.o, true);
   };
-  paintToday();
-  const off = onChange(paintToday);
-  const onEsc = () => { current = null; show(idle()); input.focus(); };
+  paint();
+  const off = onChange(paint);
+  const onEsc = () => { current = null; shown = null; show(idle()); input.focus(); };
   window.addEventListener('desk-escape', onEsc);
 
-  fill(main, h('div', { class: 'ci-grid' },
-    h('div', { class: 'ci-main' },
-      h('div', { class: 'scanrow' }, h('span', { class: 'scan-ic' }, icon('search')), input, goBtn, camBtn),
-      hint, noKeysNote(), resultBox),
-    todayBox));
+  fill(main, h('div', { class: 'home' }, tiles,
+    h('div', { class: 'ci-grid' },
+      h('div', { class: 'ci-main' },
+        h('div', { class: 'scanrow' }, h('span', { class: 'scan-ic' }, icon('search')), input, goBtn, camBtn),
+        hint, noKeysNote(), resultBox),
+      todayBox)));
   input.focus();
   setTimeout(() => { if (input && !sheetOpen()) input.focus(); }, 0);
-  return () => { off(); window.removeEventListener('desk-escape', onEsc); input = null; resultBox = null; };
+  return () => { off(); window.removeEventListener('desk-escape', onEsc); input = null; resultBox = null; shown = null; };
 }
+const tile = (key, label, value, ic) => h('div', { class: 'tile', 'data-counter': key }, h('span', { class: 'ti' }, icon(ic)),
+  h('div', { class: 'tx' }, h('b', { class: 'ltr' }, String(value)), h('span', null, label)));
 
 function noKeysNote() {
   const keys = (D.snap && D.snap.day_keys) || [];
@@ -90,62 +112,63 @@ function noKeysNote() {
   if (keys.some(k => k.day === day)) return null;
   return h('div', { class: 'notice warn', id: 'nokeys' }, t('ci_nokeys'));
 }
-
 function idle() {
-  return h('div', { class: 'idle' }, h('div', { class: 'big-ic' }, icon('door')), h('p', null, t('ci_idle')));
+  return h('div', { class: 'idle' }, h('div', { class: 'big-ic' }, icon('door')), h('p', null, t('ci_idle')), h('small', null, t('ci_idle_h')));
 }
 function show(node) { if (resultBox) fill(resultBox, node); }
 
 // ---------------------------------------------------------------- input handling
+// Order (contract v1.2 B): rf2 token, 6 digit rotating code, card code, member number, phone, name.
 async function handle(raw, alt) {
   let v = latinDigits(raw).trim();
   const tok = s => /^rf[12]\./i.test(s || '');
   if (!tok(v) && tok(alt)) v = alt;
   if (tok(v)) return token(v);
   const digits = v.replace(/[\s-]/g, '');
-  if (/^\d+$/.test(digits)) {
-    if (digits.length === 6) {
-      const r = await findByCode(digits, [...members().values()], D.snap && D.snap.day_keys, now());
-      if (r.ok) return checkin(member(r.membership_id), 'desk');
-      const byNo = byMemberNo(Number(digits));
-      if (byNo) return checkin(byNo, 'desk');
-      if (r.why === 'nokey') return show(card('warn', t('ci_cant_check'), t('ci_nokeys')));
-      if (r.why === 'many') return show(card('warn', t('ci_code_many'), t('ci_code_many_h')));
-      return show(card('bad', t('ci_code_bad'), t('ci_code_bad_h')));
-    }
-    if (digits.length <= 5) {
-      const m = byMemberNo(Number(digits));
-      if (m) return checkin(m, 'desk');
-      return show(card('bad', t('ci_no_number', { n: digits }), t('ci_try_name')));
-    }
+  let codeWhy = null;
+  if (/^\d{6}$/.test(digits)) {
+    const r = await findByCode(digits, [...members().values()], D.snap && D.snap.day_keys, now());
+    if (r.ok) return checkin(member(r.membership_id), 'desk');
+    codeWhy = r.why;
+  }
+  const card = byCard(v) || (alt && byCard(alt));
+  if (card) return checkin(card, 'card');
+  if (/^\d{1,7}$/.test(digits)) {
+    const m = byMemberNo(Number(digits));
+    if (m) return checkin(m, 'desk');
+    if (codeWhy === 'many') return show(card2('warn', t('ci_code_many'), t('ci_code_many_h')));
+    if (codeWhy === 'nokey') return show(card2('warn', t('ci_cant_check'), t('ci_nokeys')));
+    if (codeWhy) return show(card2('bad', t('ci_code_bad'), t('ci_code_bad_h')));
+    if (digits.length <= 5) return show(card2('bad', t('ci_no_number', { n: digits }), t('ci_try_name')));
   }
   const list = search(v, 12);
-  if (!list.length) return show(card('bad', t('ci_nobody'), t('ci_nobody_h', { q: v })));
+  if (!list.length) { play('bad'); return show(card2('bad', t('ci_nobody'), t('ci_nobody_h', { q: v }))); }
   current = list.length === 1 ? list[0].id : null;
-  show(choices(list, v));
+  show(choices(list));
 }
+const card2 = (k, a, b) => { shown = null; return card(k, a, b); };
 
 async function token(v) {
   if (/^rf1\./i.test(v)) {
-    // v1 tokens are checked by the server only.
-    if (D.net !== 'online') return show(card('warn', t('ci_v1_offline'), t('ci_v1_offline_h')));
+    if (D.net !== 'online') return show(card2('warn', t('ci_v1_offline'), t('ci_v1_offline_h')));
     try {
       const r = await sendNow('checkin', { code: v, via: 'qr' });
       const m = r.membership_id ? member(r.membership_id) : null;
-      if (m) return showMember(m, { done: true, already: r.already, expired: r.expired });
-      return show(card(r.expired ? 'bad' : 'ok', r.name || t('ci_welcome'), r.ends ? t('ci_until', { d: fmtDate(r.ends) }) : ''));
+      if (m) return showMember(m, { done: true, already: r.already ? r.at : null });
+      return show(card2(r.expired ? 'bad' : 'ok', r.name || t('ci_welcome'), r.ends ? t('ci_until', { d: fmtDate(r.ends) }) : ''));
     } catch (e) {
-      return show(card('bad', e.code === 'expired' ? t('ci_old') : t('ci_bad'), e.code === 'expired' ? t('ci_old_h') : t('ci_bad_h')));
+      return show(card2('bad', t('ci_bad'), t('ci_bad_h')));
     }
   }
   const r = await checkMemberToken(v, D.snap && D.snap.day_keys, now());
   if (!r.ok) {
-    if (r.why === 'old') return show(card('bad', t('ci_old'), t('ci_old_h')));
-    if (r.why === 'nokey') return show(card('warn', t('ci_cant_check'), t('ci_nokeys')));
-    return show(card('bad', t('ci_bad'), t('ci_bad_h')));
+    play('bad');
+    if (r.why === 'old') return show(card2('bad', t('ci_old'), t('ci_old_h')));
+    if (r.why === 'nokey') return show(card2('warn', t('ci_cant_check'), t('ci_nokeys')));
+    return show(card2('bad', t('ci_bad'), t('ci_bad_h')));
   }
   const m = member(r.membership_id);
-  if (!m) return show(card('bad', t('ci_bad'), t('ci_not_in_list')));
+  if (!m) return show(card2('bad', t('ci_bad'), t('ci_not_in_list')));
   return checkin(m, 'qr');
 }
 
@@ -154,16 +177,17 @@ export async function checkin(m, via) {
   if (!m) return;
   current = m.id;
   const st = standing(m);
-  if (st === 'guest' || st === 'pending') { beep(false); return showMember(m, { guest: st }); }
+  if (st === 'guest' || st === 'pending') { play('bad'); return showMember(m, { guest: st }); }
+  if (st === 'frozen') { play('bad'); return showMember(m, { frozen: true }); }   // the server refuses check-ins while frozen
   const recent = recentCheckin(m.id);
-  if (recent) return showMember(m, { already: recent.at });
-  const expired = st !== 'ok';
-  const op = await addOp('checkin', { membership_id: m.id, via: via || 'desk', expired });
-  showMember(m, { done: true, expired, op });
-  undoBar(t(expired ? 'ci_done_red' : 'ci_done_toast', { name: m.name }), 5000, async () => {
-    if (await undoOp(op.op_id)) { toast(t('undone')); if (current === m.id) showMember(m, { undone: true }); }
+  if (recent) { play('warn'); return showMember(m, { already: recent.at }); }
+  const red = st !== 'ok';
+  const op = await addOp('checkin', { membership_id: m.id, via: via === 'qr' ? 'qr' : 'desk', expired: st === 'ended' || st === 'none' });
+  showMember(member(m.id), { done: true, op: op.op_id });
+  play(red ? 'bad' : 'ok');
+  undoBar(t(red ? 'ci_done_red' : 'ci_done_toast', { name: m.name }), 5000, async () => {
+    if (await undoOp(op.op_id)) { toast(t('undone')); if (current === m.id) showMember(member(m.id), { undone: true }); }
   }, null);
-  if (!expired) beep(true); else beep(false);
 }
 
 // ---------------------------------------------------------------- cards
@@ -171,105 +195,106 @@ function card(kind, title, body) {
   return h('div', { class: 'rcard ' + kind, 'data-result': kind }, h('div', { class: 'mark' }, icon(kind === 'ok' ? 'check' : kind === 'warn' ? 'warn' : 'x')),
     h('div', { class: 'tx' }, h('h2', null, title), body ? h('p', null, body) : null));
 }
-function showMember(m, o = {}) {
-  const st = standing(m), left = daysLeft(m.ends), pk = packageById(m.package_id);
-  const red = o.guest || st !== 'ok';
-  const kind = o.undone ? 'neutral' : o.already ? 'warn' : red ? 'bad' : 'ok';
-  const headline = o.undone ? t('ci_undone') : o.guest === 'pending' ? t('ci_pending') : o.guest ? t('ci_guest') : o.already ? t('ci_already', { t: fmtTime(o.already) })
-    : st === 'none' ? t('ci_no_end') : red ? t('ci_ended', { n: Math.abs(left || 0) }) : t('ci_welcome');
-  const renew = h('button', { type: 'button', class: 'btn big ' + (red ? 'danger-solid' : 'ghost'), 'data-act': 'renew', onclick: () => renewSheet(m.id) },
-    red ? t('ci_renew_now') : t('ci_renew'), h('kbd', null, 'F4'));
-  show(h('div', { class: 'rcard member ' + kind, 'data-result': kind, 'data-member': m.id },
-    h('div', { class: 'strip' }, h('span', { class: 'mark' }, icon(kind === 'ok' ? 'check' : kind === 'bad' ? 'x' : 'warn')), h('b', { class: 'headline' }, headline)),
+const fact = (key, label, value, cls) => h('div', { class: 'fact ' + (cls || ''), 'data-fact': key }, h('span', null, label), h('b', null, value));
+
+function extrasFact(m) {
+  const ex = Object.entries(m.extras_left || {}).filter(([, n]) => Number(n) > 0);
+  return ex.length ? fact('extras', t('f_extras'), ex.map(([k, n]) => extraName(k) + ' ' + n).join('  ·  ')) : null;
+}
+function freezeText(m, st) {
+  if (st === 'frozen') return t('frozen_until', { d: fmtDate(m.frozen_until) });
+  if (m.frozen_from && m.frozen_from > todayCairo()) return t('frozen_from', { d: fmtDate(m.frozen_from) });
+  return t('fz_days_left', { n: m.freeze_days_left || 0 });
+}
+export function memberFacts(m) {
+  const pk = packageById(m.package_id), st = standing(m), pts = ptSubs(m.id).filter(p => p.status !== 'done' && p.sessions_left > 0);
+  return [
+    fact('package', t('col_package'), pk ? nameOf(pk) : t('no_package')),
+    fact('starts', t('col_starts'), m.starts ? fmtDate(m.starts) : '-'),
+    fact('ends', t('col_ends'), m.ends ? fmtDate(m.ends) : '-', st === 'ended' ? 'bad' : ''),
+    fact('visits', t('f_visits'), m.visits_left == null ? t('unlimited') : String(m.visits_left), m.visits_left === 0 ? 'bad' : m.visits_left != null && m.visits_left <= 2 ? 'warn' : ''),
+    fact('guests', t('f_guests'), String(m.guest_passes_left || 0)),
+    fact('balance', t('f_balance'), m.balance_due > 0 ? money(m.balance_due, cur()) : t('none'), m.balance_due > 0 ? 'warn' : ''),
+    fact('freeze', t('f_freeze'), freezeText(m, st), st === 'frozen' ? 'info' : ''),
+    extrasFact(m),
+    fact('pt', t('f_pt'), pts.length ? pts.map(p => t('pt_left_with', { n: p.sessions_left, tr: p.trainer || '' })).join('  ·  ') : t('none')),
+  ];
+}
+
+export function quickActions(m, o = {}) {
+  const st = standing(m), pts = ptSubs(m.id).filter(p => p.sessions_left > 0 && p.status !== 'done');
+  const b = (act, label, fn, cls, kb) => h('button', { type: 'button', class: 'btn ' + (cls || 'ghost'), 'data-act': act, onclick: fn }, label, kb ? h('kbd', null, kb) : null);
+  const red = st === 'ended' || st === 'none' || st === 'novisits';
+  return h('div', { class: 'qa', role: 'group', 'aria-label': t('qa_label') },
+    st !== 'pending' ? b('renew', red ? t('ci_renew_now') : t('ci_renew'), () => renewSheet(m.id), red ? 'danger-solid' : 'primary', 'F4') : null,
+    st !== 'pending' && st !== 'guest' ? b('freeze', st === 'frozen' ? t('qa_unfreeze') : t('qa_freeze'), () => freezeSheet(m.id)) : null,
+    m.balance_due > 0 ? b('pay-balance', t('qa_pay'), () => payBalanceSheet(m.id), 'warn') : null,
+    st !== 'pending' && st !== 'guest' ? b('sell-pt', t('qa_pt'), () => ptSellSheet(m.id)) : null,
+    pts.length ? b('pt-session', t('qa_pt_session'), () => ptAttend(pts[0], m)) : null,
+    m.guest_passes_left > 0 && (st === 'ok' || st === 'novisits') ? b('guest-visit', t('qa_guest'), () => guestSheet(m.id)) : null,
+    ...Object.entries(m.extras_left || {}).filter(([, n]) => Number(n) > 0 && st !== 'pending' && st !== 'guest').map(([k]) => b('use-extra', t('qa_extra', { k: extraName(k) }), () => useExtra(m, k))),
+    b('take-photo', t('qa_photo'), () => takePhoto(m.id)),
+    (o.undone || o.already) && st !== 'frozen' ? b('checkin-anyway', t('ci_again'), () => forceCheckin(m)) : null,
+    o.inProfile ? null : b('open-member', t('ci_open'), () => memberSheet(m.id)));
+}
+
+function showMember(m, o = {}, repaint) {
+  shown = { id: m.id, o };
+  if (!repaint) loadDetail(m.id);
+  const st = standing(m), left = daysLeft(m.ends);
+  const red = o.guest || o.frozen || (st !== 'ok' && st !== 'frozen');
+  const kind = o.undone ? 'neutral' : o.already ? 'warn' : o.frozen ? 'info' : red ? 'bad' : 'ok';
+  const headline = o.undone ? t('ci_undone') : o.guest === 'pending' ? t('ci_pending') : o.guest ? t('ci_guest')
+    : o.frozen ? t('ci_frozen', { d: fmtDate(m.frozen_until) }) : o.already ? t('ci_already', { t: fmtTime(o.already) })
+      : st === 'none' ? t('ci_no_end') : st === 'novisits' ? t('ci_no_visits') : st === 'ended' ? t('ci_ended', { n: Math.abs(left || 0) }) : t('ci_welcome');
+  const node = h('div', { class: 'rcard member ' + kind, 'data-result': kind, 'data-member': m.id, 'data-state': st },
+    h('div', { class: 'strip' }, h('span', { class: 'mark' }, icon(kind === 'ok' ? 'check' : kind === 'bad' ? 'x' : kind === 'info' ? 'lock' : 'warn')), h('b', { class: 'headline' }, headline),
+      m.balance_due > 0 ? h('span', { class: 'owe', 'data-owe': m.balance_due }, t('owes', { a: money(m.balance_due, cur()) })) : null),
     h('div', { class: 'who' },
-      h('span', { class: 'av big ' + (m.gender || '') }, initial(m.name)),
+      avatar(m, true),
       h('div', { class: 'tx' },
         h('h2', { class: 'nm' }, m.name),
         h('div', { class: 'meta' }, m.member_no != null ? h('span', { class: 'no ltr' }, '#' + m.member_no) : null,
-          h('span', null, pk ? nameOf(pk) : t('no_package')), m.status === 'pending' ? h('span', { class: 'pill warn' }, t('st_pending_identity')) : null)),
-      h('div', { class: 'left ' + (red ? 'bad' : left != null && left <= 7 ? 'warn' : 'ok') },
-        h('b', { class: 'days' }, left == null ? '-' : String(Math.max(0, left))), h('span', null, t('days_left')),
-        m.ends ? h('small', null, (red ? t('ended_on') : t('ends_on')) + ' ' + fmtDate(m.ends)) : null)),
-    o.guest ? h('p', { class: 'muted' }, o.guest === 'pending' ? t('mem_claim_h') : t('ci_guest_h')) : null,
+          m.card_code ? h('span', { class: 'ltr card-code', title: t('card_code') }, icon('card'), m.card_code) : null,
+          m.status === 'pending' ? h('span', { class: 'pill warn' }, t('st_pending_identity')) : null)),
+      h('div', { class: 'left ' + (red ? 'bad' : st === 'frozen' ? 'info' : left != null && left <= 7 ? 'warn' : 'ok') },
+        h('b', { class: 'days' }, left == null ? '-' : String(Math.max(0, left))), h('span', null, t('days_left')))),
+    h('div', { class: 'facts' }, memberFacts(m)),
+    m.notes ? h('p', { class: 'notes' }, icon('note'), h('span', null, m.notes)) : null,
+    o.guest ? h('p', { class: 'muted pad' }, o.guest === 'pending' ? t('mem_claim_h') : t('ci_guest_h')) : null,
     o.guest ? decideRow(m) : null,
-    h('div', { class: 'row' }, o.guest === 'pending' ? null : renew,
-      !o.done && !o.guest && !o.already && !o.undone ? null : null,
-      (o.undone || o.already) && !o.guest ? h('button', { type: 'button', class: 'btn ghost big', 'data-act': 'checkin-anyway', onclick: () => forceCheckin(m) }, t('ci_again')) : null,
-      h('button', { type: 'button', class: 'btn ghost big', 'data-act': 'open-member', onclick: () => memberSheet(m.id) }, t('ci_open')))));
+    quickActions(m, o));
+  if (resultBox) fill(resultBox, node);
+  if (!repaint) current = m.id;
 }
 function decideRow(m) {
   const err = h('div', { class: 'err', role: 'alert' });
-  if (D.net !== 'online') return h('p', { class: 'muted' }, t('needs_net'));
-  return h('div', { class: 'row' },
+  if (D.net !== 'online') return h('p', { class: 'muted pad' }, t('needs_net'));
+  return h('div', { class: 'row pad' },
     h('button', { type: 'button', class: 'btn ok big', 'data-act': 'approve', onclick: async e => { if (await decide(e.currentTarget, err, m, true)) { const n = member(m.id); if (n) showMember(n, {}); } } }, t('approve')),
-    h('button', { type: 'button', class: 'btn danger big', 'data-act': 'reject', onclick: async e => { if (await decide(e.currentTarget, err, m, false)) show(idle()); } }, t('reject')), err);
+    h('button', { type: 'button', class: 'btn danger big', 'data-act': 'reject', onclick: async e => { if (await decide(e.currentTarget, err, m, false)) { shown = null; show(idle()); } } }, t('reject')), err);
 }
 async function forceCheckin(m) {
   const op = await addOp('checkin', { membership_id: m.id, via: 'desk', expired: standing(m) !== 'ok' });
-  showMember(m, { done: true, op });
+  showMember(member(m.id), { done: true, op: op.op_id });
   undoBar(t('ci_done_toast', { name: m.name }), 5000, async () => { if (await undoOp(op.op_id)) toast(t('undone')); }, null);
 }
-function choices(list, q) {
+function choices(list) {
   return h('div', { class: 'choices', 'data-result': 'list' }, h('h3', null, t('ci_pick', { n: list.length })),
     h('ul', null, list.map(m => {
       const st = standing(m), left = daysLeft(m.ends);
       return h('li', { class: 'choice', 'data-member': m.id },
         h('button', { type: 'button', class: 'pick', onclick: () => memberSheet(m.id) },
-          h('span', { class: 'av ' + (m.gender || '') }, initial(m.name)),
-          h('span', { class: 'tx' }, h('b', null, m.name), h('small', { class: 'ltr' }, (m.member_no != null ? '#' + m.member_no + '  ' : '') + (m.phone || ''))),
-          h('span', { class: 'pill ' + (st === 'ok' ? (left <= 7 ? 'warn' : 'done') : 'bad') }, st === 'ok' ? t('days_n', { n: left }) : st === 'guest' ? t('guest') : st === 'pending' ? t('st_pending_identity') : t('ended'))),
-        h('button', { type: 'button', class: 'btn primary', 'data-act': 'checkin', onclick: () => checkin(m, 'desk') }, t('ci_checkin')));
+          avatar(m),
+          h('span', { class: 'tx' }, h('b', null, m.name), h('small', { class: 'ltr' }, [m.member_no != null ? '#' + m.member_no : '', m.card_code || '', m.phone || ''].filter(Boolean).join('  '))),
+          statusPill(st, left)),
+        st === 'frozen' || st === 'guest' || st === 'pending' ? null : h('button', { type: 'button', class: 'btn primary', 'data-act': 'checkin', onclick: () => checkin(m, 'desk') }, t('ci_checkin')));
     })));
 }
-
-// Short sound so the receptionist knows without looking. Fails silently without audio.
-let actx = null;
-function beep(ok) {
-  try {
-    actx = actx || new (window.AudioContext || window.webkitAudioContext)();
-    const o = actx.createOscillator(), g = actx.createGain();
-    o.frequency.value = ok ? 880 : 220; g.gain.value = 0.05;
-    o.connect(g); g.connect(actx.destination); o.start(); o.stop(actx.currentTime + (ok ? 0.12 : 0.35));
-  } catch (e) { /* no audio */ }
+export function statusPill(st, left) {
+  const map = { ok: ['done', t('days_n', { n: left })], guest: ['warn', t('guest')], pending: ['warn', t('st_pending_identity')], frozen: ['info', t('st_frozen')],
+    novisits: ['bad', t('st_no_visits')], ended: ['bad', t('ended')], none: ['bad', t('ended')] };
+  const [cls, txt] = map[st] || map.none;
+  return h('span', { class: 'pill ' + (st === 'ok' && left <= 7 ? 'warn' : cls) }, txt);
 }
-
-// ---------------------------------------------------------------- camera
-function cameraSheet() {
-  let stream = null, timer = null, stopped = false;
-  const video = h('video', { playsinline: true, muted: true, autoplay: true });
-  const canvas = h('canvas', { hidden: true });
-  const msg = h('p', { class: 'muted', id: 'cam-msg' }, t('cam_wait'));
-  const stop = () => { stopped = true; clearTimeout(timer); if (stream) stream.getTracks().forEach(x => x.stop()); stream = null; };
-  const close = sheet(() => [h('h3', null, t('ci_camera')), h('div', { class: 'cam' }, video), canvas, msg], { name: 'camera', onClose: stop });
-  (async () => {
-    try {
-      if (typeof window.jsQR !== 'function') throw Object.assign(new Error('nolib'), { name: 'NotSupportedError' });
-      const fake = window.__deskFakeCamera;   // test hook: a MediaStream from a canvas
-      if (fake) stream = await fake();
-      else if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment', width: { ideal: 1280 } }, audio: false });
-      else throw Object.assign(new Error('nocam'), { name: 'NotSupportedError' });
-      if (stopped) return stop();
-      video.srcObject = stream;
-      await video.play().catch(() => {});
-      msg.textContent = t('cam_hold');
-      const ctx = canvas.getContext('2d', { willReadFrequently: true });
-      const tick = () => {
-        if (stopped) return;
-        const w = video.videoWidth, hh = video.videoHeight;
-        if (w && hh) {
-          const sc = Math.min(1, 720 / Math.max(w, hh));
-          canvas.width = Math.round(w * sc); canvas.height = Math.round(hh * sc);
-          ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
-          const img = ctx.getImageData(0, 0, canvas.width, canvas.height);
-          const r = window.jsQR(img.data, img.width, img.height, { inversionAttempts: 'attemptBoth' });
-          if (r && r.data) { close(); handle(r.data, null).catch(e => console.warn('[desk]', e)); return; }
-        }
-        timer = setTimeout(tick, 120);
-      };
-      tick();
-    } catch (e) {
-      msg.textContent = e && e.name === 'NotAllowedError' ? t('cam_denied') : e && e.name === 'NotFoundError' ? t('cam_none') : t('cam_unsupported');
-      msg.className = 'err';
-    }
-  })();
-}
+export { can };

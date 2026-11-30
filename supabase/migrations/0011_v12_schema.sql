@@ -148,3 +148,23 @@ begin
     execute format('revoke all on table public.%I from public, anon, authenticated', t);
   end loop;
 end $$;
+
+-- ---------------------------------------------------------------- phone optional for listed rows with a card code
+-- (Smart Manager rows often carry only a name and a card code). They check in by card at the desk and cannot join
+-- the app until a phone is set.
+alter table public.memberships alter column phone drop not null;
+do $$
+begin
+  if not exists (select 1 from pg_constraint where conrelid = 'public.memberships'::regclass and conname = 'memberships_phone_or_card') then
+    alter table public.memberships add constraint memberships_phone_or_card
+      check (phone is not null or (status = 'listed' and card_code is not null));
+  end if;
+end $$;
+
+-- ---------------------------------------------------------------- indexes for 5,000+ members per gym
+create index if not exists memberships_gym_ends_ix on public.memberships(gym_id, ends);
+create index if not exists memberships_gym_name_ix on public.memberships(gym_id, lower(name));
+create index if not exists memberships_gym_pkg_ix on public.memberships(gym_id, package_id);
+create index if not exists memberships_gym_created_ix on public.memberships(gym_id, created_at);
+create index if not exists memberships_gym_balance_ix on public.memberships(gym_id) where balance_due > 0;
+create index if not exists checkins_gym_membership_at_ix on public.checkins(gym_id, membership_id, at desc);

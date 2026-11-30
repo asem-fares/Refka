@@ -4,11 +4,12 @@
 //   Pinned vendor scripts, fonts and icons: cache first (they never change at the same URL).
 //   Supabase calls (/auth/v1, /rest/v1) are never cached.
 // Bump VERSION when the file list changes; old caches are deleted on activate.
-const VERSION = 'refka-desk-v1.1.0';
+const VERSION = 'refka-desk-v1.2.0';
 const SHELL = [
   './', 'index.html', 'desk.css', 'manifest.webmanifest',
   'js/main.js', 'js/core.js', 'js/store.js', 'js/codes.js', 'js/model.js', 'js/ui.js', 'js/i18n.js', 'js/nav.js',
   'js/checkin.js', 'js/members.js', 'js/money.js', 'js/staffcode.js', 'js/needs.js',
+  'js/actions.js', 'js/sales.js', 'js/insights.js', 'js/sound.js', 'js/camera.js',
   '../config.js', '../lib/api.js',
   '../vendor/supabase.js', '../vendor/qrcode.js', '../vendor/jsQR.js',
   '../../assets/css/fonts.css', '../../assets/icons/favicon.svg', '../../assets/icons/refka-icon-192.png',

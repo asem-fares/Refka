@@ -47,6 +47,14 @@ const ICONS = {
   lock: 'M6 11h12v9H6zM8.5 11V8a3.5 3.5 0 0 1 7 0v3',
   full: 'M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5',
   warn: 'M12 4l9 16H3zM12 10v4M12 17h.01',
+  card: 'M3 6h18v12H3zM3 10h18M7 15h4',
+  note: 'M5 4h14v16H5zM8 8h8M8 12h8M8 16h5',
+  download: 'M12 4v11M7 10l5 5 5-5M5 20h14',
+  chat: 'M4 18l1.5-4A8 8 0 1 1 9 19.5z',
+  chart: 'M4 20V10M10 20V4M16 20v-7M22 20H2',
+  bag: 'M5 8h14l-1 12H6zM9 8V6a3 3 0 0 1 6 0v2',
+  volume: 'M4 9h4l5-4v14l-5-4H4zM16 9a4 4 0 0 1 0 6M18.5 6.5a8 8 0 0 1 0 11',
+  mute: 'M4 9h4l5-4v14l-5-4H4zM17 9l5 6M22 9l-5 6',
 };
 export function icon(name) {
   const svg = document.createElementNS(SVG_NS, 'svg');
@@ -142,6 +150,7 @@ export function undoBar(msg, ms, onUndo, onCommit) {
   const btn = h('button', { type: 'button', class: 'btn sm light', 'data-act': 'undo', onclick: () => finish(false) }, t('undo'), ' ', left);
   const el = h('div', { class: 'toast undo', role: 'status' }, h('span', { class: 'msg' }, msg), btn);
   layer.appendChild(el);
+  const undos = layer.querySelectorAll('.toast.undo'); if (undos.length > 3) undos[0].querySelector('[data-act=undo]') && undos[0].remove();
   const end = Date.now() + ms;
   const tick = () => { const s = Math.ceil((end - Date.now()) / 1000); if (s <= 0) finish(true); else left.textContent = '(' + s + ')'; };
   tick(); timer = setInterval(tick, 250);

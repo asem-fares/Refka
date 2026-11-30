@@ -4,9 +4,10 @@ import { t } from './i18n.js';
 import { h, fill, run, toast, fmtAgo, fmtTime, money, nameOf } from './ui.js';
 import { D, onChange, failed, dismissOp, refreshSnapshot } from './core.js';
 import { member, packageById } from './model.js';
+import { payBalanceSheet } from './actions.js';
 
 const rf = window.rf;
-const KINDS = ['pending', 'guest', 'pay'];
+const KINDS = ['pending', 'guest', 'pay', 'installment_due'];
 const done = new Set();   // decided here, hidden until the next snapshot drops them
 const needs = () => ((D.snap && D.snap.needs) || []).filter(n => KINDS.includes(n.k) && !done.has(n.k + n.id));
 export const needsCount = () => needs().length;
@@ -54,6 +55,11 @@ function needCard(n) {
     body = [n.phone ? h('span', { class: 'ltr' }, n.phone) : null, n.gender ? '  ·  ' + t('g_' + n.gender) : null];
     yes = act(true, () => rf.rpc('owner_decide_guest', { p_membership_id: n.id, p_ok: true, p_package_id: null, p_ends: null }));
     no = act(false, () => rf.rpc('owner_decide_guest', { p_membership_id: n.id, p_ok: false, p_package_id: null, p_ends: null }));
+  } else if (n.k === 'installment_due') {
+    const mid = n.membership_id;
+    return h('div', { class: 'card row-card', 'data-need': n.k, 'data-id': n.id },
+      h('div', { class: 'tx' }, h('b', null, t('nd_inst', { name: n.name || '' })), h('small', null, money(n.amount_left != null ? n.amount_left : n.amount, cur()), '  ·  ', t('due_on', { d: n.due_date || '' }))),
+      mid ? h('button', { type: 'button', class: 'btn warn', 'data-act': 'pay-balance', onclick: () => payBalanceSheet(mid) }, t('qa_pay')) : null);
   } else {
     const pk = n.package && (n.package.name ? n.package : packageById(n.package.id));
     title = t('nd_pay', { name: n.name || '' });

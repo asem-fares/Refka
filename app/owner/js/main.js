@@ -5,7 +5,9 @@ import { S, loadGym, loadStaff, canManage, can, deskLink, mem } from './state.js
 import { go, render, route, setRenderer } from './nav.js';
 import { frame, langButton, tabAllowed } from './shell.js';
 import { wizard, savedStep } from './wizard.js';
-import { liveScreen, posterScreen, homeScreen, membersScreen, addMembersScreen, scanScreen, settingsScreen, settingsEdit, deskScreen, locationScreen } from './console.js';
+import { liveScreen, posterScreen, homeScreen, scanScreen, settingsScreen, settingsEdit, deskScreen, locationScreen } from './console.js';
+import { membersScreen, addMembersScreen, importScreen } from './members.js';
+import { reportsScreen } from './reports.js';
 import { moneyScreen } from './money.js';
 import { staffScreen, staffEditScreen } from './staff.js';
 
@@ -169,12 +171,15 @@ function view() {
     if (!S.gym) return a === 'setup' && b === '1' ? wizard(1) : go('setup/1', true);
     if (S.gym.status !== 'live') return a === 'setup' ? wizard(parseInt(b, 10) || savedStep()) : go('setup/' + savedStep(), true);
   }
-  if (['members', 'money', 'staff', 'scan'].includes(a) && !tabAllowed(a)) return noPermScreen();
+  if (['members', 'money', 'staff', 'scan', 'reports'].includes(a) && !tabAllowed(a)) return noPermScreen();
   switch (a) {
     case 'live': return liveScreen(b === 'new');
     case 'link': return liveScreen(false);
     case 'poster': return posterScreen();
-    case 'members': return b === 'add' ? (can('members') ? addMembersScreen() : noPermScreen()) : membersScreen(b === 'f' ? c : null);
+    case 'members':
+      if ((b === 'add' || b === 'import') && !can('members')) return noPermScreen();
+      return b === 'add' ? addMembersScreen() : b === 'import' ? importScreen() : membersScreen(b === 'f' ? c : null);
+    case 'reports': return reportsScreen(b || null, c || null);
     case 'money': return moneyScreen(b || null);
     case 'staff': return b === 'edit' ? (can('staff') ? staffEditScreen(c || null) : noPermScreen()) : staffScreen(b || null, c || null);
     case 'scan': return scanScreen();

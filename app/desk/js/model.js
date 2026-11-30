@@ -1,6 +1,7 @@
 // What the desk shows = the last snapshot + every op the snapshot does not include yet (optimistic).
 // An op is "in" the snapshot when it was answered ok before that snapshot was requested.
-import { D, todayCairo, now } from './core.js';
+import { D, todayCairo, now, emit } from './core.js';
+import { kv } from './store.js';
 import { cairoDay } from './codes.js';
 import { latinDigits } from './ui.js';
 
@@ -27,7 +28,7 @@ export function daysBetween(a, b) {
 }
 /** Days left until ends (0 = last day today, negative = ended). null without an end date. */
 export const daysLeft = ends => (ends ? daysBetween(todayCairo(), ends) : null);
-export const renewFrom = ends => (!ends || ends < todayCairo() ? todayCairo() : addDays(ends, 1) > todayCairo() ? ends : todayCairo());
+export const renewFrom = ends => (!ends || ends < todayCairo() ? todayCairo() : ends);
 /** End date of a package started on `from` (days win over months, like Smart Manager). */
 export const endFor = (pk, from) => (pk.days ? addDays(from, pk.days) : addMonths(from, pk.months || 1));
 
@@ -39,15 +40,44 @@ export const packageById = id => allPk().find(p => p.id === id) || null;
 export const categories = (kind = 'membership') => [...new Set(packages(kind).map(p => p.category).filter(Boolean))].sort();
 export const priceAfter = (price, discount) => Math.max(0, (Number(price) || 0) - (Number(discount) || 0));
 
+// ---------------------------------------------------------------- member details (online, cached)
+// desk_member gives what the snapshot leaves out: photo, notes, last visit, birth year. Photos are kept in IndexedDB
+// so the card still shows them offline later.
+const details = new Map();
+let detailsVer = 0;
+const pending = new Set();
+export async function loadDetail(id, force) {
+  if (!D.gym || pending.has(id)) return details.get(id) || null;
+  if (!details.has(id)) {
+    const ph = await kv.get('ph:' + D.gym.id + ':' + id).catch(() => null);
+    if (ph) { details.set(id, Object.assign({}, details.get(id), { photo: ph })); detailsVer++; emit(); }
+  }
+  if (D.net !== 'online' || (details.get(id) && details.get(id)._full && !force)) return details.get(id) || null;
+  pending.add(id);
+  try {
+    const d = await window.rf.rpc('desk_member', { p_gym: D.gym.id, p_membership_id: id });
+    details.set(id, Object.assign({ _full: true }, d));
+    if (d && d.photo) kv.set('ph:' + D.gym.id + ':' + id, d.photo).catch(() => {});
+    detailsVer++; emit();
+    return d;
+  } catch (e) { return details.get(id) || null; }
+  finally { pending.delete(id); }
+}
+export const detailOf = id => details.get(id) || null;
+
 // ---------------------------------------------------------------- members
 let cacheKey = '', cache = null;
 const opsKey = () => (D.snap ? D.snap.fetched_at : 0) + ':' + D.ops.length + ':' + D.ops.reduce((n, o) => n + (o.status === 'queued' ? 1 : 0) + (o.done_at || 0), 0);
 /** Members map with every local op applied. */
 export function members() {
-  const key = opsKey();
+  const key = opsKey() + ':' + detailsVer;
   if (key === cacheKey && cache) return cache;
   const map = new Map();
-  for (const m of (D.snap && D.snap.members) || []) map.set(m.id, Object.assign({ balance_due: 0, guest_passes_left: 0, freeze_days_left: 0 }, m));
+  for (const m of (D.snap && D.snap.members) || []) {
+    const d = details.get(m.id), x = Object.assign({ balance_due: 0, guest_passes_left: 0, freeze_days_left: 0, extras_left: {} }, m);
+    if (d) { for (const k of ['photo', 'notes', 'last_checkin', 'birth_year', 'birth_date', 'created_at']) if (d[k] != null && x[k] == null) x[k] = d[k]; }
+    map.set(m.id, x);
+  }
   const today = todayCairo();
   for (const o of pendingOps()) {
     if (!usable(o)) continue;
@@ -93,6 +123,11 @@ export function members() {
       m.card_code = a.card_code || null;
     } else if (o.kind === 'set_photo') {
       m.photo = a.photo; m.has_photo = true;
+    } else if (o.kind === 'use_extra') {
+      const k = a.key, n = Number((m.extras_left || {})[k]) || 0;
+      m.extras_left = Object.assign({}, m.extras_left); if (n <= 1) delete m.extras_left[k]; else m.extras_left[k] = n - 1;
+    } else if (o.kind === 'set_phone') {
+      m.phone = a.phone;
     } else if (o.kind === 'set_ends') {
       m.ends = a.ends;
     }
@@ -158,7 +193,7 @@ export function statusKey(m) {
 // ---------------------------------------------------------------- PT and installments
 /** PT subscriptions of a member (or all): snapshot + local sales, with local sessions taken off. */
 export function ptSubs(membershipId) {
-  const list = ((D.snap && D.snap.pt_subs) || []).map(p => Object.assign({}, p));
+  const list = ((D.snap && D.snap.pt_subs) || []).map(p => Object.assign({ status: 'active' }, p));
   const byId = new Map(list.map(p => [p.id, p]));
   for (const o of pendingOps()) {
     if (!usable(o)) continue;
@@ -178,7 +213,9 @@ export function ptSubs(membershipId) {
 }
 /** Open installments (what members still owe), snapshot + local payments. */
 export function installments(membershipId) {
-  const list = ((D.snap && D.snap.installments) || []).filter(i => !i.paid_at && !i.cancelled_at).map(i => Object.assign({ paid_amount: 0 }, i));
+  // the snapshot gives what is left of each installment (left); older shapes give amount and paid_amount
+  const list = ((D.snap && D.snap.installments) || []).filter(i => !i.paid_at && !i.cancelled_at)
+    .map(i => Object.assign({}, i, { amount: i.left != null ? Number(i.left) : Number(i.amount) || 0, paid_amount: i.left != null ? 0 : Number(i.paid_amount) || 0 }));
   const byId = new Map(list.map(i => [i.id, i]));
   for (const o of pendingOps()) {
     if (!usable(o) || o.kind !== 'pay_installment') continue;
@@ -306,18 +343,17 @@ export const lastClose = () => {
 
 // ---------------------------------------------------------------- today's counters
 export function counters() {
-  const today = todayCairo(), list = checkinsToday().filter(c => c.status !== 'failed');
-  const T = (D.snap && D.snap.totals_today) || {};
+  const today = todayCairo(), T = (D.snap && D.snap.totals_today) || {};
+  const list = checkinsToday().filter(c => c.status !== 'failed');
+  const unsent = kind => D.ops.filter(o => o.kind === kind && usable(o) && !reflected(o) && cairoDay(Date.parse(o.at)) === today).length;
+  const checkins = D.snap && D.snap.checkins_today ? list.length : (Number(T.checkins) || 0) + unsent('checkin');
   const lim = new Date(now() - 2 * 3600e3).toISOString();
-  const inGym = new Set(list.filter(c => c.at >= lim).map(c => c.membership_id)).size;
-  const srvCount = Number(T.checkins) || 0;
-  const localNew = list.filter(c => c.local && !(c.status === 'done' && D.snap && reflected(D.ops.find(o => o.op_id === c.op_id) || {}))).length;
-  const checkins = Math.max(list.length, srvCount + localNew);
+  const inGym = T.in_gym_now != null && !(D.snap && D.snap.checkins_today) ? Number(T.in_gym_now) + list.filter(c => c.local && c.status === 'queued' && c.at >= lim).length
+    : new Set(list.filter(c => c.at >= lim).map(c => c.membership_id)).size;
   let joined = 0; for (const m of members().values()) if (m.created_at && cairoDay(Date.parse(m.created_at)) === today) joined++;
   const rows = moneyToday();
-  const renewals = Math.max(Number(T.renewals) || 0, 0) + D.ops.filter(o => o.kind === 'renew' && usable(o) && !reflected(o) && cairoDay(Date.parse(o.at)) === today).length
-    + (T.renewals == null ? rows.filter(r => r.category === 'membership' && !r.local).length : 0);
-  return { checkins, inGym: Math.max(inGym, Number(T.in_gym_now) || 0), joined: Math.max(joined, Number(T.new_members) || 0), renewals, cashIn: totalsOf(rows).cash_in };
+  const renewals = (T.renewals != null ? Number(T.renewals) : rows.filter(r => r.category === 'membership' && !r.local && r.dir === 'in').length) + unsent('renew');
+  return { checkins, inGym, joined: Math.max(joined, Number(T.new_members) || 0), renewals, cashIn: totalsOf(rows).cash_in };
 }
 
 // ---------------------------------------------------------------- staff

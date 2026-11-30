@@ -7,6 +7,7 @@ import { go, render, onLeave, route } from './nav.js';
 import { frame, setNeedsDot } from './shell.js';
 import { gymEditor, brandEditor, packagesEditor, payEditor, importer, safeLogo } from './parts.js';
 import { A, amt, amtIn, amtOut } from './api11.js';
+import { TZ, svgEl } from './ui.js';
 
 const rf = window.rf;
 
@@ -118,6 +119,13 @@ function needCard(n, after) {
       kv([[t('nd_role'), n.role_label ? (lang() === 'ar' ? n.role_label_ar || n.role_label : n.role_label) : null], [t('nd_when'), n.at ? fmtAgo(n.at) : null]]),
       h('p', { class: 'hint' }, t('need_device_h')), err,
       h('div', { class: 'row' }, act(t('nd_ok'), 'ok', 'approve', () => A.approveDevice(n), t('nd_ok_done'))));
+  } else if (n.k === 'installment_due') {
+    const late = n.due_date && n.due_date < cairoDay();
+    const wa = waLink(n.phone, t('wa_due', { n: (n.name || '').split(' ')[0], a: money(n.amount), g: nameOf(S.gym) }));
+    fill(card, head('cash', late ? 'danger' : 'warn', t(late ? 'need_inst_late' : 'need_inst'), n.name),
+      kv([[t('n_amount'), n.amount != null ? money(n.amount) : null], [t('rc_due'), n.due_date ? fmtDate(n.due_date) : null], [t('m_phone'), n.phone ? showPhone(n.phone) : null, true]]),
+      h('p', { class: 'hint' }, t('need_inst_h')),
+      wa ? h('a', { class: 'btn ghost sm wa', href: wa, target: '_blank', rel: 'noopener noreferrer', 'data-act': 'wa' }, icon('chat'), h('span', null, t('wa_remind_btn'))) : null);
   } else if (n.k === 'report') {
     const about = n.about_name || (n.about && n.about.name) || null;
     const post = n.post || null, body = n.body || (post && post.body) || n.post_body || null, img = safeImg(n.img || (post && post.img) || n.post_img);
@@ -180,9 +188,32 @@ function endingList(rows) {
     soon.length > 8 ? h('button', { type: 'button', class: 'btn link', onclick: () => go('members/f/soon') }, t('end_all', { n: soon.length })) : null);
 }
 
+/** Percent change, or null when there is nothing to compare with. */
+const change = (cur, prev) => (prev ? Math.round((cur - prev) / prev * 100) : null);
+const trendEl = (pct, key) => (pct == null ? null : h('small', { class: 'trend ' + (pct > 0 ? 'up' : pct < 0 ? 'down' : 'flat'), 'data-trend': pct },
+  (pct > 0 ? '▲ ' : pct < 0 ? '▼ ' : '') + t(key, { n: Math.abs(pct) })));
+
+/** Check-ins per Cairo hour today, as 24 small bars. */
+function hourChart(hours) {
+  const v = Array.from({ length: 24 }, (_, i) => Number((hours || [])[i] || 0));
+  const max = Math.max(1, ...v), W = 336, H = 92, top = 6, ch = 64, gw = W / 24, bw = gw * 0.62;
+  const nowH = Number(new Intl.DateTimeFormat('en-GB', { timeZone: TZ, hour: '2-digit', hour12: false }).format(new Date())) % 24;
+  const svg = svgEl('svg', { viewBox: `0 0 ${W} ${H}`, class: 'chart hours', role: 'img', 'aria-label': t('hc_aria', { n: v.reduce((a, b) => a + b, 0) }) },
+    svgEl('line', { x1: 0, x2: W, y1: top + ch + 0.5, y2: top + ch + 0.5, class: 'axis' }));
+  v.forEach((n, i) => {
+    const x = i * gw + (gw - bw) / 2, hh = n ? Math.max(2, n / max * ch) : 0;
+    const g = svgEl('g', { 'data-hour': i }, svgEl('title', null, t('hc_title', { h: String(i).padStart(2, '0'), n })));
+    if (hh) g.appendChild(svgEl('rect', { x, y: top + ch - hh, width: bw, height: hh, rx: 2, class: i === nowH ? 'bar-now' : 'bar-in' }));
+    svg.appendChild(g);
+    if (i % 3 === 0) svg.appendChild(svgEl('text', { x: x + bw / 2, y: H - 6, 'text-anchor': 'middle', class: 'lbl' }, String(i)));
+  });
+  return h('div', { class: 'chart-wrap', dir: 'ltr', id: 'hour-chart' }, svg);
+}
+
 export function homeScreen() {
-  const statsEl = h('div', { class: 'stats' }), needsEl = h('div', { class: 'list', id: 'needs' });
-  const moneyEl = h('div', { class: 'stats two', id: 'home-money' });
+  const membersEl = h('div', { class: 'stats four', id: 'home-members' }), splitEl = h('div', { id: 'home-split' });
+  const todayEl = h('div', { class: 'card', id: 'home-today' }), needsEl = h('div', { class: 'list', id: 'needs' });
+  const moneyEl = h('div', { class: 'stats two', id: 'home-money' }), extraEl = h('div', { class: 'stats', id: 'home-extra' });
   const endEl = h('div', { id: 'ending-box' });
   const err = h('div', { class: 'err', role: 'alert' });
   const stamp = h('span', { class: 'hint' });
@@ -190,24 +221,40 @@ export function homeScreen() {
   let sig = null, alive = true, loadedOnce = false;
   fill(needsEl, h('div', { class: 'boot', style: { minHeight: '120px' } }, h('span', { class: 'spin big' })));
 
-  // A tile opens the matching filtered member list.
-  const TILE = { st_members: 'all', st_active: 'active', st_today: 'today', st_expiring: 'soon' };
-  function paintStats(s) {
-    s = s || {};
-    const items = [['st_members', s.members], ['st_active', s.active_now], ['st_today', s.checkins_today], ['st_expiring', s.expiring_7d], ['st_refkas', s.refkas]];
-    fill(statsEl, items.map(([k, v]) => {
-      const kids = [h('b', null, v == null ? '0' : v), h('span', null, t(k))];
-      return TILE[k] && can('members')
-        ? h('button', { type: 'button', class: 'stat tap', 'data-stat': k, onclick: () => go('members/f/' + TILE[k]) }, kids)
-        : h('div', { class: 'stat', 'data-stat': k }, kids);
-    }));
-  }
-  function paintMoney(d) {
-    if (!can('money')) return;
-    const tile = (k, v, range) => h('button', { type: 'button', class: 'stat tap money-tile', 'data-money': range, onclick: () => go('money/' + range) },
-      h('span', null, t(k)), h('b', { class: 'ltr-num' }, money(amtIn(v))),
-      amtOut(v) ? h('small', null, t('mn_out_short', { n: money(amtOut(v)) })) : null);
-    fill(moneyEl, tile('hm_today', d.money_today, 'today'), tile('hm_month', d.money_month, 'month'));
+  const tile = (k, v, to, cls, extra) => {
+    const kids = [h('b', null, v == null ? '0' : Number(v).toLocaleString('en-US')), h('span', null, t(k)), extra || null];
+    return to ? h('button', { type: 'button', class: 'stat tap' + (cls ? ' ' + cls : ''), 'data-stat': k, onclick: () => go(to) }, kids)
+      : h('div', { class: 'stat' + (cls ? ' ' + cls : ''), 'data-stat': k }, kids);
+  };
+  const mem = f => (can('members') ? 'members/f/' + f : null);
+  function paint(d) {
+    const s = Object.assign({}, d, d.stats || {});
+    const total = s.total ?? s.members;
+    fill(membersEl,
+      tile('st_members', total, mem('all')), tile('st_active', s.active ?? s.active_now, mem('active'), 'ok'),
+      tile('st_expired', s.expired, mem('ended'), s.expired ? 'bad' : ''), tile('st_frozen', s.frozen, mem('frozen')));
+    const male = Number(s.male || 0), female = Number(s.female || 0), mf = male + female;
+    fill(splitEl, mf ? h('div', { class: 'card split', id: 'gender-split' },
+      h('div', { class: 'brow-hd' }, h('span', { class: 'tx' }, t('hm_men', { n: male.toLocaleString('en-US') })), h('span', null, t('hm_women', { n: female.toLocaleString('en-US') }))),
+      h('div', { class: 'meter big', role: 'img', 'aria-label': t('hm_split', { a: male, b: female }) }, h('i', { class: 'm-in', style: { width: (male / mf * 100) + '%' } }), h('i', { class: 'm-w', style: { width: (female / mf * 100) + '%' } }))) : null);
+    const ci = Number(s.checkins_today || 0);
+    fill(todayEl, h('div', { class: 'hd' }, h('div', { class: 'tx' }, h('b', { class: 'big-num', 'data-stat': 'st_today' }, ci.toLocaleString('en-US')), h('small', null, t('st_today'))),
+      trendEl(d.checkins_prev != null ? change(ci, Number(d.checkins_prev)) : null, 'tr_week'),
+      can('members') ? h('button', { type: 'button', class: 'btn ghost sm', 'data-act': 'today-list', onclick: () => go('members/f/today') }, t('hm_who')) : null),
+      hourChart(d.checkins_hourly));
+    fill(extraEl,
+      tile('st_expiring', s.expiring_7d, mem('soon'), s.expiring_7d ? 'warn' : ''),
+      tile('st_balance', null, can('money') ? 'reports/installments/month' : mem('balance'), s.balance_due_total ? 'warn' : '', null),
+      tile('st_pt', s.pt_active, can('money') || can('staff') ? 'reports/pt/month' : null),
+      tile('st_refkas', s.refkas, null));
+    const bal = extraEl.querySelector('[data-stat="st_balance"] b'); if (bal) bal.textContent = money(s.balance_due_total || 0);
+    if (can('money')) {
+      const mt = (k, v, range, prev) => h('button', { type: 'button', class: 'stat tap money-tile', 'data-money': range, onclick: () => go('money/' + range) },
+        h('span', null, t(k)), h('b', null, money(amtIn(v))),
+        amtOut(v) ? h('small', null, t('mn_out_short', { n: money(amtOut(v)) })) : null,
+        prev ? trendEl(change(amtIn(v), amtIn(prev)), 'tr_month') : null);
+      fill(moneyEl, mt('hm_today', d.money_today, 'today'), mt('hm_month', d.money_month, 'month', d.money_prev_month));
+    }
   }
   function paintNeeds(needs) {
     setNeedsDot(needs.length);
@@ -220,16 +267,18 @@ export function homeScreen() {
   }
   async function loadEnding() {
     if (!can('members')) return;
-    try { const rows = await rpc('owner_members', { p_q: '' }); if (alive) fill(endEl, endingList(rows || [])); }
-    catch (e) { if (alive) fill(endEl, h('div', { class: 'err' }, errText(e))); }
+    try {
+      const r = await rpc('owner_members', { p_q: '', p_filter: { status: 'soon', sort: 'ends', dir: 'asc', limit: 50 } });
+      if (alive) fill(endEl, endingList(Array.isArray(r) ? r : (r && r.rows) || []));
+    } catch (e) { if (alive) fill(endEl, h('div', { class: 'err' }, errText(e))); }
   }
   async function load(quiet, btn) {
     const r = await run(btn || null, quiet && loadedOnce ? h('div') : err, () => rpc('owner_home'));
     if (!alive || !r.ok) { if (!loadedOnce && alive) fill(needsEl, h('button', { type: 'button', class: 'btn ghost full', onclick: () => load(false) }, t('retry'))); return; }
     const d = r.data || {}; loadedOnce = true; err.textContent = '';
     if (d.gym) setGym(d.gym);
-    paintStats(d.stats); paintMoney(d);
-    const needs = (d.needs || []).filter(n => ['pay', 'guest', 'pending', 'new_device', 'report', 'post'].includes(n.k)), s = needs.map(n => n.k + n.id).join('|');
+    paint(d);
+    const needs = (d.needs || []).filter(n => ['pay', 'guest', 'pending', 'new_device', 'installment_due', 'report', 'post'].includes(n.k)), s = needs.map(n => n.k + n.id).join('|');
     // Do not redraw while the owner is in the middle of an action on a card or has a sheet open.
     const busy = needsEl.querySelector('[data-busy]') || document.querySelector('#layer .sheet');
     if (s !== sig && !(quiet && busy)) { sig = s; paintNeeds(needs); } else setNeedsDot(needs.length);
@@ -241,120 +290,19 @@ export function homeScreen() {
   document.addEventListener('visibilitychange', onVis);
   onLeave(() => { alive = false; clearInterval(timer); document.removeEventListener('visibilitychange', onVis); });
 
-  paintStats(null);
-  frame({ title: nameOf(S.gym), brand: true, tabs: true, name: 'home' },
+  paint({});
+  const scanBtn = S.role === 'owner' || can('desk') ? h('button', { type: 'button', class: 'chip-btn', 'data-act': 'scan', onclick: () => go('scan') }, t('tab_scan')) : null;
+  frame({ title: nameOf(S.gym), brand: true, tabs: true, name: 'home', right: scanBtn },
     h('div', { class: 'home-grid' },
       h('div', { class: 'col' },
         can('money') ? [h('div', { class: 'section-label' }, t('hm_money')), moneyEl] : null,
-        h('div', { class: 'section-label' }, t('home_stats')), statsEl,
-        can('members') ? [h('div', { class: 'section-label' }, t('end_t')), endEl] : null),
+        h('div', { class: 'section-label' }, t('hm_members')), membersEl, splitEl,
+        h('div', { class: 'section-label' }, t('home_stats')), todayEl, extraEl),
       h('div', { class: 'col' },
         h('div', { class: 'hd', style: { display: 'flex', alignItems: 'center', gap: '8px' } }, h('div', { class: 'section-label', style: { flex: '1', margin: 0 } }, t('home_needs')), stamp, refreshBtn),
-        err, needsEl)));
+        err, needsEl,
+        can('members') ? [h('div', { class: 'section-label' }, t('end_t')), endEl] : null)));
   load(false); loadEnding();
-}
-
-// ---------------------------------------------------------------- members
-function memberState(m) {
-  if (m.status === 'guest') return { k: 'guest', pill: 'warn', label: t('ms_guest') };
-  if (m.status === 'pending') return { k: 'guest', pill: 'warn', label: t('ms_pending') };
-  const d = daysLeft(m.ends);
-  if (d == null) return { k: 'active', pill: 'done', label: t('ms_open') };
-  if (d < 0) return { k: 'ended', pill: 'bad', label: t('ms_ended', { n: -d }) };
-  if (d === 0) return { k: 'soon', pill: 'warn', label: t('ms_today') };
-  if (d <= 7) return { k: 'soon', pill: 'warn', label: t('ms_days', { n: d }) };
-  return { k: 'active', pill: 'done', label: t('ms_days', { n: d }) };
-}
-const visitedToday = m => !!m.last_checkin && cairoDay(m.last_checkin) === cairoDay();
-const FILTERS = [['all', 'mf_all'], ['active', 'mf_active'], ['soon', 'mf_soon'], ['ended', 'mf_ended'], ['today', 'mf_today'], ['notjoined', 'mf_notjoined'], ['guest', 'mf_guest']];
-const inFilter = (m, k) => k === 'all' || (k === 'notjoined' ? !m.joined && m.status !== 'guest' && m.status !== 'pending' : k === 'today' ? visitedToday(m) : memberState(m).k === k);
-
-export function membersScreen(start) {
-  let all = [], filter = FILTERS.some(f => f[0] === start) ? start : 'all', alive = true, seq = 0;
-  let sortKey = 'name', sortDir = 1;
-  const q = h('input', { class: 'input', type: 'search', dir: 'auto', placeholder: t('mem_search'), 'aria-label': t('mem_search'), enterkeyhint: 'search' });
-  const chips = h('div', { class: 'chips scroll', role: 'tablist' }), listEl = h('div', { class: 'list', id: 'members' }), err = h('div', { class: 'err', role: 'alert' });
-  const count = h('div', { class: 'hint' });
-  const checkinBtn = (m, e, ok, last) => {
-    const btn = h('button', { type: 'button', class: 'btn ghost sm', 'data-act': 'checkin' }, t('mem_checkin'));
-    btn.addEventListener('click', async () => {
-      ok.textContent = '';
-      const r = await run(btn, e, () => rpc('owner_checkin', { p_membership_id: m.id }).catch(x => { throw x.code === 'expired' ? friendly(t('scan_expired')) : x.code === 'not_member' ? friendly(t('ms_guest')) : x; }));
-      if (r.ok) { ok.textContent = t(r.data && r.data.already ? 'scan_already' : 'mem_checked'); m.last_checkin = new Date().toISOString(); last.textContent = t('mem_last', { t: fmtAgo(m.last_checkin) }); }
-    });
-    return btn;
-  };
-  const SORTS = {
-    name: (a, b) => String(a.name || '').localeCompare(String(b.name || ''), lang()),
-    ends: (a, b) => String(a.ends || '9999').localeCompare(String(b.ends || '9999')),
-    last: (a, b) => String(b.last_checkin || '').localeCompare(String(a.last_checkin || '')),
-    status: (a, b) => { const o = { guest: 0, soon: 1, ended: 2, active: 3 }; return o[memberState(a).k] - o[memberState(b).k] || SORTS.ends(a, b); },
-    pkg: (a, b) => pkgName(a.package).localeCompare(pkgName(b.package), lang()),
-  };
-  function card(m) {
-    const st = memberState(m), e = h('div', { class: 'err', role: 'alert' }), ok = h('div', { class: 'okmsg', role: 'status' });
-    const last = h('small', null, m.last_checkin ? t('mem_last', { t: fmtAgo(m.last_checkin) }) : t('mem_never'));
-    return h('div', { class: 'card', 'data-member': m.id },
-      h('div', { class: 'hd' }, h('div', { class: 'tx' }, h('b', { dir: 'auto' }, m.name || t('someone')), h('small', { class: 'ltr' }, showPhone(m.phone))),
-        h('span', { class: 'pill ' + st.pill }, st.label)),
-      h('small', null, [pkgName(m.package) || t('mem_nopkg'), m.ends ? t('ends_on', { d: fmtDate(m.ends) }) : null, m.joined ? null : t('mem_notjoined')].filter(Boolean).join(' · ')),
-      h('div', { class: 'hd' }, h('div', { class: 'tx' }, last), m.status === 'guest' || m.status === 'pending' ? null : checkinBtn(m, e, ok, last)), e, ok);
-  }
-  function table(rows) {
-    const th = (k, key) => h('th', { scope: 'col', 'aria-sort': sortKey === k ? (sortDir > 0 ? 'ascending' : 'descending') : null },
-      k ? h('button', { type: 'button', class: 'sort' + (sortKey === k ? ' on' : ''), 'data-sort': k, onclick: () => { if (sortKey === k) sortDir = -sortDir; else { sortKey = k; sortDir = 1; } paint(); } },
-        t(key), sortKey === k ? h('span', { 'aria-hidden': 'true' }, sortDir > 0 ? ' ▲' : ' ▼') : null) : t(key));
-    return h('table', { class: 'tbl', id: 'members-table' },
-      h('thead', null, h('tr', null, th('name', 'm_name'), th(null, 'm_phone'), th('pkg', 'm_pkg'), th('ends', 'm_ends'), th('status', 'm_status'), th('last', 'm_last'), th(null, 'm_action'))),
-      h('tbody', null, rows.map(m => {
-        const st = memberState(m), e = h('div', { class: 'err', role: 'alert' }), ok = h('div', { class: 'okmsg', role: 'status' });
-        const last = h('span', null, m.last_checkin ? fmtAgo(m.last_checkin) : t('mem_never'));
-        return h('tr', { 'data-member': m.id },
-          h('td', null, h('b', { dir: 'auto' }, m.name || t('someone')), m.joined ? null : h('small', { class: 'mini' }, t('mem_notjoined'))),
-          h('td', { class: 'ltr' }, showPhone(m.phone)),
-          h('td', { dir: 'auto' }, pkgName(m.package) || t('mem_nopkg')),
-          h('td', null, m.ends ? fmtDate(m.ends) : ''),
-          h('td', null, h('span', { class: 'pill ' + st.pill }, st.label)),
-          h('td', null, last),
-          h('td', null, m.status === 'guest' || m.status === 'pending' ? null : checkinBtn(m, e, ok, last), e, ok));
-      })));
-  }
-  function paint() {
-    fill(chips, FILTERS.map(([k, key]) => {
-      const n = k === 'all' ? all.length : all.filter(m => inFilter(m, k)).length;
-      return h('button', { type: 'button', class: 'chip' + (filter === k ? ' on' : ''), role: 'tab', 'aria-selected': String(filter === k), 'data-f': k, onclick: () => { filter = k; paint(); } }, t(key) + ' ' + n);
-    }));
-    const rows = all.filter(m => inFilter(m, filter));
-    count.textContent = rows.length ? t('mem_count', { n: rows.length }) : '';
-    if (!rows.length) {
-      const none = !all.length && !q.value.trim();
-      return fill(listEl, h('div', { class: 'empty' }, h('b', null, t(none ? 'mem_empty' : 'mem_none')), h('span', null, t(none ? 'mem_empty_h' : 'mem_none_h')),
-        none ? h('button', { type: 'button', class: 'btn primary sm', onclick: () => go('members/add') }, t('mem_add')) : null));
-    }
-    const shown = isWide() ? rows.slice().sort((a, b) => SORTS[sortKey](a, b) * sortDir).slice(0, 300) : rows.slice(0, 300);
-    fill(listEl, isWide() ? table(shown) : shown.map(card), rows.length > 300 ? h('div', { class: 'hint center' }, t('mem_more')) : null);
-  }
-  async function load() {
-    const my = ++seq;
-    const r = await run(null, err, () => rpc('owner_members', { p_q: q.value.trim() }));
-    if (!alive || my !== seq) return;
-    if (!r.ok) return fill(listEl, h('button', { type: 'button', class: 'btn ghost full', onclick: load }, t('retry')));
-    all = r.data || []; paint();
-  }
-  q.addEventListener('input', debounce(load, 300));
-  const onMq = () => { if (all.length) paint(); };
-  wideMq.addEventListener('change', onMq);
-  onLeave(() => { alive = false; wideMq.removeEventListener('change', onMq); });
-  fill(listEl, h('div', { class: 'boot', style: { minHeight: '120px' } }, h('span', { class: 'spin big' })));
-  frame({ title: t('tab_members'), tabs: true, name: 'members',
-    right: h('button', { type: 'button', class: 'chip-btn', 'data-act': 'add-members', onclick: () => go('members/add') }, '+ ' + t('mem_add_short')) },
-    q, chips, count, err, listEl);
-  load();
-}
-export function addMembersScreen() {
-  const im = importer();
-  frame({ title: t('mem_add'), back: 'members', name: 'members-add' }, h('p', { class: 'lead', style: { margin: 0 } }, t('wz5_l')), im.el,
-    h('button', { type: 'button', class: 'btn ghost full', onclick: () => go('members') }, t('mem_back')));
 }
 
 // ---------------------------------------------------------------- scan

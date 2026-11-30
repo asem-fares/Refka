@@ -179,6 +179,58 @@ async function seedEgo(pool, user, users, as, memberUser) {
     items: [{ exercise: 'Squat', sets: [{ kg: 80, reps: 8, done: true }, { kg: 90, reps: 5, done: true }] },
             { exercise: 'Leg press', sets: [{ kg: 150, reps: 12, done: true }] }] } });
   await as('ego_m2', 'trainer_link_request', { p_gym: 'ego', p_staff_id: st.islam.id });   // waits for Islam
+
+  // ---- v1.2: Smart Manager style packages (durations in days), PT list, single items
+  const P = async p => (await as('ego_owner', 'owner_upsert_package', { p_gym: 'ego', p })).id;
+  const v2 = {};
+  v2.month = await P({ name: 'Month', name_ar: 'شهر', days: 30, price: 600, category: 'Men', guest_passes: 1, freeze_days: 3, sort: 10 });
+  v2.month_half = await P({ name: 'Month and a half', name_ar: 'شهر ونص', days: 45, price: 850, category: 'Men', guest_passes: 1, freeze_days: 5, extras: { inbody: 1 }, sort: 11 });
+  v2.three = await P({ name: 'Three months', name_ar: 'تلات شهور', days: 90, price: 1500, category: 'Men', guest_passes: 2, freeze_days: 10, extras: { inbody: 1 }, sort: 12 });
+  v2.six = await P({ name: 'Six months', name_ar: 'ست شهور', days: 180, price: 2700, category: 'Men', guest_passes: 4, freeze_days: 20, extras: { inbody: 2, steam: 2 }, sort: 13 });
+  v2.year = await P({ name: 'Year', name_ar: 'سنة', days: 365, price: 4800, category: 'Men', guest_passes: 6, freeze_days: 30, extras: { inbody: 4, steam: 6 }, sort: 14 });
+  v2.year_two = await P({ name: 'Year and two months', name_ar: 'سنة وشهرين', days: 425, price: 5400, category: 'Men', guest_passes: 8, freeze_days: 45, extras: { inbody: 4, steam: 8 }, sort: 15 });
+  v2.women12 = await P({ name: 'Women month (12 visits)', name_ar: 'شهر سيدات ١٢ زيارة', days: 30, sessions: 12, price: 500, category: 'Women', sort: 16 });
+  const PT = [[1, 1, 250], [4, 14, 900], [8, 28, 1200], [12, 42, 1600], [16, 56, 2000], [20, 84, 2300], [24, 98, 2500], [28, 105, 2800],
+    [36, 112, 3500], [42, 119, 3900], [50, 126, 4500]];
+  const pt = {};
+  for (const [n, d, price] of PT) pt[n] = await P({ name: n === 1 ? '1 Session' : `${n} Sessions / ${d} days`, name_ar: n === 1 ? 'حصة واحدة' : `${n} حصة / ${d} يوم`,
+    kind: 'pt', sessions: n, days: d, price, category: 'PT', sort: 100 + n });
+  const dayPass = await P({ name: 'Day pass', name_ar: 'يوم واحد', kind: 'single', price: 100, category: 'Single', sort: 200 });
+  await P({ name: 'InBody test', name_ar: 'قياس InBody', kind: 'single', price: 150, category: 'Single', sort: 201 });
+  for (const k of ['m1', 'm3', 'm6', 'm12']) await as('ego_owner', 'owner_upsert_package', { p_gym: 'ego', p: { id: pk[k], active: false } });
+
+  // ---- Smart Manager import: card codes for members 1-8, two card-only records with balances
+  await as('ego_owner', 'owner_import_members', { p_gym: 'ego', p_rows: [
+    ...rows.slice(0, 8).map((r, i) => ({ phone: r.phone, name: r.name, card_code: 'EGO-' + String(1001 + i) })),
+    { name: 'Hamada Card Only', card_code: 'EGO-2001', package_name: 'Three months', starts: days(-20), balance_due: 500, notes: 'from Smart Manager' },
+    { name: 'Sameh Card Only', card_code: 'EGO-2002', package_name: 'month', starts: days(-40), notes: 'from Smart Manager' }] });
+
+  // ---- desk (Mariam): renewals with a balance, PT sales for Kareem and Islam, a freeze, a guest, a day pass
+  const s2 = await as('ego_mariam', 'desk_snapshot', { p_gym: 'ego' });
+  const no = n => s2.members.find(m => m.member_no === n).id;
+  const ops2 = [
+    op('renew', { membership_id: no(4), package_id: v2.three, amount: 1000, method: 'cash', due_date: days(7) }, 80),
+    op('renew', { membership_id: no(18), package_id: v2.month, amount: 600, method: 'cash' }, 70),
+    op('pt_sell', { membership_id: no(1), staff_id: st.kareem.id, package_id: pt[8], amount: 1200, method: 'cash', commission_pct: 40 }, 65),
+    op('pt_sell', { membership_id: no(5), staff_id: st.islam.id, package_id: pt[12], amount: 800, method: 'instapay', commission_pct: 30, due_date: days(14) }, 60),
+    op('pt_sell', { membership_id: no(6), staff_id: st.kareem.id, package_id: pt[4], amount: 900, method: 'cash', commission_pct: 40 }, 55),
+    op('renew', { membership_id: no(5), package_id: v2.month, amount: 600, method: 'cash' }, 52),
+    op('guest_visit', { membership_id: no(5), guest_name: 'Hany Friend', guest_phone: '01099990001' }, 50),
+    op('sell_single', { package_id: dayPass, amount: 100, method: 'cash', name: 'Walk-in visitor' }, 40),
+    op('renew', { membership_id: no(7), package_id: v2.three, amount: 1500, method: 'cash' }, 35),
+    op('freeze', { membership_id: no(7), days: 7, note: 'travelling' }, 30),
+  ];
+  const r2 = await as('ego_mariam', 'desk_sync', { p_gym: 'ego', p_ops: ops2 });
+  const bad2 = r2.results.filter(r => !r.ok);
+  if (bad2.length) throw new Error('ego v1.2 desk ops refused ' + JSON.stringify(bad2));
+  const ptKareem = r2.results[2].result.pt_sub_id;
+  const ptOf = k => r2.results.find(r => r.result && r.result.trainer === k && r.result.pt_sub_id !== ptKareem);
+  await as('ego_mariam', 'desk_sync', { p_gym: 'ego', p_ops: [op('pt_attend', { pt_sub_id: ptKareem }, 20), op('pt_attend', { pt_sub_id: ptOf('Islam Ragab').result.pt_sub_id }, 15)] });
+  await as('ego_kareem', 'pt_attend_trainer', { p_pt_sub_id: ptOf('Kareem Fawzy').result.pt_sub_id });
+  // the owner gives a discount (reception has no discount permission)
+  await as('ego_owner', 'desk_sync', { p_gym: 'ego', p_ops: [op('renew', { membership_id: no(3), package_id: v2.month_half, amount: 750, discount: 100, method: 'cash' }, 10)] });
+  out.v12 = { cards: 'EGO-1001 .. EGO-1008 (members #1-#8), EGO-2001 / EGO-2002 (card only, no phone)', frozen: '#7 for 7 days',
+    balances: '#4 owes 500, EGO-2001 owes 500 (imported), #5 owes 800 on PT', pt: 'Kareem: #1 (8 sessions), #6 (4 sessions); Islam: #5 (12 sessions, installments)' };
   return out;
 }
 
@@ -194,6 +246,11 @@ function printEgo(o) {
   console.log('Expired, not joined: ' + o.expired.map(x => x[0] + ' ' + x[2]).join(', ') + '  (#16 and #17 were expired and renewed at the desk today)');
   console.log('Guests (PIN ' + PIN + '): ' + o.guests.map(x => x[0] + ' ' + x[1]).join(', '));
   console.log('Listed, not joined yet: 01200000022 .. 01200000040; added at the desk: 01200000041');
+  if (o.v12) {
+    console.log('v1.2: cards ' + o.v12.cards);
+    console.log('      frozen ' + o.v12.frozen + '; balances ' + o.v12.balances);
+    console.log('      PT ' + o.v12.pt + '. PT and membership lists as in Smart Manager (durations in days).');
+  }
 }
 
 module.exports = { seedEgo, printEgo, staffToken, PIN };

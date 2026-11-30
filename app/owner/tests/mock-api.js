@@ -96,18 +96,32 @@
       if (g.status === 'live') { try { checkLive(g); } catch (e) { db.packages = keep; throw e; } }
       return { ok: true };
     },
-    owner_import_members({ p_rows }) {
-      const g = need(); let added = 0, updated = 0; const errors = [];
+    owner_import_members({ p_rows, p_create_packages }) {
+      const g = need('members'); let added = 0, updated = 0, created = 0; const errors = [];
+      if (p_rows.length > 5000) fail('limit');
       p_rows.forEach((r, i) => {
-        const ph = phone(r.phone);
-        if (!ph) return errors.push({ row: i, code: 'bad_phone' });
+        const ph = r.phone ? phone(r.phone) : null, code = r.card_code ? String(r.card_code) : null;
+        if (r.phone && !ph) return errors.push({ row: i, code: 'bad_phone' });
+        if (!ph && !code) return errors.push({ row: i, code: 'bad_phone' });
+        if (code && !/^[A-Za-z0-9_-]{1,32}$/.test(code)) return errors.push({ row: i, code: 'bad_code' });
         if (!r.name || r.name.trim().length < 2 || r.name.length > 60) return errors.push({ row: i, code: 'bad_name' });
-        if (r.package_id && !db.packages.some(p => p.id === r.package_id && p.gym_id === g.id)) return errors.push({ row: i, code: 'bad_package' });
-        const m = db.members.find(x => x.gym_id === g.id && x.phone === ph);
-        if (m) { Object.assign(m, { name: r.name, gender: r.gender || m.gender, package_id: r.package_id || m.package_id, ends: r.ends || m.ends }); updated++; }
-        else { db.members.push({ id: uid(), gym_id: g.id, name: r.name, phone: ph, gender: r.gender || null, status: 'listed', package_id: r.package_id || null, starts: r.starts || null, ends: r.ends || null, user_id: null }); added++; }
+        let pk = r.package_id ? db.packages.find(p => p.id === r.package_id && p.gym_id === g.id) : null;
+        if (r.package_id && !pk) return errors.push({ row: i, code: 'bad_package' });
+        if (r.package_name) {
+          const k = String(r.package_name).trim().toLowerCase();
+          pk = db.packages.find(p => p.gym_id === g.id && (String(p.name).toLowerCase() === k || String(p.name_ar || '').toLowerCase() === k));
+          if (!pk && !p_create_packages) return errors.push({ row: i, code: 'unknown_package' });
+          if (!pk) { pk = { id: uid(), gym_id: g.id, name: r.package_name, name_ar: r.package_name, kind: 'membership', days: 30, months: 1, price: 1, active: false, sort: 0, before_price: null, until: null, placeholder: true }; db.packages.push(pk); created++; }
+        }
+        let m = ph ? db.members.find(x => x.gym_id === g.id && x.phone === ph) : null;
+        if (!m && code) m = db.members.find(x => x.gym_id === g.id && x.card_code && x.card_code.toLowerCase() === code.toLowerCase());
+        if (m && code && db.members.some(x => x !== m && x.gym_id === g.id && x.card_code && x.card_code.toLowerCase() === code.toLowerCase())) return errors.push({ row: i, code: 'dup_code' });
+        const f = { name: r.name, gender: r.gender, package_id: pk ? pk.id : undefined, starts: r.starts, ends: r.ends, card_code: code || undefined, visits_left: r.visits_left, balance_due: r.balance_due, birth_year: r.birth_year, notes: r.notes };
+        Object.keys(f).forEach(k => f[k] === undefined && delete f[k]);
+        if (m) { Object.assign(m, f); if (ph && !m.phone) m.phone = ph; updated++; }
+        else { db.members.push(Object.assign({ id: uid(), gym_id: g.id, phone: ph, gender: null, status: 'listed', package_id: null, starts: null, ends: null, user_id: null, member_no: ++db.seq }, f)); added++; }
       });
-      return { added, updated, errors };
+      return { added, updated, errors, packages_created: created };
     },
     owner_go_live() { const g = need(); checkLive(g); g.status = 'live'; return gj(g); },
     owner_home() {
@@ -117,16 +131,51 @@
       db.reports.filter(r => r.gym_id === g.id && r.status === 'open').forEach(r => { const po = db.posts.find(x => x.id === r.post_id); needs.push({ k: 'report', id: r.id, at: r.at, name: r.name, reason: r.reason, about: null, post: po ? { id: po.id, body: po.body, img: po.img, status: po.status, at: po.at } : null }); });
       db.posts.filter(p => p.gym_id === g.id && p.status === 'pending').forEach(p => needs.push({ k: 'post', id: p.id, at: p.at, name: p.name, body: p.body, img: p.img }));
       const ms = db.members.filter(m => m.gym_id === g.id && m.status !== 'guest'), cs = db.checkins.filter(c => c.gym_id === g.id);
+      (db.inst || []).filter(x => x.gym_id === g.id && !x.paid_at && x.due_date <= cday() && (g.owner_id === me().id || (staffOf(g) || { perms: {} }).perms.money)).forEach(x => { const m = mem(x.membership_id); needs.push({ k: 'installment_due', id: x.id, at: x.created_at, name: m.name, phone: m.phone, membership_id: m.id, amount: x.amount - (x.paid_amount || 0), due_date: x.due_date }); });
       db.members.filter(m => m.gym_id === g.id && m.status === 'pending').forEach(m => needs.push({ k: 'pending', id: m.id, membership_id: m.id, at: m.claimed_at || ago(3), name: m.name, listed_name: m.name, claimed_name: m.claimed_name, phone: m.phone }));
       (db.staff || []).filter(s => s.gym_id === g.id && s.active !== false && s.new_device_id).forEach(s => needs.push({ k: 'new_device', id: s.id, at: s.new_device_at, name: s.name, role_label: s.role_label, role_key: s.role_key }));
       const mon = (from, to) => { const r = (db.money || []).filter(x => x.gym_id === g.id && cday(x.at) >= from && cday(x.at) <= to); const i = r.filter(x => x.dir === 'in').reduce((a, x) => a + x.amount, 0), o = r.filter(x => x.dir === 'out').reduce((a, x) => a + x.amount, 0); return { in: i, out: o, net: i - o }; };
       const st0 = staffOf(g), canMoney = g.owner_id === me().id || (st0 && st0.perms.money);
-      return { gym: gj(g), needs, money_today: canMoney ? mon(cday(), cday()) : undefined, money_month: canMoney ? mon(cday().slice(0, 8) + '01', cday()) : undefined, stats: { members: ms.length, active_now: new Set(cs.map(c => c.membership_id)).size, checkins_today: cs.length, expiring_7d: ms.filter(m => m.ends && m.ends >= day(0) && m.ends <= day(7)).length, refkas: 0 } };
+      return { gym: gj(g), needs, money_today: canMoney ? mon(cday(), cday()) : undefined, money_month: canMoney ? mon(cday().slice(0, 8) + '01', cday()) : undefined, stats: Object.assign({ members: ms.length, active_now: new Set(cs.map(c => c.membership_id)).size, checkins_today: cs.filter(c => cday(c.at) === cday()).length, refkas: 0 }, (() => {
+        const d0 = day(0), act = ms.filter(m => !(m.frozen_until && m.frozen_until >= d0) && !(m.ends && m.ends < d0));
+        return { total: ms.length, active: act.length, expired: ms.filter(m => m.ends && m.ends < d0).length, frozen: ms.filter(m => m.frozen_until && m.frozen_until >= d0).length,
+          male: ms.filter(m => m.gender === 'm').length, female: ms.filter(m => m.gender === 'f').length, expiring_7d: act.filter(m => m.ends && m.ends <= day(7)).length,
+          balance_due_total: ms.reduce((a, m) => a + (m.balance_due || 0), 0), pt_active: (db.pt || []).filter(x => x.gym_id === g.id && x.status === 'active').length };
+      })()),
+      checkins_hourly: Array.from({ length: 24 }, (_, hh) => cs.filter(c => cday(c.at) === cday() && Math.floor(cmin(c.at) / 60) === hh).length), checkins_prev: 0,
+      money_prev_month: canMoney ? (() => { const d = cday(), p = new Date(Date.UTC(+d.slice(0, 4), +d.slice(5, 7) - 2, 1)).toISOString().slice(0, 10); return mon(p, p.slice(0, 8) + d.slice(8, 10)); })() : undefined };
     },
-    owner_members({ p_q }) {
-      const g = need('members'), q = String(p_q || '').toLowerCase().trim(), dg = q.replace(/[^\d]/g, '').replace(/^0/, '');
-      return db.members.filter(m => m.gym_id === g.id && (!q || m.name.toLowerCase().includes(q) || (dg && m.phone.includes(dg)))).sort((a, b) => a.name.localeCompare(b.name))
-        .map(m => ({ id: m.id, name: m.name, phone: m.phone, gender: m.gender, status: m.status, package: brief(m.package_id), starts: m.starts, ends: m.ends, joined: !!m.user_id, last_checkin: (db.checkins.filter(c => c.membership_id === m.id).pop() || {}).at || null }));
+    owner_members({ p_q, p_filter }) {
+      const g = need('members|desk'), q = String(p_q || '').toLowerCase().trim(), dg = q.replace(/[^\d]/g, '').replace(/^0/, '');
+      const row = m => ({ id: m.id, member_no: m.member_no || null, card_code: m.card_code || null, name: m.name, phone: m.phone, gender: m.gender, status: m.status, package: brief(m.package_id), starts: m.starts, ends: m.ends, joined: !!m.user_id,
+        balance_due: m.balance_due || 0, visits_left: m.visits_left ?? null, frozen_until: m.frozen_until || null, claimed_name: m.claimed_name || null,
+        last_checkin: (db.checkins.filter(c => c.membership_id === m.id).pop() || {}).at || null });
+      let list = db.members.filter(m => m.gym_id === g.id && (!q || m.name.toLowerCase().includes(q) || (dg && m.phone && m.phone.includes(dg)) || (m.card_code && m.card_code.toLowerCase() === q) || String(m.member_no) === q.replace('#', ''))).map(row);
+      if (!p_filter) return list.sort((a, b) => a.name.localeCompare(b.name));
+      const f = p_filter, d0 = day(0), d7 = day(7), today0 = cday();
+      const st = m => (m.status === 'guest' || m.status === 'pending' ? m.status : m.frozen_until && m.frozen_until >= d0 ? 'frozen' : m.ends && m.ends < d0 ? 'expired' : 'active');
+      const base = list.filter(m => (!f.gender || m.gender === f.gender) && (!f.package_id || (m.package && m.package.id === f.package_id)) && (!f.category || (db.packages.find(p => m.package && p.id === m.package.id) || {}).category === f.category));
+      const is = {
+        all: () => true, active: m => st(m) === 'active', expired: m => st(m) === 'expired', frozen: m => st(m) === 'frozen', pending: m => m.status === 'pending', guest: m => m.status === 'guest',
+        listed: m => m.status === 'listed' && !m.joined, soon: m => st(m) === 'active' && m.ends && m.ends <= d7 && m.ends >= d0,
+        visited_today: m => !!m.last_checkin && cday(m.last_checkin) === today0, has_balance: m => m.balance_due > 0, male: m => m.gender === 'm', female: m => m.gender === 'f',
+      };
+      const counts = {}; Object.keys(is).forEach(k => { counts[k] = base.filter(is[k]).length; });
+      let out = base.filter(m => (!f.status || is[f.status](m)) && (!f.visited_today || is.visited_today(m)) && (!f.has_balance || is.has_balance(m)) && (!f.expiring_days || (m.ends && m.ends >= d0 && m.ends <= day(f.expiring_days))));
+      const by = { name: (a, b) => a.name.localeCompare(b.name), ends: (a, b) => String(a.ends || '9999').localeCompare(String(b.ends || '9999')), last: (a, b) => String(b.last_checkin || '').localeCompare(String(a.last_checkin || '')), member_no: (a, b) => (a.member_no || 0) - (b.member_no || 0) }[f.sort || 'name'] || ((a, b) => a.name.localeCompare(b.name));
+      out.sort(by); if (f.dir === 'desc') out.reverse();
+      const total = out.length, off = f.offset || 0;
+      return { rows: out.slice(off, off + Math.min(2000, f.limit || 300)), total, counts };
+    },
+    owner_update_member({ p_membership_id, p }) {
+      const g = need('members'), m = db.members.find(x => x.id === p_membership_id && x.gym_id === g.id) || fail('not_found');
+      if (p.phone) { const ph = phone(p.phone); if (!ph) fail('bad_input'); if (db.members.some(x => x !== m && x.gym_id === g.id && x.phone === ph)) fail('dup'); m.phone = ph; }
+      ['name', 'gender', 'ends', 'starts', 'birth_year', 'package_id'].forEach(k => { if (p[k] !== undefined) m[k] = p[k]; });
+      return { ok: true };
+    },
+    owner_export_members({ p_gym, p_filter }) {
+      const r = F.owner_members({ p_q: (p_filter && p_filter.q) || '', p_filter: Object.assign({}, p_filter, { limit: 2000, offset: 0 }) });
+      return r.rows.map(m => ({ member_no: m.member_no, card_code: m.card_code, name: m.name, phone: m.phone, gender: m.gender, package: m.package, starts: m.starts, ends: m.ends, status: m.status, visits_left: m.visits_left, balance_due: m.balance_due, last_checkin: m.last_checkin }));
     },
     owner_decide_payment({ p_id, p_ok }) {
       const g = need('desk|money'), p = db.payments.find(x => x.id === p_id && x.gym_id === g.id && x.status === 'pending'); if (!p) fail('not_found');
@@ -166,7 +215,8 @@
   const toMin = s => { const [a, b] = String(s).split(':').map(Number); return a * 60 + b; };
   const blocksOf = sh => (Array.isArray(sh) ? sh : sh && sh.days ? [sh] : []);
   const pub = s => { const o = Object.assign({}, s); o.linked = !!s.user_id; o.has_device = !!s.device_id; o.new_device = !!s.new_device_id; delete o.device_id; delete o.new_device_id; delete o.user_id; return o; };
-  ['staff', 'money', 'att', 'closes', 'ops'].forEach(k => { if (!db[k]) db[k] = []; });
+  ['staff', 'money', 'att', 'closes', 'ops', 'inst', 'pt', 'pts', 'gv'].forEach(k => { if (!db[k]) db[k] = []; });
+  if (!db.seq) { db.seq = 0; db.members.forEach(m => { m.member_no = ++db.seq; }); }
   const findStaff = (g, id) => db.staff.find(x => x.id === id && x.gym_id === g.id) || fail('not_found');
   const userPhone = u => u.phone || null;
 
@@ -218,11 +268,24 @@
         let res = { op_id: op.op_id, ok: true };
         const k = op.kind, d = Object.assign({}, op, op.data || {}); if (k === 'staff_mark') d.kind = (op.data && op.data.kind) || op.mark || op.dir;
         if (k === 'cash_in' || k === 'cash_out') db.money.push({ id: uid(), gym_id: g.id, dir: k === 'cash_in' ? 'in' : 'out', amount: d.amount, method: d.method || 'cash', category: d.category, note: d.note || null, staff_id: st && st.id, at, op_id: op.op_id });
-        else if (k === 'renew') {
+        else if (k === 'renew' || k === 'pt_sell') {
           const m = db.members.find(x => x.id === d.membership_id), pk = db.packages.find(x => x.id === d.package_id);
+          const canDisc = g.owner_id === me().id || (st && st.perms.discount);
           if (!m || !pk) res = { op_id: op.op_id, ok: false, code: 'not_found' };
-          else { m.package_id = pk.id; m.ends = addM(m.ends && m.ends > day(0) ? m.ends : day(0), pk.months); db.money.push({ id: uid(), gym_id: g.id, dir: 'in', amount: d.amount, method: d.method, category: 'membership', note: null, membership_id: m.id, staff_id: st && st.id, at, op_id: op.op_id }); res.result = { ends: m.ends }; }
-        } else if (k === 'staff_mark') {
+          else if ((d.discount || 0) > 0 && !canDisc) res = { op_id: op.op_id, ok: false, code: 'not_allowed' };
+          else {
+            const owe = Math.max(0, pk.price - (d.discount || 0) - d.amount), mid = uid(), first = !db.money.some(x => x.membership_id === m.id && x.category === 'membership');
+            db.money.push({ id: mid, gym_id: g.id, dir: 'in', amount: d.amount, discount: d.discount || 0, method: d.method, category: k === 'pt_sell' ? 'pt' : 'membership', note: null, membership_id: m.id, staff_id: st && st.id, at, op_id: op.op_id, sub_kind: first ? 'new' : 'renewal', package_id: pk.id });
+            if (owe) { db.inst.push({ id: uid(), gym_id: g.id, membership_id: m.id, amount: owe, paid_amount: 0, due_date: d.due_date || day(7), paid_at: null, created_at: at }); m.balance_due = (m.balance_due || 0) + owe; }
+            if (k === 'renew') { m.package_id = pk.id; m.ends = addD(m.ends && m.ends > day(0) ? m.ends : day(0), pk.days || pk.months * 30); m.visits_left = pk.sessions ?? null; m.guest_passes_left = pk.guest_passes || 0; res.result = { ends: m.ends }; }
+            else { const p = { id: uid(), gym_id: g.id, membership_id: m.id, staff_id: d.staff_id, package_id: pk.id, sessions_total: pk.sessions, sessions_left: pk.sessions, price: pk.price, discount: d.discount || 0, paid: d.amount, commission_pct: d.commission_pct ?? null, status: 'active', created_at: at }; db.pt.push(p); res.result = { pt_sub_id: p.id }; }
+          }
+        }
+        else if (k === 'pt_attend') { const p = db.pt.find(x => x.id === d.pt_sub_id); if (!p) res = { op_id: op.op_id, ok: false, code: 'not_found' }; else { p.sessions_left--; db.pts.push({ id: uid(), pt_sub_id: p.id, at }); } }
+        else if (k === 'refund') { db.money.push({ id: uid(), gym_id: g.id, dir: 'out', amount: d.amount, method: d.method || 'cash', category: 'refund', note: d.reason || null, membership_id: d.membership_id, staff_id: st && st.id, at, op_id: op.op_id }); }
+        else if (k === 'guest_visit') { const m = db.members.find(x => x.id === d.membership_id); if (!m) res = { op_id: op.op_id, ok: false, code: 'not_found' }; else { m.guest_passes_left = Math.max(0, (m.guest_passes_left || 0) - 1); db.gv.push({ id: uid(), gym_id: g.id, membership_id: m.id, name: d.guest_name, phone: d.guest_phone ? phone(d.guest_phone) : null, at }); } }
+        else if (k === 'freeze') { const m = db.members.find(x => x.id === d.membership_id); if (!m) res = { op_id: op.op_id, ok: false, code: 'not_found' }; else { m.frozen_from = d.from || day(0); m.frozen_until = addD(m.frozen_from, d.days - 1); m.ends = addD(m.ends || day(0), d.days); } }
+        else if (k === 'pay_installment') { const x = db.inst.find(i => i.id === d.installment_id); if (!x) res = { op_id: op.op_id, ok: false, code: 'not_found' }; else { x.paid_amount += d.amount; if (x.paid_amount >= x.amount) x.paid_at = at; const m = db.members.find(y => y.id === x.membership_id); m.balance_due = Math.max(0, (m.balance_due || 0) - d.amount); db.money.push({ id: uid(), gym_id: g.id, dir: 'in', amount: d.amount, method: d.method, category: 'installment', membership_id: m.id, staff_id: st && st.id, at, op_id: op.op_id }); } } else if (k === 'staff_mark') {
           const s = db.staff.find(x => x.id === d.staff_id && x.gym_id === g.id);
           if (!s) res = { op_id: op.op_id, ok: false, code: 'not_found' };
           else if (s.needs_login) res = { op_id: op.op_id, ok: false, code: 'not_allowed' };
@@ -291,6 +354,32 @@
       if (p.kind) a.kind = p.kind; if ('note' in p) a.note = p.note;
       if (!a.flags.includes('edited')) a.flags.push('edited'); a.via = a.via;
       return { ok: true, id: a.id, staff_id: a.staff_id, kind: a.kind, at: a.at, via: a.via, flags: a.flags, note: a.note };
+    },
+    owner_report({ p_gym, p_kind, p_from, p_to }) {
+      const g = need(p_kind === 'inactive' || p_kind === 'guests' ? 'members|desk|money' : 'money', p_gym), sName = id => { const x = db.staff.find(y => y.id === id); return x ? x.name : 'owner'; };
+      const inR = at => cday(at) >= p_from && cday(at) <= p_to, mm = id => db.members.find(x => x.id === id) || {};
+      const money = db.money.filter(x => x.gym_id === g.id);
+      if (p_kind === 'subs') { const rows = money.filter(x => x.category === 'membership' && x.dir === 'in' && inR(x.at)).map(x => ({ id: x.id, at: x.at, membership_id: x.membership_id, member_no: mm(x.membership_id).member_no, name: mm(x.membership_id).name, package: brief(x.package_id || mm(x.membership_id).package_id), amount: x.amount, discount: x.discount || 0, method: x.method, kind: x.sub_kind || 'renewal', by: sName(x.staff_id) }));
+        return { kind: p_kind, rows, totals: { count: rows.length, new: rows.filter(r => r.kind === 'new').length, renewal: rows.filter(r => r.kind !== 'new').length, amount: rows.reduce((a, r) => a + r.amount, 0), discount: rows.reduce((a, r) => a + r.discount, 0) } }; }
+      if (p_kind === 'payments') { const rows = money.filter(x => x.dir === 'in' && inR(x.at)).map(x => ({ id: x.id, at: x.at, name: mm(x.membership_id).name || null, category: x.category, method: x.method, amount: x.amount, discount: x.discount || 0, by: sName(x.staff_id) })); return { rows, totals: { count: rows.length, amount: rows.reduce((a, r) => a + r.amount, 0) } }; }
+      if (p_kind === 'installments') { const today0 = cday(); const rows = db.inst.filter(x => x.gym_id === g.id && ((x.due_date >= p_from && x.due_date <= p_to) || (!x.paid_at && x.due_date < p_from) || (x.paid_at && inR(x.paid_at)))).map(x => ({ id: x.id, due_date: x.due_date, amount: x.amount, paid_at: x.paid_at, name: mm(x.membership_id).name, phone: mm(x.membership_id).phone, membership_id: x.membership_id, state: x.paid_at ? 'paid' : x.due_date < today0 ? 'late' : 'due' }));
+        return { rows, totals: { due: rows.filter(r => r.state === 'due').reduce((a, r) => a + r.amount, 0), late: rows.filter(r => r.state === 'late').reduce((a, r) => a + r.amount, 0), collected: rows.filter(r => r.state === 'paid').reduce((a, r) => a + r.amount, 0) } }; }
+      if (p_kind === 'discounts') { const rows = money.filter(x => (x.discount || 0) > 0 && inR(x.at)).map(x => ({ id: x.id, at: x.at, name: mm(x.membership_id).name, amount: x.discount, package: brief(x.package_id), by: sName(x.staff_id), staff_id: x.staff_id || null }));
+        const bs = {}; rows.forEach(r => { const k0 = r.staff_id || ''; bs[k0] = bs[k0] || { staff_id: r.staff_id, name: r.by, amount: 0, count: 0 }; bs[k0].amount += r.amount; bs[k0].count++; });
+        return { rows, totals: { amount: rows.reduce((a, r) => a + r.amount, 0), by_staff: Object.values(bs) } }; }
+      if (p_kind === 'refunds') { const rows = money.filter(x => x.category === 'refund' && inR(x.at)).map(x => ({ id: x.id, at: x.at, name: mm(x.membership_id).name, amount: x.amount, method: x.method, reason: x.note, by: sName(x.staff_id) })); return { rows, totals: { amount: rows.reduce((a, r) => a + r.amount, 0), count: rows.length } }; }
+      if (p_kind === 'inactive') { const d0 = day(0); const rows = db.members.filter(m => m.gym_id === g.id && m.status !== 'guest' && m.status !== 'pending' && (!m.ends || m.ends >= d0)).map(m => { const last = (db.checkins.filter(c => c.membership_id === m.id).pop() || {}).at || null; return { membership_id: m.id, member_no: m.member_no, name: m.name, phone: m.phone, package: brief(m.package_id), ends: m.ends, last_checkin: last, days_since: last ? Math.floor((Date.now() - new Date(last)) / 864e5) : null }; }).filter(r => !r.last_checkin || r.days_since >= 14); return { rows, totals: { count: rows.length } }; }
+      if (p_kind === 'guests') { const rows = db.gv.filter(x => x.gym_id === g.id && inR(x.at)).map(x => ({ id: x.id, at: x.at, guest_name: x.name, guest_phone: x.phone, member_name: mm(x.membership_id).name, member_no: mm(x.membership_id).member_no })); return { rows, totals: { count: rows.length } }; }
+      fail('bad_input');
+    },
+    pt_report({ p_gym, p_from, p_to }) {
+      const g = need('money|staff', p_gym);
+      return { trainers: db.staff.filter(x => x.gym_id === g.id && x.perms.train).map(x => {
+        const subs = db.pt.filter(p => p.staff_id === x.id), sold = subs.filter(p => cday(p.created_at) >= p_from && cday(p.created_at) <= p_to);
+        const done = db.pts.filter(s => subs.some(p => p.id === s.pt_sub_id) && cday(s.at) >= p_from && cday(s.at) <= p_to).length;
+        const revenue = sold.reduce((a, p) => a + p.paid, 0), commission = sold.reduce((a, p) => a + Math.round(p.paid * (p.commission_pct || 0) / 100), 0);
+        return { staff_id: x.id, name: x.name, subs_sold: sold.length, sessions_done: done, active_subs: subs.filter(p => p.status === 'active').length, revenue, commission };
+      }) };
     },
   });
 

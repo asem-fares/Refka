@@ -53,6 +53,7 @@ const ICONS = {
   desk: 'M3 5h18v11H3zM8 20h8M12 16v4',
   phone: 'M7 3h10v18H7zM11 18h2',
   chat: 'M4 20l1.5-4A8 8 0 1 1 9 19.3z',
+  report: 'M6 3h9l4 4v14H6zM14 3v5h5M9 13h7M9 17h5M9 9h2',
   key: 'M14.5 9.5a4.5 4.5 0 1 1-9 0 4.5 4.5 0 0 1 9 0M13 13l8 8M17 17l2-2M19.5 19.5l1.5-1.5',
 };
 export function icon(name) {
@@ -279,6 +280,23 @@ export function waLink(phone, text) {
 }
 /** Local phone for display: +2010... becomes 010... */
 export const showPhone = p => String(p || '').replace(/^\+20/, '0');
+
+/** CSV text (UTF-8 with BOM so Excel shows Arabic right). A cell starting with = + - @ is quoted with ' so Excel
+ *  never runs it as a formula. */
+export function csvText(head, rows) {
+  const cell = v => {
+    let s = v == null ? '' : String(v);
+    if (/^[=+\-@]/.test(s) && !/^-?\d+(\.\d+)?$/.test(s)) s = "'" + s;
+    return /[",\r\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
+  };
+  return '﻿' + [head, ...rows].map(r => r.map(cell).join(',')).join('\r\n') + '\r\n';
+}
+export function downloadCsv(name, head, rows) {
+  const url = URL.createObjectURL(new Blob([csvText(head, rows)], { type: 'text/csv;charset=utf-8' }));
+  const a = document.createElement('a'); a.href = url; a.download = name; a.style.display = 'none';
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 4000);
+}
 
 /** SVG element with attributes (constants and numbers only). */
 export function svgEl(tag, attrs, ...kids) {
