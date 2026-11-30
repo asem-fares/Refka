@@ -79,7 +79,25 @@ export async function refreshSnapshot() {
     if (Math.abs(s.offset) < 1500) s.offset = 0;
     s.fetched_at = started;
     // Who is in now (staff). Not in the snapshot itself; kept with it so the staff screen works offline.
-    try { s.attendance_today = await rf.rpc('attendance_today', { p_gym: D.gym.id }); } catch (e) { s.attendance_today = (D.snap && D.snap.attendance_today) || []; }
+    // Extras the snapshot leaves out, fetched in parallel and kept with it for offline use: staff in now, today's
+    // check-ins per hour and people in the gym, last visit of active members, members who joined today.
+    const prev = D.snap || {}, today = cairoDay(Date.now() + (s.offset || 0));
+    const [att, home, act, joined] = await Promise.allSettled([
+      rf.rpc('attendance_today', { p_gym: D.gym.id }),
+      rf.rpc('owner_home', { p_gym: D.gym.id }),
+      rf.rpc('owner_members', { p_q: '', p_gym: D.gym.id, p_filter: { status: ['active'], sort: 'last', limit: 2000 } }),
+      rf.rpc('owner_members', { p_q: '', p_gym: D.gym.id, p_filter: { joined_from: today, joined_to: today, limit: 200 } })]);
+    s.attendance_today = att.status === 'fulfilled' ? att.value : prev.attendance_today || [];
+    const hs = home.status === 'fulfilled' && home.value && home.value.stats;
+    s.checkins_hourly = hs && Array.isArray(hs.checkins_hourly) ? hs.checkins_hourly : (prev.checkins_hourly_day === today ? prev.checkins_hourly : null);
+    s.checkins_hourly_day = today;
+    if (hs && s.totals_today) { s.totals_today.in_gym_now = hs.active_now; }
+    const rows = v => (v && (Array.isArray(v) ? v : v.rows)) || null;
+    const ar = act.status === 'fulfilled' ? rows(act.value) : null;
+    s.last_visits = ar ? Object.fromEntries(ar.filter(r => r.last_checkin).map(r => [r.id, r.last_checkin])) : prev.last_visits || {};
+    s.last_visits_ok = ar ? true : !!prev.last_visits_ok;
+    const jr = joined.status === 'fulfilled' ? joined.value : null;
+    if (jr && s.totals_today) s.totals_today.new_members = jr.total != null ? jr.total : (rows(jr) || []).length;
     D.snap = s; D.lastSnapErr = null;
     if (D.desk && (s.perms || s.is_owner != null)) { D.desk.perms = s.perms || D.desk.perms; D.desk.is_owner = !!s.is_owner; }
     if (s.gym) { D.gym = Object.assign({}, D.gym, s.gym); D.desk.gym = D.gym; await kv.set('desk', D.desk); }
@@ -186,8 +204,10 @@ export function kick(delay) {
 }
 const withLock = fn => (navigator.locks && navigator.locks.request) ? navigator.locks.request('refka-desk-sync', fn) : fn();
 
+let again = false;
 export async function syncNow() {
-  if (!D.gym || D.syncing) return;
+  if (D.syncing) { again = true; return; }   // a send that comes in during a sync runs right after it
+  if (!D.gym) return;
   if (D.net !== 'online' || D.auth) return;
   const due = () => D.ops.filter(o => o.status === 'queued' && !held(o) && (o.next_try || 0) <= Date.now());
   if (!due().length) { scheduleRetry(); return; }
@@ -234,6 +254,7 @@ export async function syncNow() {
     D.syncing = false; emit();
   }
   if (anyDone) await refreshSnapshot();
+  if (again) { again = false; kick(); return; }
   scheduleRetry();
 }
 const delayFor = n => Math.min(120000, 2000 * Math.pow(2, Math.min(n, 6))) + Math.floor(Math.random() * 1000);

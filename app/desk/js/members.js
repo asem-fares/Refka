@@ -9,7 +9,7 @@ import { newMemberSheet, payBalanceSheet, freezeSheet, refundSheet, cardSheet, t
 
 const rf = window.rf;
 const cur = () => (D.gym && D.gym.currency) || 'EGP';
-export const canExport = () => can('members');
+export const canExport = () => can('desk') || can('members');
 let tab = 'all';
 const F = { q: '', status: '', pkg: '', cat: '', gender: '', exp: '', bal: false, from: '', to: '' };
 
@@ -23,9 +23,24 @@ export function filtered(f = F) {
   if (f.gender) list = list.filter(m => m.gender === f.gender);
   if (f.exp !== '' && Number(f.exp) >= 0) { const lim = addDays(today, Number(f.exp)); list = list.filter(m => m.ends && m.ends >= today && m.ends <= lim); }
   if (f.bal) list = list.filter(m => m.balance_due > 0);
-  if (f.from) list = list.filter(m => m.created_at && m.created_at.slice(0, 10) >= f.from);
-  if (f.to) list = list.filter(m => m.created_at && m.created_at.slice(0, 10) <= f.to);
+  if (f.from || f.to) {
+    const key = f.from + '|' + f.to;
+    list = joined.key === key && joined.ids ? list.filter(m => joined.ids.has(m.id)) : [];
+  }
   return list;
+}
+// The join date is not in the offline list: the server answers this filter (online), the desk keeps the answer.
+const joined = { key: '', ids: null, busy: false };
+async function loadJoined(f, done) {
+  const key = f.from + '|' + f.to;
+  if (joined.key === key && joined.ids) return;
+  if (D.net !== 'online') { joined.key = key; joined.ids = null; return done(); }
+  joined.busy = true;
+  try {
+    const r = await rf.rpc('owner_members', { p_q: '', p_gym: D.gym.id, p_filter: Object.assign({ limit: 2000 }, f.from ? { joined_from: f.from } : {}, f.to ? { joined_to: f.to } : {}) });
+    joined.key = key; joined.ids = new Set(((Array.isArray(r) ? r : r && r.rows) || []).map(x => x.id));
+  } catch (e) { joined.key = key; joined.ids = null; }
+  joined.busy = false; done();
 }
 
 // ---------------------------------------------------------------- CSV (Excel opens UTF-8 with a BOM, so Arabic shows right)
@@ -88,7 +103,8 @@ function allList(body) {
   bal.addEventListener('change', () => { F.bal = bal.checked; paintRows(); });
   const from = h('input', { class: 'input ltr', type: 'date', name: 'from', value: F.from, 'aria-label': t('flt_from') });
   const to = h('input', { class: 'input ltr', type: 'date', name: 'to', value: F.to, 'aria-label': t('flt_to') });
-  from.addEventListener('change', () => { F.from = from.value; paintRows(); }); to.addEventListener('change', () => { F.to = to.value; paintRows(); });
+  const onDates = () => { F.from = from.value; F.to = to.value; if (F.from || F.to) loadJoined(F, paintRows); paintRows(); };
+  from.addEventListener('change', onDates); to.addEventListener('change', onDates);
   const clear = h('button', { type: 'button', class: 'btn ghost', 'data-act': 'clear-filters', onclick: () => { Object.assign(F, { q: '', status: '', pkg: '', cat: '', gender: '', exp: '', bal: false, from: '', to: '' }); allList(body); } }, t('flt_clear'));
   const exportBtn = canExport() ? h('button', { type: 'button', class: 'btn ghost', 'data-act': 'export', onclick: () => {
     download('members-' + (D.gym && D.gym.slug || 'gym') + '-' + todayCairo() + '.csv', toCsv(filtered())); toast(t('exported'), 'ok');
@@ -101,7 +117,8 @@ function allList(body) {
     const act = list.filter(m => statusKey(m) === 'active').length, owed = list.reduce((n, m) => n + (m.balance_due || 0), 0);
     fill(totals, h('span', null, h('b', { 'data-total': 'count' }, String(list.length)), ' ', t('tot_members')), h('span', null, h('b', null, String(act)), ' ', t('stk_active')),
       h('span', null, h('b', null, String(list.length - act)), ' ', t('tot_other')), owed ? h('span', { class: 'warn' }, t('tot_owed'), ' ', h('b', { class: 'ltr' }, money(owed, cur()))) : null);
-    fill(rows, shown.length ? memberTable(shown) : h('div', { class: 'empty' }, h('b', null, t('mem_none')), h('span', null, t('mem_none_h'))),
+    const jNote = (F.from || F.to) && !(joined.key === F.from + '|' + F.to && joined.ids) ? h('div', { class: 'notice warn' }, joined.busy ? t('loading') : t('flt_joined_net')) : null;
+    fill(rows, jNote, shown.length ? memberTable(shown) : h('div', { class: 'empty' }, h('b', null, t('mem_none')), h('span', null, t('mem_none_h'))),
       list.length > shown.length ? h('p', { class: 'muted pad' }, t('mem_more', { n: list.length })) : null);
   }
   paintAll = paintRows;

@@ -3,7 +3,7 @@
 import { t } from './i18n.js';
 import { h, fill, sheet, run, field, seg, friendly, toast, undoBar, confirmSheet, latinDigits, fmtDate, money, nameOf } from './ui.js';
 import { D, addOp, undoOp, can, sendNow, refreshSnapshot, todayCairo } from './core.js';
-import { member, packages, packageById, categories, addDays, endFor, renewFrom, priceAfter, installments, trainers, byCard, isFrozen, kindOf } from './model.js';
+import { member, packages, packageById, categories, addDays, endFor, renewFrom, priceAfter, installments, trainers, byCard, isFrozen, kindOf, noteNewMember, keepPhoto } from './model.js';
 import { photoSheet } from './camera.js';
 
 const rf = window.rf;
@@ -155,6 +155,8 @@ export function newMemberSheet(onDone) {
       close();
       const no = r.data && r.data.member_no;
       const mid = r.data && r.data.membership_id;
+      if (photo && mid) keepPhoto(mid, photo);
+      noteNewMember();
       toast(t('nm_done', { n: no != null ? '#' + no : '' }), 'ok');
       await refreshSnapshot();
       if (onDone && mid) onDone(mid);
@@ -344,6 +346,7 @@ export async function takePhoto(id) {
   const m = member(id); if (!m) return;
   const d = await photoSheet(t('ph_title_for', { name: m.name }));
   if (!d) return;
+  keepPhoto(id, d);
   await addOp('set_photo', { membership_id: id, photo: d }, { hold: false });
   toast(t('ph_saved'), 'ok');
 }

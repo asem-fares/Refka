@@ -277,7 +277,7 @@ const T = {
     imx_safe: 'Safe to run again: members are matched by phone, then by member code, and updated instead of added twice.',
     imx_send: 'Import {n} members', imx_prog: '{a} of {b} sent', imx_stopped: 'Stopped. Fix the problem and import again: done rows are not doubled.',
     imx_price_new: 'Open Settings, Packages and price the new ones.', imx_done_toast: 'Import finished.',
-    err_row_unknown_package: 'The package was not found.', err_row_bad_code: 'The member code is not right.', err_row_dup_code: 'Another member already has this code.', err_unknown_package: 'The package was not found.',
+    err_row_unknown_package: 'The package was not found.', err_row_bad_card: 'The member code is not right.', err_row_card_taken: 'Another member already has this code.', err_row_card_conflict: 'The phone and the code belong to two different members.', err_row_bad_visits: 'Visits left is not a number.', err_row_bad_balance: 'The money owed is not a number.', err_row_bad_notes: 'The notes are too long.', err_no_sessions: 'No sessions left.', err_no_passes: 'No guest passes left.', err_no_extras: 'None of this extra left.', err_row_bad_code: 'The member code is not right.', err_row_dup_code: 'Another member already has this code.', err_unknown_package: 'The package was not found.',
 
     // v1.2: members
     mem_search2: 'Search by name, phone, member number or code', mem_count2: 'Showing {n} of {t}', mem_load_more: 'Show more', mem_export: 'Download list', mem_more_f: 'Filters',
@@ -288,7 +288,7 @@ const T = {
     err_frozen: 'This membership is frozen.', err_no_visits: 'No visits left.',
 
     // v1.2: home
-    hm_members: 'Members', st_expired: 'Expired', st_frozen: 'Frozen', st_balance: 'Owed to the gym', st_pt: 'Personal training',
+    hm_members: 'Members', st_active_m: 'Active', st_expired: 'Expired', st_frozen: 'Frozen', st_balance: 'Owed to the gym', st_pt: 'Personal training',
     hm_men: 'Men {n}', hm_women: 'Women {n}', hm_split: '{a} men, {b} women', hm_who: 'Who came',
     tr_week: '{n}% vs last week', tr_month: '{n}% vs last month', hc_aria: '{n} check-ins today by hour', hc_title: '{h}:00, {n} check-ins',
     need_inst: 'Payment due today', need_inst_late: 'Payment is late', need_inst_h: 'The desk collects it. Send a reminder if you like.', wa_remind_btn: 'Remind on WhatsApp',
@@ -570,7 +570,7 @@ const T = {
     imx_safe: 'تقدر تشغّله تاني بأمان: بنوصل العضو بالتليفون وبعدين بالكود، وبنحدّثه بدل ما نضيفه مرتين.',
     imx_send: 'استورد {n} عضو', imx_prog: 'اتبعت {a} من {b}', imx_stopped: 'وقف. صلّح المشكلة واستورد تاني: اللي اتعمل مش هيتكرر.',
     imx_price_new: 'افتح الإعدادات، الباقات، وحط أسعار الجديد.', imx_done_toast: 'الاستيراد خلص.',
-    err_row_unknown_package: 'الاشتراك مش موجود.', err_row_bad_code: 'الكود مش مظبوط.', err_row_dup_code: 'فيه عضو تاني عنده الكود ده.', err_unknown_package: 'الاشتراك مش موجود.',
+    err_row_unknown_package: 'الاشتراك مش موجود.', err_row_bad_card: 'الكود مش مظبوط.', err_row_card_taken: 'فيه عضو تاني عنده الكود ده.', err_row_card_conflict: 'التليفون والكود بتوع عضوين مختلفين.', err_row_bad_visits: 'الزيارات المتبقية مش رقم.', err_row_bad_balance: 'الفلوس المتبقية مش رقم.', err_row_bad_notes: 'الملاحظات طويلة قوي.', err_no_sessions: 'مفيش حصص متبقية.', err_no_passes: 'مفيش دعوات متبقية.', err_no_extras: 'مفيش من الإضافة دي.', err_row_bad_code: 'الكود مش مظبوط.', err_row_dup_code: 'فيه عضو تاني عنده الكود ده.', err_unknown_package: 'الاشتراك مش موجود.',
 
     mem_search2: 'دوّر بالاسم أو التليفون أو رقم العضو أو الكود', mem_count2: 'ظاهر {n} من {t}', mem_load_more: 'اعرض أكتر', mem_export: 'نزّل القايمة', mem_more_f: 'فلاتر',
     mf_frozen: 'متجمّد', mf_balance: 'عليهم فلوس', mf_pending: 'أكّد إنه هو', mf_any: 'أي حاجة', mf_clear: 'امسح', g_men: 'رجالة', g_women: 'ستات',
@@ -579,7 +579,7 @@ const T = {
     ex_status: 'الحالة', ex_visits_left: 'الزيارات المتبقية', ex_balance_due: 'عليه', ex_last_checkin: 'آخر زيارة', ex_done: 'اتنزّل {n} عضو.',
     err_frozen: 'الاشتراك ده متجمّد.', err_no_visits: 'مفيش زيارات متبقية.',
 
-    hm_members: 'الأعضاء', st_expired: 'خلصوا', st_frozen: 'متجمّدين', st_balance: 'فلوس على الأعضاء', st_pt: 'تدريب خاص',
+    hm_members: 'الأعضاء', st_active_m: 'شغالين', st_expired: 'خلصوا', st_frozen: 'متجمّدين', st_balance: 'فلوس على الأعضاء', st_pt: 'تدريب خاص',
     hm_men: 'رجالة {n}', hm_women: 'ستات {n}', hm_split: '{a} رجالة، {b} ستات', hm_who: 'مين جه',
     tr_week: '{n}% عن الأسبوع اللي فات', tr_month: '{n}% عن الشهر اللي فات', hc_aria: '{n} دخول النهارده حسب الساعة', hc_title: 'الساعة {h}، {n} دخول',
     need_inst: 'قسط مستحق النهارده', need_inst_late: 'قسط متأخر', need_inst_h: 'الاستقبال بيحصّله. ابعت تذكير لو حابب.', wa_remind_btn: 'فكّره على واتساب',

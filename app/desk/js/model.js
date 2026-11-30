@@ -64,6 +64,12 @@ export async function loadDetail(id, force) {
   finally { pending.delete(id); }
 }
 export const detailOf = id => details.get(id) || null;
+/** A photo taken at this desk: shown at once and kept for offline. */
+export function keepPhoto(id, photo) {
+  details.set(id, Object.assign({}, details.get(id), { photo })); detailsVer++;
+  if (D.gym) kv.set('ph:' + D.gym.id + ':' + id, photo).catch(() => {});
+  emit();
+}
 
 // ---------------------------------------------------------------- members
 let cacheKey = '', cache = null;
@@ -75,6 +81,7 @@ export function members() {
   const map = new Map();
   for (const m of (D.snap && D.snap.members) || []) {
     const d = details.get(m.id), x = Object.assign({ balance_due: 0, guest_passes_left: 0, freeze_days_left: 0, extras_left: {} }, m);
+    const lv = D.snap.last_visits && D.snap.last_visits[m.id]; if (lv && (!x.last_checkin || lv > x.last_checkin)) x.last_checkin = lv;
     if (d) { for (const k of ['photo', 'notes', 'last_checkin', 'birth_year', 'birth_date', 'created_at']) if (d[k] != null && x[k] == null) x[k] = d[k]; }
     map.set(m.id, x);
   }
@@ -267,14 +274,14 @@ export function recentCheckin(id) {
 export function hourly() {
   const h = new Array(24).fill(0);
   const fmt = new Intl.DateTimeFormat('en-GB', { hour: '2-digit', hourCycle: 'h23', timeZone: 'Africa/Cairo' });
-  const list = checkinsToday().filter(c => c.status !== 'failed');
-  const srv = D.snap && D.snap.checkins_hourly;
-  if (Array.isArray(srv) && srv.length === 24 && !(D.snap.checkins_today || []).length) {
+  const srv = D.snap && D.snap.checkins_hourly, day = todayCairo();
+  if (Array.isArray(srv) && srv.length === 24 && D.snap.checkins_hourly_day === day) {
     srv.forEach((n, i) => { h[i] += Number(n) || 0; });
-    for (const c of list) if (c.local && c.status === 'queued') h[Number(fmt.format(new Date(c.at)))] += 1;
+    // plus this desk's check-ins the server had not counted when the numbers were fetched
+    for (const o of pendingOps()) if (o.kind === 'checkin' && usable(o) && cairoDay(Date.parse(o.at)) === day) h[Number(fmt.format(new Date(o.at)))] += 1;
     return h;
   }
-  for (const c of list) h[Number(fmt.format(new Date(c.at)))] += 1;
+  for (const c of checkinsToday()) if (c.status !== 'failed') h[Number(fmt.format(new Date(c.at)))] += 1;
   return h;
 }
 
@@ -342,18 +349,22 @@ export const lastClose = () => {
 };
 
 // ---------------------------------------------------------------- today's counters
+// new members are sent at once; the ones added after the last refresh count until the next one
+let newSince = [];
+export const noteNewMember = () => newSince.push(Date.now());
+const unsentNew = () => newSince.filter(t => !D.snap || t > (D.snap.fetched_at || 0)).length;
 export function counters() {
   const today = todayCairo(), T = (D.snap && D.snap.totals_today) || {};
   const list = checkinsToday().filter(c => c.status !== 'failed');
   const unsent = kind => D.ops.filter(o => o.kind === kind && usable(o) && !reflected(o) && cairoDay(Date.parse(o.at)) === today).length;
   const checkins = D.snap && D.snap.checkins_today ? list.length : (Number(T.checkins) || 0) + unsent('checkin');
   const lim = new Date(now() - 2 * 3600e3).toISOString();
-  const inGym = T.in_gym_now != null && !(D.snap && D.snap.checkins_today) ? Number(T.in_gym_now) + list.filter(c => c.local && c.status === 'queued' && c.at >= lim).length
+  const inGym = T.in_gym_now != null ? Number(T.in_gym_now) + list.filter(c => c.local && c.at >= lim && c.status !== 'failed' && !reflected(D.ops.find(o => o.op_id === c.op_id) || {})).length
     : new Set(list.filter(c => c.at >= lim).map(c => c.membership_id)).size;
   let joined = 0; for (const m of members().values()) if (m.created_at && cairoDay(Date.parse(m.created_at)) === today) joined++;
   const rows = moneyToday();
   const renewals = (T.renewals != null ? Number(T.renewals) : rows.filter(r => r.category === 'membership' && !r.local && r.dir === 'in').length) + unsent('renew');
-  return { checkins, inGym, joined: Math.max(joined, Number(T.new_members) || 0), renewals, cashIn: totalsOf(rows).cash_in };
+  return { checkins, inGym, joined: Math.max(joined, Number(T.new_members) || 0) + unsentNew(), renewals, cashIn: totalsOf(rows).cash_in };
 }
 
 // ---------------------------------------------------------------- staff
@@ -381,6 +392,7 @@ export function expiringSoon(days = 7) {
 /** Active members with no check-in for `days` days (needs last_checkin in the snapshot). */
 export function stoppedComing(days = 14) {
   const lim = new Date(now() - days * 864e5).toISOString();
+  if (!(D.snap && D.snap.last_visits_ok)) return null;   // unknown until the desk has been online once
   return [...members().values()].filter(m => standing(m) === 'ok' && (m.last_checkin ? m.last_checkin < lim : m.starts && m.starts < lim.slice(0, 10)))
     .sort((a, b) => String(a.last_checkin || '').localeCompare(String(b.last_checkin || '')));
 }

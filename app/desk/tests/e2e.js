@@ -254,6 +254,215 @@ async function runLang(browser, lang) {
   must(!refused.ok && refused.code === 'not_allowed', 'desk cannot mark staff with a login: ' + JSON.stringify(refused));
   log('cleaner marked in and out; trainer cannot be marked from the desk');
 
+  // ---------------------------------------------------------------- v1.2: Smart Manager parity
+  const dm = id => c.rpc(F.owner, 'desk_member', { p_gym: F.gym.id, p_membership_id: id });
+  const sentOps = async n => waitFor(() => page.evaluate(k => { const q = window.__desk.D.ops; return q.length >= k && q.every(o => o.status !== 'queued'); }, n), 'ops sent', 25000);
+  const opCount = () => page.evaluate(() => window.__desk.D.ops.length);
+  await nav('checkin');
+  // card code typed by the USB scanner + Enter
+  await scan(F.m.G.card);
+  await resultFor(F.m.G.id, 'ok');
+  for (const f of ['package', 'starts', 'ends', 'visits', 'guests', 'balance', 'freeze', 'pt']) must(await page.$(`#result [data-fact="${f}"]`), 'card fact ' + f);
+  await check('card-scan');
+  log('check-in by card code with the full card');
+  // renew G to the 12 visits package with a discount and half paid: the rest becomes an installment
+  let n0 = await opCount();
+  await page.click('#result [data-act=renew]');
+  await page.waitForSelector('[data-sheet=renew]');
+  if (await page.$('[data-sheet=renew] [data-seg=category-filter]')) await page.click('[data-sheet=renew] [data-seg=category-filter] button[data-v=""]');
+  await page.click(`[data-sheet=renew] [data-seg=package] [data-v="${F.pkW.id}"]`);
+  await page.fill('[data-sheet=renew] input[name=discount]', '50');
+  must(await page.inputValue('#amount') === '400', 'amount follows the discount');
+  await page.fill('#amount', '200');
+  await page.waitForSelector('[data-sheet=renew] input[name=due_date]:visible');
+  must((await page.textContent('#paysum')).includes('200'), 'rest shown as installment');
+  await check('renew-installment');
+  await page.click('[data-act=confirm-renew]');
+  await sentOps(n0 + 1);
+  let g = await dm(F.m.G.id);
+  must(g.balance_due === 200 && g.visits_left === 12 && g.installments.length === 1, 'renewal with discount and installment: ' + JSON.stringify({ b: g.balance_due, v: g.visits_left, i: g.installments.length }));
+  await page.waitForSelector('#result .rcard.member .owe');
+  log('renewal with discount 50 and 200 left as an installment');
+  // pay the balance
+  await page.evaluate(() => window.__desk.refreshSnapshot());
+  await page.click('#result [data-act=pay-balance]');
+  await page.waitForSelector('[data-sheet=pay-balance] #amount');
+  must(await page.inputValue('#amount') === '200', 'balance prefilled');
+  n0 = await opCount();
+  await page.click('[data-act=confirm-pay]');
+  await sentOps(n0 + 1);
+  g = await dm(F.m.G.id);
+  must(g.balance_due === 0, 'balance paid: ' + g.balance_due);
+  log('balance paid');
+  // freeze 3 days: check-in is refused locally (nothing queued), then unfreeze
+  n0 = await opCount();
+  await page.click('#result [data-act=freeze]');
+  await page.waitForSelector('[data-sheet=freeze]');
+  await page.fill('[data-sheet=freeze] input[name=days]', '3');
+  await page.click('[data-act=confirm-freeze]');
+  await sentOps(n0 + 1);
+  g = await dm(F.m.G.id);
+  must(g.frozen_until && g.state === 'frozen', 'frozen on the server: ' + g.state);
+  n0 = await opCount();
+  await scan(F.m.G.card);
+  await page.waitForSelector(`#result .rcard[data-member="${F.m.G.id}"][data-state="frozen"]`);
+  must(await opCount() === n0, 'frozen member check-in not queued');
+  await check('frozen-card');
+  await page.click('#result [data-act=freeze]');
+  await page.click('[data-act=yes]');
+  await sentOps(n0 + 1);
+  g = await dm(F.m.G.id);
+  must(!g.frozen_until || g.state !== 'frozen', 'unfrozen');
+  log('freeze refuses check-in, unfreeze returns it');
+  // PT: sell 8 sessions to A with Youssef, then log one session
+  await scan(F.m.A.no); await page.waitForSelector(`#result .rcard[data-member="${F.m.A.id}"]`);
+  n0 = await opCount();
+  await page.click('#result [data-act=sell-pt]');
+  await page.waitForSelector('[data-sheet=pt-sell]');
+  must(!(await page.$('[data-sheet=pt-sell] input[name=commission]')), 'commission hidden for reception');
+  await page.click(`[data-sheet=pt-sell] [data-seg=trainer] [data-v="${F.trainer.id}"]`);
+  await page.click(`[data-sheet=pt-sell] [data-seg=package] [data-v="${F.pkPT.id}"]`);
+  await check('pt-sell');
+  await page.click('[data-act=confirm-pt]');
+  await sentOps(n0 + 1);
+  await page.evaluate(() => window.__desk.refreshSnapshot());
+  await page.waitForSelector('#result [data-act=pt-session]');
+  n0 = await opCount();
+  await page.click('#result [data-act=pt-session]');
+  await sentOps(n0 + 1);
+  const a = await dm(F.m.A.id);
+  must(a.pt_subs.length === 1 && a.pt_subs[0].sessions_left === 7, 'PT sold and one session logged: ' + JSON.stringify(a.pt_subs));
+  log('PT sold (8 sessions) and one session logged');
+  // guest visit and an extra (InBody) on E, renewed earlier with the 1 month package (2 guests, 1 InBody)
+  await page.evaluate(() => window.__desk.refreshSnapshot());
+  await scan(F.m.E.no); await page.waitForSelector(`#result .rcard[data-member="${F.m.E.id}"]`);
+  n0 = await opCount();
+  await page.click('#result [data-act=guest-visit]');
+  await page.fill('[data-sheet=guest] input[name=guest_name]', lang === 'ar' ? 'ضيف تجربة' : 'Guest Test');
+  await page.click('[data-act=confirm-guest]');
+  await page.click('#result [data-act=use-extra]');
+  await sentOps(n0 + 2);
+  const e = await dm(F.m.E.id);
+  must(e.guest_passes_left === 1 && e.guest_visits.length === 1 && !(e.extras_left && e.extras_left.inbody), 'guest pass and InBody used: ' + JSON.stringify({ g: e.guest_passes_left, x: e.extras_left }));
+  log('guest visit and InBody used');
+  // card and photo from the profile (fake camera)
+  await nav('members');
+  await page.fill('#mq', F.m.B.name.split(' ')[0]);
+  await page.click(`#mlist tr[data-member="${F.m.B.id}"]`);
+  await page.waitForSelector('[data-sheet=member]');
+  must(!(await page.$('[data-sheet=member] [data-act=refund]')), 'no refund button without the permission');
+  const newCard = 'B' + F.stamp.slice(-5).toUpperCase();
+  n0 = await opCount();
+  await page.click('[data-sheet=member] [data-act=set-card]');
+  await page.fill('[data-sheet=card] input[name=card_code]', newCard);
+  await page.press('[data-sheet=card] input[name=card_code]', 'Enter');
+  await page.evaluate(() => { const cv = document.createElement('canvas'); cv.width = 640; cv.height = 480; const g = cv.getContext('2d');
+    const draw = () => { g.fillStyle = '#2a6f97'; g.fillRect(0, 0, 640, 480); g.fillStyle = '#f4d35e'; g.beginPath(); g.arc(320, 220, 120, 0, 7); g.fill(); };
+    draw(); setInterval(draw, 100); window.__deskFakeCamera = async () => cv.captureStream(10); });
+  await page.click('[data-sheet=member] [data-act=take-photo]');
+  await page.waitForSelector('[data-sheet=photo] [data-act=snap]:not([disabled])', { timeout: 10000 });
+  await page.click('[data-act=snap]');
+  await page.click('[data-act=use-photo]');
+  await sentOps(n0 + 2);
+  const b = await dm(F.m.B.id);
+  must(b.card_code === newCard && /^data:image\/jpeg;base64,/.test(b.photo || '') && b.photo.length <= 60000, 'card and photo saved: ' + b.card_code + ' ' + (b.photo || '').length);
+  await page.waitForSelector('[data-sheet=member] img.av.photo');
+  await check('profile-photo');
+  await page.keyboard.press('Escape');
+  await nav('checkin');
+  await scan(newCard);
+  await page.waitForSelector(`#result .rcard[data-member="${F.m.B.id}"] img.av.photo`);
+  log('card code and webcam photo saved, photo shows on the check-in card');
+  // quick sale (day pass) from Sales
+  await nav('sales');
+  await check('sales');
+  n0 = await opCount();
+  await page.click(`[data-single="${F.pkDay.id}"]`);
+  await page.waitForSelector('[data-sheet=single]');
+  await page.click('[data-act=confirm-single]');
+  await sentOps(n0 + 1);
+  let mo2 = await ownerMoney();
+  must(mo2.rows.filter(r => r.category === 'single' && r.amount === 100).length === 1, 'day pass sold once');
+  log('quick sale: day pass');
+  // new member online with card code, partial payment; then offline it is refused with a clear message
+  await nav('members');
+  await page.click('[data-act=new-member]');
+  await page.waitForSelector('[data-sheet=new-member] input[name=name]');
+  const nmPhone = '011' + String(Math.floor(1e7 + Math.random() * 8e7));
+  const nmCard = 'N' + F.stamp.slice(-6).toUpperCase();
+  await page.fill('[data-sheet=new-member] input[name=name]', lang === 'ar' ? 'عضو جديد تجربة' : 'New Member Test');
+  await page.fill('[data-sheet=new-member] input[name=phone]', nmPhone);
+  await page.click('[data-sheet=new-member] [data-seg=gender] [data-v=m]');
+  await page.fill('[data-sheet=new-member] input[name=card_code]', nmCard);
+  await page.fill('[data-sheet=new-member] #amount', '300');
+  await check('new-member');
+  await page.click('[data-act=save-member]');
+  await page.waitForSelector('[data-sheet=new-member]', { state: 'detached', timeout: 15000 });
+  const nm = (await c.rpc(F.owner, 'owner_members', { p_q: nmPhone.slice(1) }))[0];
+  must(nm && nm.card_code === nmCard && nm.balance_due === 200, 'new member with card and balance: ' + JSON.stringify(nm && { c: nm.card_code, b: nm.balance_due }));
+  await page.waitForSelector('[data-sheet=member]');   // the new member's profile opens
+  await page.keyboard.press('Escape');
+  log('new member online: card code, 300 paid, 200 installment');
+  // lists: filters, totals, export with a BOM
+  await nav('members');
+  await page.click('[data-act=clear-filters]');
+  await page.check('input[name=bal]');
+  const balWho = await page.evaluate(() => [...document.querySelectorAll('#mlist tr[data-member] td:nth-child(3)')].map(x => x.textContent));
+  await waitFor(() => page.$eval('[data-total=count]', e => e.textContent === '1'), 'has-balance filter ' + JSON.stringify(balWho));
+  await check('members-filter');
+  const [dl] = await Promise.all([page.waitForEvent('download'), page.click('[data-act=export]').catch(() => null)]).catch(() => [null]);
+  if (dl) {
+    const buf = await require('fs').promises.readFile(await dl.path());
+    must(buf[0] === 0xEF && buf[1] === 0xBB && buf[2] === 0xBF, 'CSV starts with a UTF-8 BOM');
+    const txt = buf.toString('utf8');
+    must(txt.includes(nmCard) && txt.split('\r\n').length >= 3, 'CSV has the filtered rows');
+    if (lang === 'ar') must(txt.includes('الاسم'), 'Arabic header in the CSV');
+    log('export to Excel (CSV with BOM)');
+  } else must(false, 'export needs the members permission: the test gives reception members? ' + (await page.$('[data-act=export]') ? 'yes' : 'no'));
+  await page.uncheck('input[name=bal]');
+  await page.click('[data-seg=mtab] [data-v=due]');
+  await page.waitForSelector('#due-list tr[data-inst]');
+  await check('due-list');
+  await page.click('[data-seg=mtab] [data-v=guests]');
+  await page.waitForSelector('#guest-list tbody tr');
+  await page.click('[data-seg=mtab] [data-v=all]');
+  // money: by type and discounts
+  await nav('money');
+  await waitFor(() => page.$eval('[data-stat=discounts] b', e => /50/.test(e.textContent)), 'discount total shown');
+  for (const k of ['in-memberships', 'in-pt', 'in-singles']) must(await page.$eval(`[data-stat="${k}"] b`, e => !/^0\D|^\D*0$/.test(e.textContent.trim())), 'income by type ' + k);
+  await check('money-by-type');
+  // insights: peak chart and WhatsApp links
+  await nav('insights');
+  await page.waitForSelector('#peak svg.chart rect.peak');
+  await check('insights');
+  // OFFLINE v1.2 ops: a quick sale and a PT session, then back online: one row each
+  offline = true;
+  await ctx.setOffline(true);
+  await waitStatus('offline');
+  await nav('sales');
+  n0 = await opCount();
+  await page.click(`[data-single="${F.pkCup.id}"]`);
+  await page.click('[data-act=confirm-single]');
+  await page.click(`#pt-active tr[data-pt] [data-act=pt-session]`);
+  await waitStatus('offline', 2, 10000);
+  await ctx.setOffline(false);
+  offline = false;
+  await waitStatus('online', 0, 45000);
+  mo2 = await ownerMoney();
+  must(mo2.rows.filter(r => r.category === 'single' && r.amount === 250).length === 1, 'offline quick sale sent once');
+  must((await dm(F.m.A.id)).pt_subs[0].sessions_left === 6, 'offline PT session sent once');
+  log('offline quick sale and PT session sent once each');
+  // counters match the server
+  await nav('checkin');
+  await page.evaluate(() => window.__desk.refreshSnapshot());
+  const srvCount = await checkinsToday();
+  await waitFor(() => page.$eval('[data-counter=checkins] b', (e, n) => e.textContent === String(n), srvCount), 'check-in counter = server ' + srvCount);
+  // big screen: no overflow at 1920x1080
+  await page.setViewportSize({ width: 1920, height: 1080 });
+  for (const r of ['checkin', 'members', 'sales', 'money', 'insights', 'staff']) { await nav(r); await check('1920-' + r); }
+  await page.setViewportSize({ width: 1366, height: 768 });
+  log('v1.2 parity flows pass');
+
   // ---------------------------------------------------------------- needs you, members, renew online
   await nav('needs');
   await check('needs');

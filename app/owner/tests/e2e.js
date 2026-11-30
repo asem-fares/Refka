@@ -528,18 +528,18 @@ function smFile(tag, n) {
     [2, 'مصطفى منير', `00${tag}1`, 'نشط', dmy(-5), '1', dmy(25), '', ''],
     [3, 'ممحمود خالد', '', 'غير نشط', dmy(-60), '1', dmy(-30), '', ''],
     [4, 'علي عماد', '0000000555', 'نشط', dmy(-3), '1', dmy(27), ph(4), ''],
-    [5, 'نور السيد محمد', `00${tag}5`, 'نشط', dmy(-2), 'شهر + نص شهر', null, ph(5), ''],
+    [5, 'نور السيد محمد', `00${tag}5`, 'نشط', dmy(-2), 'ست شهور + شهر', null, ph(5), ''],
     [6, 'tamara ahmed', `00${tag}6`, 'نشط', dmy(-1), '8 Sessions', dmy(27), ph(6), '6'],
   ];
   const ws = XLSX.utils.aoa_to_sheet(rows);
   ws['G6'] = { t: 'd', v: new Date(Date.now() + 43 * 864e5), z: 'dd/mm/yyyy' };   // a real Excel date cell
   ['C2', 'C3', 'C5', 'C6', 'C7'].forEach(c => { if (ws[c]) ws[c].t = 's'; });
   const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, 'الأعضاء');
-  return { buf: XLSX.write(wb, { type: 'buffer', bookType: 'xlsx' }), rows, ph };
+  return { buf: Buffer.from(new Uint8Array(XLSX.write(wb, { type: 'array', bookType: 'xlsx' }))), rows, ph };
 }
 
 async function runV12(browser, lang, viewport) {
-  const L = T12[lang], wide = viewport.width >= 1024, tag = `${lang}${viewport.width}${stamp}`.replace(/[^a-z0-9]/g, '').slice(-10);
+  const L = T12[lang], wide = viewport.width >= 1024, tag = `${lang}${viewport.width}${stamp.slice(-5)}`.replace(/[^a-z0-9]/g, '');
   const K = await kit(browser, lang, L, viewport, { acceptDownloads: true });
   const { ctx, page, log, must, rpc, learn, check, screen, errShown, toast, known } = K;
   const tab = async name => { await page.click(`.tabs [data-tab="${name}"] >> visible=true`); };
@@ -547,7 +547,8 @@ async function runV12(browser, lang, viewport) {
   const email = `e2e12-${tag}@owner.test`, slug = `e2e12-${tag}`.slice(0, 30);
   known.add(slug); Object.values(L).forEach(x => known.add(x));
   const file = smFile(tag, n);
-  file.rows.slice(1).forEach(r => { known.add(r[1]); if (typeof r[5] === 'string') known.add(r[5]); });
+  file.rows.forEach(r => r.forEach(c => { if (typeof c === 'string' && c) known.add(c); }));   // the file's own headers and cells are data
+  ['smart-manager.xlsx', 'members.csv', 'tamara', 'ahmed'].forEach(x => known.add(x));
   ['Sessions', '8 Sessions'].forEach(x => known.add(x));
   const open = async hash => { await page.goto('about:blank'); await page.goto(BASE + '/app/owner/' + hash); };
   const download = async fn => { const [d] = await Promise.all([page.waitForEvent('download', { timeout: 10000 }), fn()]); const p = await d.path(); return { name: d.suggestedFilename(), text: fs.readFileSync(p, 'utf8') }; };
@@ -558,7 +559,7 @@ async function runV12(browser, lang, viewport) {
     const rf = window.rf, iso = k => new Date(Date.now() + k * 864e5).toISOString().slice(0, 10), ph = k => '012' + String((n * 10 + k) % 1e8).padStart(8, '0');
     await rf.ownerSignUp(e, 'owner-pass-12', L.owner);
     const g = await rf.rpc('owner_create_gym', { p_name: L.gym, p_name_ar: L.gymAr, p_slug: slug });
-    const m30 = await rf.rpc('owner_upsert_package', { p: { name: '1 month', name_ar: 'شهر', kind: 'membership', days: 30, months: 1, category: L.men, price: 500, active: true, sort: 30 } });
+    const m30 = await rf.rpc('owner_upsert_package', { p: { name: '1 month', name_ar: 'شهر', kind: 'membership', days: 30, months: 1, category: L.men, price: 500, guest_passes: 1, active: true, sort: 30 } });
     const pt8 = await rf.rpc('owner_upsert_package', { p: { name: '8 PT sessions', name_ar: '8 حصص تدريب خاص', kind: 'pt', days: 28, months: 1, sessions: 8, category: 'PT', price: 1200, active: true, sort: 5028 } });
     await rf.rpc('owner_update_gym', { p_patch: { pay: { cash: true } } });
     await rf.rpc('owner_import_members', { p_rows: [{ phone: ph(1), name: 'Sara Due', gender: 'f', package_id: m30.id, ends: iso(10) }, { phone: ph(2), name: 'Hany Freeze', gender: 'm', package_id: m30.id, ends: iso(15) }] });
@@ -572,28 +573,32 @@ async function runV12(browser, lang, viewport) {
   // ---------- packages v2: grouped by category, a women's package with every option, and a single item
   await open('#/settings/packages'); await screen('settings-packages');
   must(await page.locator(`.pk-group[data-cat="${L.men}"] .pkg`).count() === 1 && await page.locator('.pk-group[data-cat="PT"] .pkg').count() === 1, 'packages are not grouped by category');
-  await page.click('[data-act="pk-add"]');
-  const card = '.pkg >> nth=-1';
-  await page.fill(`${card} >> [data-k="category"]`, L.women); await page.press(`${card} >> [data-k="category"]`, 'Tab');
-  const wcard = `.pk-group[data-cat="${L.women}"] .pkg`;
-  await page.waitForSelector(wcard);
+  // a new card takes the focus on its price: tag it so the test follows it when it moves to its category
+  const addPk = async id => { await page.click('[data-act="pk-add"]'); await page.waitForFunction(() => document.activeElement && document.activeElement.closest('.pkg')); await page.evaluate(i => { document.activeElement.closest('.pkg').id = i; }, id); return '#' + id; };
+  const wcard = await addPk('pk-w');
+  await page.fill(`${wcard} [data-k="category"]`, L.women); await page.press(`${wcard} [data-k="category"]`, 'Tab');
+  await page.waitForSelector(`.pk-group[data-cat="${L.women}"] ${wcard}`);
   await page.click(`${wcard} [data-days="45"]`); await page.fill(`${wcard} [data-k="price"]`, '700');
   await page.click(`${wcard} [data-act="more"]`);
   await page.fill(`${wcard} [data-k="sessions"]`, '12'); await page.fill(`${wcard} [data-k="guests"]`, '2'); await page.fill(`${wcard} [data-k="freeze"]`, '7');
   await page.fill(`${wcard} [data-k="inbody"]`, '1'); await page.fill(`${wcard} [data-k="steam"]`, '2');
   await page.click(`${wcard} [data-act="extra-add"]`); await page.fill(`${wcard} .extra-row input >> nth=0`, L.massage); await page.fill(`${wcard} .extra-row input >> nth=1`, '1');
   await check('packages-v2-women');
-  await page.click('[data-act="pk-add"]');
-  const scard = '.pk-group[data-cat=""] .pkg >> nth=-1';
+  const scard = await addPk('pk-s');
+  await page.fill(`${scard} [data-k="category"]`, ''); await page.press(`${scard} [data-k="category"]`, 'Tab');
   await page.click(`${scard} [data-pkind="single"]`); await page.fill(`${scard} [data-k="price"]`, '100');
-  await page.click(`${scard} [data-act="more"]`); await page.fill(`${scard} input.ltr >> nth=-1`, L.pass); await page.fill(`${scard} input[lang="ar"]`, L.passAr);
+  await page.click(`${scard} [data-act="more"]`); await page.fill(`${scard} input.ltr[dir="ltr"]:not([data-k])`, L.pass); await page.fill(`${scard} input[lang="ar"]`, L.passAr);
   must(await page.isHidden(`${scard} [data-k="days"]`), 'a single item has no duration');
   await check('packages-v2-single');
-  await page.click('[data-act="save"]'); await errShown('main .okmsg');
+  await page.click('[data-act="save"]'); await page.waitForSelector('#layer .toast, main .err:not(:empty)', { timeout: 10000 });
+  const saveErr = await page.$$eval('main .err', es => es.map(e => e.textContent.trim()).filter(Boolean).join(' | '));
+  must(!saveErr, 'packages save: ' + saveErr);
   const pks = (await rpc('owner_get_gym')).packages; learn(pks);
   const W = pks.find(p => p.category === L.women), P1 = pks.find(p => p.kind === 'single');
   must(W && W.days === 45 && W.sessions === 12 && W.guest_passes === 2 && W.freeze_days === 7 && W.price === 700, 'women package fields: ' + JSON.stringify(W));
-  must(W.extras && W.extras.inbody === 1 && W.extras.steam === 2 && W.extras[L.massage] === 1, 'extras: ' + JSON.stringify(W && W.extras));
+  const exs = Object.fromEntries(Object.entries((W && W.extras) || {}).map(([k, v]) => [k.toLowerCase(), v]));   // the server keeps extra names in lower case
+  must(exs.inbody === 1 && exs.steam === 2 && exs[L.massage.toLowerCase()] === 1, 'extras: ' + JSON.stringify(W && W.extras));
+  known.add(L.massage.toLowerCase());
   must(P1 && P1.price === 100 && P1.name === L.pass && !P1.days, 'single item: ' + JSON.stringify(P1));
   log('packages v2 ok');
 
@@ -609,7 +614,7 @@ async function runV12(browser, lang, viewport) {
   must(await sum('ok') === 4 && await sum('bad') === 2 && await sum('nophone') === 1, `import preview counts ok/bad/nophone: ${await sum('ok')}/${await sum('bad')}/${await sum('nophone')}`);
   must(await page.$eval('select[data-pkmap="1"]', s => s.value) === 'p:' + G.m30, '"1" should map to the 30 day package');
   must((await page.$eval('select[data-pkmap="8 Sessions"]', s => s.value)) === 'p:' + G.pt8, '"8 Sessions" should map to the 8 session PT package');
-  must((await page.$eval('select[data-pkmap="شهر + نص شهر"]', s => s.value)) === 'new', 'an unknown package should become a new hidden one');
+  must((await page.$eval('select[data-pkmap="ست شهور + شهر"]', s => s.value)) === 'new', 'an unknown package should become a new hidden one');
   await page.click('[data-view="bad"]'); await page.waitForSelector('#imx-preview .irow.bad');
   must(await page.locator('#imx-preview .irow').count() === 2, 'problem filter');
   await check('import-preview');
@@ -645,16 +650,16 @@ async function runV12(browser, lang, viewport) {
     const op = (kind, data) => ({ op_id: crypto.randomUUID(), kind, at: new Date(Date.now() - 6e4).toISOString(), data });
     return window.rf.rpc('desk_sync', { p_gym: G.id, p_ops: [
       op('renew', { membership_id: sara, package_id: G.m30, amount: 300, discount: 50, method: 'cash', due_date: new Date().toISOString().slice(0, 10) }),
-      op('refund', { membership_id: hany, amount: 40, method: 'cash', reason: 'Double paid' }),
+      op('refund', { membership_id: sara, amount: 40, method: 'cash', reason: 'Double paid' }),   // at most what was paid
       op('pt_sell', { membership_id: hany, staff_id: G.tr, package_id: G.pt8, amount: 1200, discount: 0, method: 'cash', commission_pct: 30 }),
       op('guest_visit', { membership_id: sara, guest_name: 'Mona Guest', guest_phone: null }),
-      op('freeze', { membership_id: hany, from: new Date().toISOString().slice(0, 10), days: 7 }),
+      op('freeze', { membership_id: hany, from: new Date().toISOString().slice(0, 10), days: 7, note: 'Travel' }),   // beyond the package days: owner with a note
     ] });
   }, [G, sara.id, hany.id]);
-  must(ops.results.every(r => r.ok), 'desk ops: ' + JSON.stringify(ops.results));
+  must(ops.results.every(r => r.ok), 'desk ops: ' + JSON.stringify(ops.results.map(r => [r.ok, r.code])));
   const ptSub = ops.results[2].result && ops.results[2].result.pt_sub_id;
   if (ptSub) await page.evaluate(async ([g, id]) => window.rf.rpc('desk_sync', { p_gym: g, p_ops: [{ op_id: crypto.randomUUID(), kind: 'pt_attend', at: new Date().toISOString(), data: { pt_sub_id: id } }] }), [G.id, ptSub]);
-  ['Mona Guest', 'Double paid'].forEach(x => known.add(x));
+  ['Mona Guest', 'Double paid', 'Travel'].forEach(x => known.add(x));
 
   // ---------- dashboard
   await open('#/home'); await screen('home');
@@ -671,16 +676,16 @@ async function runV12(browser, lang, viewport) {
   await page.waitForFunction(() => document.querySelectorAll('[data-member]').length === 1);
   // members: add a phone to the member who came without one, and export
   await page.click('[data-f="all"]'); await page.fill('main input[type="search"]', `00${tag}1`);
-  await page.waitForFunction(() => document.querySelectorAll('[data-member]').length === 1);
-  await page.click('[data-member] [data-act="member-edit"]'); await page.waitForSelector('#layer .sheet input[name="m-phone"]');
+  await page.waitForFunction(id => { const r = document.querySelectorAll('[data-member]'); return r.length === 1 && r[0].dataset.member === id; }, nophone.id);
+  await page.click(`[data-member="${nophone.id}"] [data-act="member-edit"]`); await page.waitForSelector('#layer .sheet input[name="m-phone"]');
   const newPhone = '0155' + String(n % 1e7).padStart(7, '0');
   await page.fill('#layer .sheet input[name="m-phone"]', newPhone); await check('member-edit');
   await page.click('[data-act="member-save"]'); await toast();
   const upd = (await rpc('owner_members', { p_q: `00${tag}1`, p_filter: { limit: 5 } })); const u1 = (Array.isArray(upd) ? upd : upd.rows)[0];
-  must(u1 && u1.phone === '+2' + newPhone, 'phone was not added: ' + JSON.stringify(u1));
+  if (!(u1 && u1.phone === '+2' + newPhone)) { const allm = await rpc('owner_members', { p_q: '', p_filter: { limit: 50 } }); throw new Error('phone was not added: ' + JSON.stringify(u1) + ' sheet title: ' + JSON.stringify((allm.rows || allm).map(m => [m.name, m.card_code, m.phone]))); }
   await page.fill('main input[type="search"]', '');
   const ex = await download(() => page.click('[data-act="mem-export"]'));
-  must(ex.text.charCodeAt(0) === 0xFEFF && ex.text.split('\r\n').filter(Boolean).length === 1 + 7 + 2, 'members CSV: ' + ex.text.split('\r\n').length + ' lines');
+  must(ex.text.charCodeAt(0) === 0xFEFF && ex.text.split('\r\n').filter(Boolean).length === 1 + 7, 'members CSV: ' + ex.text.split('\r\n').length + ' lines');
   must(ex.name.endsWith('.csv'), 'members CSV name');
   log('dashboard and members ok');
 

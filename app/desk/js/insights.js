@@ -51,8 +51,9 @@ export function insightsScreen(main) {
     fill(exp, e.length ? e.slice(0, 50).map(m => personRow(m, t('in_ends', { d: fmtDate(m.ends), n: daysLeft(m.ends) }), t('wa_expiring', { name: m.name.split(' ')[0], g: gym(), d: fmtDate(m.ends) })))
       : h('li', { class: 'muted' }, t('in_exp_none')));
     const g = stoppedComing(14);
-    fill(gone, g.length ? g.slice(0, 50).map(m => personRow(m, m.last_checkin ? t('in_last', { d: fmtDateTime(m.last_checkin) }) : t('in_never'), t('wa_miss', { name: m.name.split(' ')[0], g: gym() })))
-      : h('li', { class: 'muted' }, D.snap && D.snap.members && D.snap.members.some(m => 'last_checkin' in m) ? t('in_gone_none') : t('in_gone_nodata')));
+    if (!g) fill(gone, h('li', { class: 'muted' }, t('in_gone_nodata')));
+    else fill(gone, g.length ? g.slice(0, 50).map(m => personRow(m, m.last_checkin ? t('in_last', { d: fmtDateTime(m.last_checkin) }) : t('in_never'), t('wa_miss', { name: m.name.split(' ')[0], g: gym() })))
+      : h('li', { class: 'muted' }, t('in_gone_none')));
     const b = birthdaysToday();
     fill(bday, b.length ? b.map(m => personRow(m, t('in_bday'), t('wa_bday', { name: m.name.split(' ')[0], g: gym() }))) : h('li', { class: 'muted' }, t('in_bday_none')));
   };

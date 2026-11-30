@@ -110,7 +110,8 @@ export function packagesEditor({ suggest = false, showActive = false } = {}) {
 
     const fCat = field(t('pk_cat'), cat, { optional: true });
     fCat.appendChild(catChips);
-    const fDays = field(t('pk_days'), days); fDays.appendChild(dayChips);
+    const fDays = field(t('pk_days'), days);
+    dayChips.classList.add('day-picks');
     const fP = field(t('pk_price'), price), fS = field(t('pk_sessions'), sessions, { hint: t('pk_sessions_h') });
     const fG = field(t('pk_guests'), guests), fF = field(t('pk_freeze'), freeze, { hint: t('pk_freeze_h') });
     const fB = field(t('pk_before'), before, { hint: t('pk_before_h') }), fU = field(t('pk_until'), until);
@@ -131,7 +132,7 @@ export function packagesEditor({ suggest = false, showActive = false } = {}) {
     const card = h('div', { class: 'card pkg', 'data-kind': d.kind },
       h('div', { class: 'hd' }, h('div', { class: 'tx' }, title, sub), del),
       kindSeg, fCat,
-      h('div', { class: 'grid2 pk-main' }, fDays, fP),
+      h('div', { class: 'grid2 pk-main' }, fDays, fP), dayChips,
       offerBox, h('div', { class: 'row tight' }, offerBtn, moreBtn), more, activeRow, err);
 
     function paintCustom(focus) {
@@ -151,7 +152,7 @@ export function packagesEditor({ suggest = false, showActive = false } = {}) {
       card.dataset.days = single ? '' : String(d.days || '');
       fill(kindSeg, KINDS.map(k => h('button', { type: 'button', role: 'radio', class: d.kind === k ? 'on' : '', 'aria-checked': String(d.kind === k), 'data-pkind': k,
         onclick: () => { d.kind = k; if (k !== 'single' && !d.days) { d.days = k === 'pt' ? 30 : 30; days.value = d.days; } if (k === 'pt' && !d.sessions) { d.sessions = 8; sessions.value = 8; } if (k === 'single') { d.sessions = null; sessions.value = ''; } paint(); regroup(); } }, t('pk_kind_' + k))));
-      fDays.hidden = single;
+      fDays.hidden = single; dayChips.hidden = single;
       fill(dayChips, single ? null : DAY_PICKS.map(n => h('button', { type: 'button', class: 'chip sm' + (d.days === n ? ' on' : ''), 'data-days': n, 'aria-pressed': String(d.days === n),
         onclick: () => { d.days = n; days.value = n; fDays.setErr(''); paint(); } }, t('pk_dn', { n }))));
       fill(catChips, d.category.trim() ? null : CAT_SUGGEST[lang()].map(v => h('button', { type: 'button', class: 'chip sm', 'data-cat-pick': v, onclick: () => { d.category = v; cat.value = v; paint(); regroup(); } }, v)));

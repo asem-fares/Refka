@@ -31,21 +31,25 @@ const GUESS = [
 ];
 const GENDER = { m: 'm', male: 'm', man: 'm', 'ذكر': 'm', 'راجل': 'm', 'رجل': 'm', 'رجاله': 'm', f: 'f', female: 'f', woman: 'f', 'انثي': 'f', 'ست': 'f', 'سيده': 'f', 'بنت': 'f', 'ستات': 'f' };
 
-/** Guess which column holds which field. headers: array of strings. Returns {field: columnIndex}. */
+/** Guess which column holds which field. headers: array of strings. Returns {field: columnIndex}.
+ *  Every (column, field) pair gets a score: an exact header match wins, then the longest word found inside the
+ *  header ("بداية الاشتراك" is the start date, not the package, though it contains "الاشتراك"). Best pairs first. */
 export function guessColumns(headers) {
-  const map = {}, used = new Set();
-  const hs = headers.map(x => norm(x));
-  for (const [f, words] of GUESS) {
-    let best = -1, score = 0;
-    hs.forEach((hh, i) => {
-      if (used.has(i) || !hh) return;
+  const hs = headers.map(x => norm(x)), pairs = [];
+  hs.forEach((hh, i) => {
+    if (!hh) return;
+    GUESS.forEach(([f, words]) => {
+      let sc = 0;
       for (const w of words) {
-        const s = hh === w ? 3 : hh.includes(w) ? (w.length > 3 ? 2 : (hh.length <= w.length + 2 ? 1 : 0)) : 0;
-        if (s > score) { score = s; best = i; }
+        if (hh === w) sc = Math.max(sc, 1000 + w.length);
+        else if (hh.includes(w) && (w.length > 3 || hh.length <= w.length + 2)) sc = Math.max(sc, w.length);
       }
+      if (sc) pairs.push([sc, i, f]);
     });
-    if (best >= 0) { map[f] = best; used.add(best); }
-  }
+  });
+  pairs.sort((a, b) => b[0] - a[0]);
+  const map = {}, used = new Set();
+  for (const [, i, f] of pairs) if (map[f] == null && !used.has(i)) { map[f] = i; used.add(i); }
   return map;
 }
 /** The header row: the row among the first 15 with the most recognised headers. */
@@ -266,7 +270,7 @@ export function smImport({ onDone } = {}) {
     const line = r => h('div', { class: 'irow' + (r.err ? ' bad' : ''), 'data-line': r.line },
       h('div', { class: 'tx' }, h('b', { dir: 'auto' }, r.name || t('imp_noname')),
         h('small', null, [t('imx_line', { n: r.line }), r.card_code ? t('imx_code', { c: r.card_code }) : null, r.phone ? showPhone(r.phone) : null].filter(Boolean).join(' · ')),
-        h('small', { dir: 'auto' }, [r.package_name || r.label || null, r.ends ? t('ends_on', { d: fmtDate(r.ends) }) : null, r.visits_left != null ? t('imx_visits', { n: r.visits_left }) : null, r.balance_due ? t('imx_due', { n: money(r.balance_due) }) : null].filter(Boolean).join(' · ')),
+        h('small', { dir: 'auto' }, [pkgLabel(r), r.ends ? t('ends_on', { d: fmtDate(r.ends) }) : null, r.visits_left != null ? t('imx_visits', { n: r.visits_left }) : null, r.balance_due ? t('imx_due', { n: money(r.balance_due) }) : null].filter(Boolean).join(' · ')),
         r.err ? h('span', { class: 'err' }, t(r.err)) : null,
         !r.err && !r.phone ? h('span', { class: 'hint' }, t('imx_nophone')) : null,
         r.warn.length ? h('span', { class: 'hint warn-t' }, [...new Set(r.warn)].map(w => t(w)).join(' ')) : null));
@@ -281,6 +285,13 @@ export function smImport({ onDone } = {}) {
       shown.length > 100 ? h('p', { class: 'hint center' }, t('imx_more', { n: (shown.length - 100).toLocaleString('en-US') })) : null,
       bad ? h('button', { type: 'button', class: 'btn ghost full', 'data-act': 'imx-bad-csv', onclick: () => badCsv(rows.filter(r => r.err)) }, t('imx_bad_csv')) : null,
       h('p', { class: 'hint' }, t('imx_safe')));
+  }
+  // the package as the owner knows it, in the screen language
+  function pkgLabel(r) {
+    if (!r.label) return null;
+    const pm = pkgMap[norm(r.label)];
+    if (pm && pm.mode === 'pkg') { const p = S.packages.find(x => x.id === pm.id); if (p) return nameOf(p); }
+    return pm && pm.mode === 'none' ? null : r.label;
   }
   function badCsv(list, server) {
     downloadCsv('refka-import-problems.csv', [t('imx_c_line'), t('imx_f_name'), t('imx_f_card_code'), t('imx_f_phone'), t('imx_f_package'), t('imx_c_problem')],

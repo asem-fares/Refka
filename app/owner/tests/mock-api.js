@@ -153,6 +153,8 @@
       let list = db.members.filter(m => m.gym_id === g.id && (!q || m.name.toLowerCase().includes(q) || (dg && m.phone && m.phone.includes(dg)) || (m.card_code && m.card_code.toLowerCase() === q) || String(m.member_no) === q.replace('#', ''))).map(row);
       if (!p_filter) return list.sort((a, b) => a.name.localeCompare(b.name));
       const f = p_filter, d0 = day(0), d7 = day(7), today0 = cday();
+      const OK = ['status', 'package_id', 'category', 'gender', 'expiring_days', 'has_balance', 'visited_today', 'joined_from', 'joined_to', 'sort', 'limit', 'offset'];
+      if (Object.keys(f).some(k => !OK.includes(k))) fail('bad_input');   // like the backend: unknown keys are refused
       const st = m => (m.status === 'guest' || m.status === 'pending' ? m.status : m.frozen_until && m.frozen_until >= d0 ? 'frozen' : m.ends && m.ends < d0 ? 'expired' : 'active');
       const base = list.filter(m => (!f.gender || m.gender === f.gender) && (!f.package_id || (m.package && m.package.id === f.package_id)) && (!f.category || (db.packages.find(p => m.package && p.id === m.package.id) || {}).category === f.category));
       const is = {

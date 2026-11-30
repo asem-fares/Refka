@@ -361,6 +361,8 @@ svg.chart .lbl{fill:var(--muted);font:500 11px var(--body)}
 svg.chart.hours .bar-now{fill:var(--gold)}
 .chip.sm{min-height:40px;padding:0 12px;font-size:13px}
 .pk-group{display:flex;flex-direction:column;gap:10px}
+.day-picks{margin-top:-4px}
+.pk-main{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
 .pkg .seg button{font-size:13px;padding:8px 4px}
 .extra-row{display:grid;grid-template-columns:minmax(0,1fr) 84px 44px;gap:8px;align-items:center}
 .map-grid{display:grid;grid-template-columns:minmax(0,1fr);gap:10px}

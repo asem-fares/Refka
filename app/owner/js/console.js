@@ -231,7 +231,7 @@ export function homeScreen() {
     const s = Object.assign({}, d, d.stats || {});
     const total = s.total ?? s.members;
     fill(membersEl,
-      tile('st_members', total, mem('all')), tile('st_active', s.active ?? s.active_now, mem('active'), 'ok'),
+      tile('st_members', total, mem('all')), tile(s.active != null ? 'st_active_m' : 'st_active', s.active ?? s.active_now, mem('active'), 'ok'),
       tile('st_expired', s.expired, mem('ended'), s.expired ? 'bad' : ''), tile('st_frozen', s.frozen, mem('frozen')));
     const male = Number(s.male || 0), female = Number(s.female || 0), mf = male + female;
     fill(splitEl, mf ? h('div', { class: 'card split', id: 'gender-split' },
@@ -239,9 +239,9 @@ export function homeScreen() {
       h('div', { class: 'meter big', role: 'img', 'aria-label': t('hm_split', { a: male, b: female }) }, h('i', { class: 'm-in', style: { width: (male / mf * 100) + '%' } }), h('i', { class: 'm-w', style: { width: (female / mf * 100) + '%' } }))) : null);
     const ci = Number(s.checkins_today || 0);
     fill(todayEl, h('div', { class: 'hd' }, h('div', { class: 'tx' }, h('b', { class: 'big-num', 'data-stat': 'st_today' }, ci.toLocaleString('en-US')), h('small', null, t('st_today'))),
-      trendEl(d.checkins_prev != null ? change(ci, Number(d.checkins_prev)) : null, 'tr_week'),
+      trendEl(s.checkins_prev != null ? change(ci, Number(s.checkins_prev)) : null, 'tr_week'),
       can('members') ? h('button', { type: 'button', class: 'btn ghost sm', 'data-act': 'today-list', onclick: () => go('members/f/today') }, t('hm_who')) : null),
-      hourChart(d.checkins_hourly));
+      hourChart(s.checkins_hourly));
     fill(extraEl,
       tile('st_expiring', s.expiring_7d, mem('soon'), s.expiring_7d ? 'warn' : ''),
       tile('st_balance', null, can('money') ? 'reports/installments/month' : mem('balance'), s.balance_due_total ? 'warn' : '', null),
@@ -268,7 +268,7 @@ export function homeScreen() {
   async function loadEnding() {
     if (!can('members')) return;
     try {
-      const r = await rpc('owner_members', { p_q: '', p_filter: { status: 'soon', sort: 'ends', dir: 'asc', limit: 50 } });
+      const r = await rpc('owner_members', { p_q: '', p_filter: { status: 'soon', sort: 'ends', limit: 50 } });
       if (alive) fill(endEl, endingList(Array.isArray(r) ? r : (r && r.rows) || []));
     } catch (e) { if (alive) fill(endEl, h('div', { class: 'err' }, errText(e))); }
   }

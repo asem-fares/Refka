@@ -54,14 +54,14 @@ async function build(api, tag) {
 
   // members on the list: A, B join the app; C, D, E for the offline part (E expired); X stays as is
   const names = tag === 'ar'
-    ? { A: 'أحمد سامي', B: 'منى خالد', C: 'كريم عادل', D: 'سارة نبيل', E: 'طارق فتحي', X: 'هالة منصور' }
-    : { A: 'Adam Sami', B: 'Bassma Khaled', C: 'Karim Adel', D: 'Dina Nabil', E: 'Tarek Fathy', X: 'Hala Mansour' };
+    ? { A: 'أحمد سامي', B: 'منى خالد', C: 'كريم عادل', D: 'سارة نبيل', E: 'طارق فتحي', X: 'هالة منصور', G: 'جمال حسن' }
+    : { A: 'Adam Sami', B: 'Bassma Khaled', C: 'Karim Adel', D: 'Dina Nabil', E: 'Tarek Fathy', X: 'Hala Mansour', G: 'Gamal Hassan' };
   const rows = {
-    A: [names.A, 'm', 30], B: [names.B, 'f', 60], C: [names.C, 'm', 20], D: [names.D, 'f', 45], E: [names.E, 'm', -4], X: [names.X, 'f', 90],
+    A: [names.A, 'm', 30], B: [names.B, 'f', 60], C: [names.C, 'm', 20], D: [names.D, 'f', 45], E: [names.E, 'm', -4], X: [names.X, 'f', 90], G: [names.G, 'm', 40],
   };
   F.m = {};
   for (const k of Object.keys(rows)) F.m[k] = { key: k, name: rows[k][0], gender: rows[k][1], phone: phone(), ends: isoDay(rows[k][2]) };
-  F.m.C.card = 'C' + stamp.slice(-6).toUpperCase(); F.m.D.card = '000' + String(Math.floor(Math.random() * 1e6));
+  F.m.C.card = 'C' + stamp.slice(-6).toUpperCase(); F.m.D.card = '000' + String(Math.floor(Math.random() * 1e6)); F.m.G.card = '00' + String(Math.floor(1e7 + Math.random() * 8e7));
   const imp = await c.rpc(F.owner, 'owner_import_members', { p_rows: Object.values(F.m).map(x => Object.assign({ phone: x.phone, name: x.name, gender: x.gender, package_id: F.pk1.id, starts: isoDay(-30), ends: x.ends },
     x.card && !process.env.RF_V11 ? { card_code: x.card } : {})) });
   if (imp.errors && imp.errors.length) throw new Error('import errors ' + JSON.stringify(imp.errors));

@@ -157,7 +157,7 @@ export function membersScreen(start) {
     if (extra.gender) f.gender = extra.gender;
     if (extra.package_id) f.package_id = extra.package_id;
     if (extra.category) f.category = extra.category;
-    f.sort = sortKey === 'pkg' ? 'name' : sortKey; f.dir = sortDir > 0 ? 'asc' : 'desc';
+    f.sort = sortKey === 'pkg' ? 'name' : sortKey;   // the server sorts one way; the other way is the list turned around
     return f;
   }
   function reload() { offset = 0; load(false); }
@@ -169,7 +169,7 @@ export function membersScreen(start) {
     if (!r.ok) return fill(listEl, h('button', { type: 'button', class: 'btn ghost full', onclick: () => load(false) }, t('retry')));
     const d = r.data;
     if (Array.isArray(d)) { server = false; all = d; counts = null; total = d.length; }
-    else { server = true; all = more ? all.concat(d.rows || []) : (d.rows || []); total = d.total ?? all.length; counts = d.counts || null; }
+    else { server = true; all = more ? all.concat(d.rows || []) : (d.rows || []); total = d.total ?? all.length; counts = d.counts || null; if (sortDir < 0 && all.length >= total) all = all.slice().reverse(); }
     paint();
   }
   function filtersSheet() {
@@ -185,7 +185,8 @@ export function membersScreen(start) {
   }
   moreF.addEventListener('click', filtersSheet);
   if (exp) exp.addEventListener('click', async () => {
-    const r = await run(exp, err, () => rpc('owner_export_members', { p_gym: S.gym.id, p_filter: Object.assign(filterArg(), { q: q.value.trim() }) }));
+    const f = filterArg(); delete f.sort;
+    const r = await run(exp, err, () => rpc('owner_export_members', { p_gym: S.gym.id, p_filter: f }));
     if (!r.ok) return;
     const rows = Array.isArray(r.data) ? r.data : (r.data && r.data.rows) || [];
     const H = ['member_no', 'card_code', 'name', 'phone', 'gender', 'package', 'starts', 'ends', 'status', 'visits_left', 'balance_due', 'last_checkin'];
