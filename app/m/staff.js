@@ -10,7 +10,8 @@ const pad = s => String(s || '').slice(0, 5);
 export function shiftText(shift) {
   const blocks = Array.isArray(shift) ? shift : shift && Array.isArray(shift.days) ? [shift] : [];
   return blocks.filter(b => b && Array.isArray(b.days) && b.days.length).map(b => {
-    const days = b.days.map(Number).sort((a, c) => ((a + 1) % 7) - ((c + 1) % 7)).map(d => t('d' + d)).join(' · ');   // Saturday first, like Egyptian schedules
+    const ws = S.gym && S.gym.week_start != null ? Number(S.gym.week_start) : 6;   // the gym's first day of the week
+    const days = b.days.map(Number).sort((a, c) => ((a - ws + 7) % 7) - ((c - ws + 7) % 7)).map(d => t('d' + d)).join(' · ');
     return { days, time: pad(b.start) + ' ' + t('to') + ' ' + pad(b.end === '24:00' ? '00:00' : b.end) };
   });
 }

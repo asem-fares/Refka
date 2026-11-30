@@ -40,8 +40,8 @@ export function watchOnline(onBack) {
 /* ---------- install helper ---------- */
 const DISMISS = 'rf_install_hide';
 let deferred = null;
-const standalone = () => (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) || navigator.standalone === true;
-const isIOS = () => /iphone|ipad|ipod/i.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
+export const standalone = () => (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) || navigator.standalone === true;
+export const isIOS = () => /iphone|ipad|ipod/i.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
 function dismissed() {
   try { const v = Number(localStorage.getItem(DISMISS) || 0); return v && Date.now() - v < 14 * 86400000; } catch (e) { return false; }
 }
@@ -55,6 +55,19 @@ window.addEventListener('beforeinstallprompt', e => {
 });
 window.addEventListener('appinstalled', () => { deferred = null; const c = document.getElementById('installcard'); if (c) c.remove(); });
 hooks.installReady = () => render();
+/** Android and desktop Chrome: the browser's own install prompt, when it offered one. */
+export const canPromptInstall = () => !!deferred && !standalone();
+export async function promptInstall() {
+  const ev = deferred; if (!ev) return false;
+  deferred = null;
+  try { ev.prompt(); const r = await ev.userChoice; if (r && r.outcome === 'accepted') { toast(t('instDone')); return true; } } catch (x) { /* the browser said no */ }
+  return false;
+}
+/** The three Safari steps (Share, Add to Home Screen, Add), as a list. last replaces the third step's text. */
+export function iosSteps(last) {
+  const step = (n, ic, text) => h('li', null, h('span', { class: 'stepn' }, String(n)), h('span', { class: 'grow' }, text), h('span', { class: 'stepic' }, icon(ic, 20)));
+  return h('ol', { class: 'steps' }, step(1, 'share', t('instIos1')), step(2, 'addsq', t('instIos2')), step(3, last ? 'bell' : 'check', last || t('instIos3')));
+}
 
 // A card for Home, or null when there is nothing to offer (already installed, dismissed, or no way to install).
 export function installCard() {

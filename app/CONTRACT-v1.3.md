@@ -311,3 +311,34 @@ B11. (backend) Additive columns beyond 2.2 (clients never see the tables): `rene
     backfill idempotent); `notices.note` (why a notice was cancelled: renewed, frozen, consent, setting, late, cap, gone),
     `notices.claimed_at` (sender lock); `rf_countries.lang`.
 B12. (backend) `desk_snapshot.members[]` rows carry `app` (true when the member joined the app).
+F1. (front end) Phones: `app/lib/api.js phoneDigits(raw, country)` and `app/lib/region.js phoneDigits` follow B3 exactly; Arabic-Indic
+    digits are converted on the client first. `rf.memberSignIn/memberSignUp(phone, pin, country)` take the country as a third argument;
+    `rf.setCountry(code)` (remembered on the device) is called whenever a gym is known, `rf.setCountries(list)` by lib/region.js.
+    Before sign in there is no gym: the owner console's staff sign in uses the last country of this device, else the browser zone's
+    country (else EG); the desk uses the last country, else EG. Phone inputs show `+<dial>`; typing `+` or `00` greys the prefix out.
+F2. (front end) `app/lib/region.js` (ES module, no DOM) holds the shared region helpers: countries, zone to country, money
+    (`Intl.NumberFormat('ar-u-nu-latn' | 'en', {style:'currency', maximumFractionDigits:0})`, Latin digits like the rest of the apps),
+    day/hour/wall clock in a zone, week start, local phone display. `app/lib/countries.js` was a hand-made placeholder with the B4
+    shape until `tools/gen-countries.js` writes the real one.
+F3. (front end) Consent: the member app asks "Stay in the loop" as its own step after joining (after the onboarding questions when
+    they are asked), so it records the choice with `me_notify_set(p_gym, {reminders, offers, source:'join'})` instead of the B7
+    `member_join` arguments. If that call is refused (e.g. identity still pending) the choice stays on the phone and is sent on the
+    next app start. Asked once per membership; never on a plain app open.
+F4. (front end) Push: the browser prompt only follows a tap on "Turn on". `sw.js pushsubscriptionchange` re-subscribes with the old
+    key but cannot call `push_subscribe` (a service worker has no sign in); it tells open tabs, and the app re-sends a changed
+    subscription on every start (`syncPush`, also refreshed once a day). `notificationclick` focuses an open member tab and posts
+    `{type:'rf-open', id}` (the tab opens the inbox on it and calls `notice_opened`), else opens `data.url` (`#n=<id>` is read on boot).
+F5. (front end) Owner Member messages: the phone previews are rendered in the page from the 2.3 copy (`app/owner/js/noticecopy.js`)
+    so timing and offer edits show at once; the owner e2e asserts they equal the server `preview` for every kind without a date.
+    For `renew_soon` `{day}` is the weekday `days` from today. English `visits_low` with n = 1 reads "1 session left" (backend: please
+    render the same). Edits are saved together with one `owner_notices_set` (save bar), the report and app reach come from
+    `owner_notices_report` for the last 30 gym days; the page is readable with perm `members` or `money`, editable with `settings`.
+F6. (front end) Owner routes: `#/settings/region`, `#/settings/messages`. Week reports and money ranges use `gyms.week_start`.
+    Time hints say "Gym time" (no zone name, so no Latin city names in Arabic).
+F7. (front end) Desk: the zone is `desk_snapshot.gym.timezone` (else `timezone`, else the saved gym, else Cairo); `codes.js` gained
+    `setZone`, `gymDay(ms, tz)` and an optional `tz` on `checkMemberToken`, `findByCode`, `staffToken`. Members with `app` get a
+    "Has the app" / "Not in the app yet" mark on the check-in card and a "Members app" fact. Desk SW caches lib/region.js and lib/countries.js.
+F8. (front end) Tests: member, clock and owner e2e reroute the page's `localhost:54321` calls to `RF_BASE` (any dev server and
+    `REFKA_DB`). The member e2e writes `rf_internal.vapid_public` when missing (B6: null until push-send ran) and inserts `sent`
+    notices directly to test the inbox; push is tested with a stubbed `PushManager`/`Notification`. The clock e2e uses
+    `rf_staff_sig(secret, tz, bucket)` and runs the phone on Los Angeles time (the time shown must be the gym's).

@@ -46,7 +46,7 @@ export function render() {
   const sc = screens[name]((top && top.params) || {});
   const head = h('header', { class: 'ah' },
     top ? h('button', { type: 'button', class: 'ib flip', 'aria-label': t('back'), onclick: back }, icon('back')) : gymLogo(S.gym),
-    h('h1', { class: 'tt' }, sc.title || gymName()), sc.right || null);
+    h('h1', { class: 'tt' }, sc.title || gymName()), sc.right || null, !top && hooks.bell ? hooks.bell() : null);
   const scr = h('main', { class: 'scr ' + (sc.scrClass || ''), id: 'scr', 'data-screen': name });
   fill(root(), head, scr, sc.footer || null, top ? null : tabBar());
   const c = sc.build(scr);
@@ -92,7 +92,7 @@ window.addEventListener('popstate', () => {
 export function langButton() {
   return h('button', { type: 'button', class: 'langb', lang: lang() === 'ar' ? 'en' : 'ar', onclick: toggleLang }, icon('globe', 16), t('otherLang'));
 }
-export function toggleLang() { closeToast(); setLang(lang() === 'ar' ? 'en' : 'ar'); setTitle(); render(); }
+export function toggleLang() { closeToast(); setLang(lang() === 'ar' ? 'en' : 'ar'); setTitle(); render(); if (hooks.langChanged) hooks.langChanged(); }
 export function setTitle() { document.title = S.gym ? gymName() : 'Refka'; }
 
 export function resetState() {
