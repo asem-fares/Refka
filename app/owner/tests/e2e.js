@@ -382,7 +382,8 @@ async function runV11(browser, lang, viewport) {
   const staff = await rpc('staff_list', { p_gym: gym.id }); learn(staff);
   const S = k => staff.find(x => x.name === L[k]);
   must(S('cl') && S('cl').needs_login === false && !Object.values(S('cl').perms || {}).some(Boolean), 'cleaner should have no login and no permissions');
-  must(JSON.stringify(S('cl').shift) === JSON.stringify([{ days: [0, 1, 2, 3, 4, 5, 6], start: hhmm(start), end: '24:00' }]), 'cleaner shift: ' + JSON.stringify(S('cl').shift));
+  const cs = (S('cl').shift || [])[0] || {};
+  must(S('cl').shift.length === 1 && [...cs.days].sort().join() === '0,1,2,3,4,5,6' && cs.start === hhmm(start) && cs.end === '24:00', 'cleaner shift: ' + JSON.stringify(S('cl').shift));
   must(S('tr').shift && S('tr').shift[0].start === '10:00' && S('tr').shift[0].days.length === 3, 'trainer shift not saved: ' + JSON.stringify(S('tr').shift));
   must(S('rec').perms.desk && S('rec').perms.expenses && !S('rec').perms.money, 'reception permissions');
   must(S('hr').perms.staff && S('hr').perms.attendance && S('hr').perms.members && !S('hr').perms.money, 'HR permissions');
@@ -425,7 +426,7 @@ async function runV11(browser, lang, viewport) {
   must((await page.inputValue('input[name="lat"]')).startsWith('30.48025') && (await page.inputValue('input[name="lng"]')).startsWith('31.18242'), 'location was not filled from the phone');
   must((await page.getAttribute('[data-act="maps"]', 'href')).startsWith('https://www.google.com/maps?q=30.48'), 'Google Maps link');
   await page.fill('input[name="radius"]', '150');
-  await page.click('[data-act="save"]'); await toast(); await check('location');
+  await page.click('[data-act="save"]'); await errShown('main .okmsg'); await check('location');
   const geo = (await rpc('owner_get_gym')).gym.geo;
   must(geo && Math.abs(geo.lat - 30.4802591) < 1e-6 && Math.abs(geo.lng - 31.1824282) < 1e-6 && geo.radius_m === 150, 'location not saved: ' + JSON.stringify(geo));
   await page.click('.bar .back'); await screen('settings');

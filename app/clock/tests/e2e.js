@@ -149,7 +149,7 @@ async function runLang(browser, lang) {
     // 7. an expired code (a photo of the screen sent to someone at home)
     await A.ctx.setGeolocation(EGO);
     await A.expectFail(async () => { await A.go(await token(4)); await A.err('bad_token'); });
-    must(await A.page.locator('#ckresult .note').count() >= 1, 'expired code should say scan again');
+    must(await A.page.locator('main[data-screen="ck-bad"] .note').count() >= 1, 'expired code should say scan again');
     log('expired code -> scan again');
 
     // 8. a different phone (another device id): clocks, but flagged new_device for the owner

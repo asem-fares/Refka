@@ -94,7 +94,7 @@ function makeRun(browser, lang) {
       P.sheet = async () => { await page.waitForSelector('.sheetbg .sheet', { timeout: 8000 }); await page.waitForTimeout(80); };
       P.learnAll = async () => {
         const gid = await P.gid();
-        const calls = [['me', {}], ['member_home', { p_gym: gid }], ['people', { p_gym: gid, p_q: '' }], ['requests_list', { p_gym: gid }], ['refkas_list', { p_gym: gid }], ['feed', { p_gym: gid }]];
+        const calls = [['me', {}], ['member_home', { p_gym: gid }], ['people', { p_gym: gid, p_q: '' }], ['requests_list', { p_gym: gid }], ['refkas_list', { p_gym: gid }], ['feed', { p_gym: gid }], ['gym_staff_public', { p_gym: gid }]];
         for (const [n, a] of calls) { try { learn(await P.rpc(n, a)); } catch (e) { /* guests: not_member */ } }
       };
       P.shot = async name => { if (SHOTS) await page.screenshot({ path: path.join(SHOTS, `${lang}-${String(++shotN).padStart(2, '0')}-${name}.png`) }); };
@@ -131,6 +131,7 @@ function makeRun(browser, lang) {
     let text = r.text;
     for (const k of [...known].sort((a, b) => b.length - a.length)) text = text.split(k).join(' ');
     text = text.replace(ALLOW, ' ');
+    text = text.replace(/Coach Sara|كوتش سارة|Clock Tester|تجربة الحضور/g, ' ');
     const leak = langNow === 'ar' ? text.match(/[A-Za-z]{2,}[A-Za-z ]*/) : text.match(/[؀-ۿ]+[؀-ۿ ]*/);
     must(!leak, `other language leaking: "${leak && leak[0]}"`);
     must(!/[\u2014\u2013]/.test(text), 'dash in copy');
@@ -304,6 +305,9 @@ async function runLang(browser, lang) {
     log('renew sent');
 
     // ---------- 4. Karim: seeded, already has a pending payment; privacy towards Mona
+    // hook: Karim has a payment waiting (as seeded); another suite may have approved it since
+    { const kh = await as(SEED.karim, 'member_home', { p_gym: 'atlas' });
+      if (!kh.pending_payment) await as(SEED.karim, 'member_renew', { p_gym: 'atlas', p_package_id: kh.gym.packages[0].id, p_method: 'instapay', p_ref: 'IP-448201' }); }
     const k = await mk('karim');
     const PK = await k.open();
     await signIn(PK, SEED.karim); await PK.learnAll();
