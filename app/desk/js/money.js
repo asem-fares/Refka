@@ -33,7 +33,7 @@ export function moneyScreen(main) {
         return h('tr', { 'data-dir': r.dir, 'data-op': r.op_id || '', 'data-cat': r.category || '' },
           h('td', null, fmtTime(r.at)),
           h('td', null, h('span', { class: 'dirmark ' + r.dir, 'aria-label': r.dir === 'in' ? t('mo_in') : t('mo_out') }, r.dir === 'in' ? '+' : '-'),
-            h('b', null, catText(r.category)), who ? h('small', null, '  ' + who) : null, r.note ? h('small', { class: 'note' }, '  ' + r.note) : null,
+            h('b', null, catText(r.category)), who ? h('small', null, '  ' + who) : null, r.note ? h('small', { class: 'note' }, '  ' + (r.note === 'new member' ? t('op_new_member') : r.note)) : null,
             r.discount ? h('small', { class: 'warn-t' }, '  ' + t('h_disc', { a: money(r.discount, cur()) })) : null),
           h('td', null, r.method ? t('m_' + r.method) : ''),
           h('td', null, r.by === 'owner' ? t('owner') : (r.by || '')),
