@@ -5,7 +5,8 @@ const rf = window.rf;
 export const S = { session: null, gym: null, packages: [], counts: {}, needsCount: 0, role: null, perms: {}, staff: null, staffGyms: [] };
 
 // v1 owner functions find the gym from the caller; for staff the gym is passed so a person on two teams is clear.
-const GYM_ARG = ['owner_get_gym', 'owner_update_gym', 'owner_upsert_package', 'owner_import_members', 'owner_go_live', 'owner_home', 'owner_members', 'owner_scan'];
+const GYM_ARG = ['owner_get_gym', 'owner_update_gym', 'owner_upsert_package', 'owner_import_members', 'owner_go_live', 'owner_home', 'owner_members', 'owner_scan',
+  'owner_region_set', 'owner_notices_get', 'owner_notices_set', 'owner_notices_report'];
 export async function rpc(name, args) {
   if (S.role === 'staff' && S.gym && GYM_ARG.includes(name) && !(args && 'p_gym' in args)) args = Object.assign({}, args, { p_gym: S.gym.id });
   try { return await rf.rpc(name, args); }
@@ -19,7 +20,7 @@ export async function loadGym() {
   if (S.role === 'staff') return S.gym;
   const r = await rf.rpc('owner_get_gym');   // not_auth here is handled by the caller
   if (!r || !r.gym) { S.gym = null; S.packages = []; S.counts = {}; return null; }
-  S.gym = r.gym;
+  S.gym = r.gym; setGym({});
   S.packages = sortPk(r.packages);
   S.counts = r.counts || {};
   return S.gym;
@@ -53,7 +54,11 @@ export async function loadStaff() {
 export const can = p => S.role === 'owner' || !!(S.perms && S.perms[p]);
 export const canManage = () => S.role === 'owner' || MANAGE.some(p => can(p));
 
-export function setGym(g) { if (g && g.id) S.gym = Object.assign({}, S.gym, g); return S.gym; }
+export function setGym(g) {
+  if (g && g.id) S.gym = Object.assign({}, S.gym, g);
+  if (S.gym && S.gym.country && rf && rf.setCountry) rf.setCountry(S.gym.country);   // phone numbers typed here follow the gym
+  return S.gym;
+}
 
 export const memberLink = () => location.origin + '/app/?g=' + encodeURIComponent(S.gym ? S.gym.slug : '');
 export const deskLink = () => location.origin + '/app/desk/';

@@ -1,6 +1,6 @@
 // Money tab (owner_money): what came in and went out, by day, method, category and staff, plus the desk's day closes.
 import { t, lang } from './i18n.js';
-import { h, fill, run, field, friendly, money, nameOf, cairoDay, addDays, weekStart, monthStart, fmtDay, fmtTime, svgEl, isWide, wideMq } from './ui.js';
+import { h, fill, run, field, friendly, money, nameOf, gymDay, addDays, weekStart, monthStart, fmtDay, fmtTime, svgEl, isWide, wideMq, gymTimeNote } from './ui.js';
 import { S } from './state.js';
 import { go, onLeave } from './nav.js';
 import { frame } from './shell.js';
@@ -11,7 +11,7 @@ let custom = { from: null, to: null };   // remembered while the page is open
 const RANGES = [['today', 'mr_today'], ['week', 'mr_week'], ['month', 'mr_month'], ['custom', 'mr_custom']];
 
 export function rangeOf(k) {
-  const d = cairoDay();
+  const d = gymDay();
   if (k === 'week') return { from: weekStart(d), to: d };
   if (k === 'month') return { from: monthStart(d), to: d };
   if (k === 'custom') return { from: custom.from || addDays(d, -6), to: custom.to || d };
@@ -23,8 +23,8 @@ export function rangePicker(cur, base, maxDays = 366) {
     h('button', { type: 'button', role: 'tab', class: cur === k ? 'on' : '', 'aria-selected': String(cur === k), 'data-range': k, onclick: () => go(base + '/' + k) }, t(key))));
   if (cur !== 'custom') return seg;
   const r = rangeOf('custom');
-  const from = h('input', { class: 'input', type: 'date', value: r.from, max: cairoDay(), name: 'from' });
-  const to = h('input', { class: 'input', type: 'date', value: r.to, max: cairoDay(), name: 'to' });
+  const from = h('input', { class: 'input', type: 'date', value: r.from, max: gymDay(), name: 'from' });
+  const to = h('input', { class: 'input', type: 'date', value: r.to, max: gymDay(), name: 'to' });
   const fF = field(t('mr_from'), from), fT = field(t('mr_to'), to), err = h('div', { class: 'err', role: 'alert' });
   const ok = h('button', { type: 'button', class: 'btn primary sm', 'data-act': 'range-apply' }, t('mr_show'));
   ok.addEventListener('click', () => {
@@ -83,7 +83,7 @@ function splitList(title, items, label, id) {
 
 function rowsBlock(rows) {
   if (!rows.length) return h('div', { class: 'empty', id: 'money-empty' }, h('b', null, t('mn_none')), h('span', null, t('mn_none_h')));
-  const when = r => (cairoDay(r.at) === cairoDay() ? fmtTime(r.at) : fmtDay(cairoDay(r.at)) + ' ' + fmtTime(r.at));
+  const when = r => (gymDay(r.at) === gymDay() ? fmtTime(r.at) : fmtDay(gymDay(r.at)) + ' ' + fmtTime(r.at));
   const sign = r => (r.dir === 'out' ? '−' : '+') + money(r.amount);
   if (isWide()) {
     return h('table', { class: 'tbl', id: 'money-rows' },
@@ -112,7 +112,7 @@ function closesBlock(closes) {
     const k = diff === 0 ? 'ok' : diff < 0 ? 'short' : 'over';
     const at = c.at || c.closed_at || c.created_at;
     return h('div', { class: 'card close-' + k, 'data-close': k },
-      h('div', { class: 'hd' }, h('div', { class: 'tx' }, h('b', null, fmtDay(c.day || cairoDay(at))), h('small', { dir: 'auto' }, [at ? fmtTime(at) : null, staffName(c)].filter(Boolean).join(' · '))),
+      h('div', { class: 'hd' }, h('div', { class: 'tx' }, h('b', null, fmtDay(c.day || gymDay(at))), h('small', { dir: 'auto' }, [at ? fmtTime(at) : null, staffName(c)].filter(Boolean).join(' · '))),
         h('span', { class: 'pill ' + (k === 'ok' ? 'done' : k === 'short' ? 'bad' : 'warn'), 'data-diff': diff },
           k === 'ok' ? t('cl_ok') : t(k === 'short' ? 'cl_short' : 'cl_over', { n: money(Math.abs(diff)) }))),
       h('div', { class: 'kv' }, h('span', null, t('cl_expected')), h('b', null, money(exp)), h('span', null, t('cl_counted')), h('b', null, money(cnt)),
@@ -153,11 +153,11 @@ export function moneyScreen(k) {
   }
   const onMq = () => { if (last) paint(last); };
   wideMq.addEventListener('change', onMq);
-  const timer = setInterval(() => { if (document.visibilityState === 'visible' && r.to === cairoDay()) load(); }, 60000);
+  const timer = setInterval(() => { if (document.visibilityState === 'visible' && r.to === gymDay()) load(); }, 60000);
   onLeave(() => { alive = false; clearInterval(timer); wideMq.removeEventListener('change', onMq); });
   frame({ title: t('tab_money'), tabs: true, name: 'money' },
     rangePicker(k, 'money'),
-    h('p', { class: 'hint', id: 'money-period' }, periodText(r) + ' · ' + t('mn_tz')),
+    h('p', { class: 'hint', id: 'money-period' }, periodText(r) + ' · ' + gymTimeNote()),
     err, body);
   load();
 }

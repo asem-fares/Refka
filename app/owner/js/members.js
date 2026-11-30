@@ -1,7 +1,7 @@
 // Members: search, filters done by the server (4,000+ members), table on computers, CSV export, edit (add a phone),
 // add by hand or paste, and the Smart Manager import.
 import { t, lang } from './i18n.js';
-import { h, fill, run, toast, sheet, field, friendly, errText, daysLeft, fmtDate, fmtAgo, money, nameOf, debounce, cairoDay, showPhone, isWide, wideMq, latinDigits, downloadCsv, icon } from './ui.js';
+import { h, fill, run, toast, sheet, field, friendly, errText, daysLeft, fmtDate, fmtAgo, money, nameOf, debounce, gymDay, showPhone, isWide, wideMq, latinDigits, downloadCsv, icon, phoneBox, phoneEx } from './ui.js';
 import { S, rpc, can, activePackages } from './state.js';
 import { go, onLeave } from './nav.js';
 import { frame } from './shell.js';
@@ -12,7 +12,7 @@ const pkgName = x => (x && typeof x === 'object' ? nameOf(x) : x || '');
 export function memberState(m) {
   if (m.status === 'guest') return { k: 'guest', pill: 'warn', label: t('ms_guest') };
   if (m.status === 'pending') return { k: 'pending', pill: 'warn', label: t('ms_pending') };
-  if (m.frozen_until && m.frozen_until >= cairoDay()) return { k: 'frozen', pill: 'team', label: t('ms_frozen', { d: fmtDate(m.frozen_until) }) };
+  if (m.frozen_until && m.frozen_until >= gymDay()) return { k: 'frozen', pill: 'team', label: t('ms_frozen', { d: fmtDate(m.frozen_until) }) };
   const d = daysLeft(m.ends);
   if (d == null) return { k: 'active', pill: 'done', label: t('ms_open') };
   if (d < 0) return { k: 'ended', pill: 'bad', label: t('ms_ended', { n: -d }) };
@@ -20,7 +20,7 @@ export function memberState(m) {
   if (d <= 7) return { k: 'soon', pill: 'warn', label: t('ms_days', { n: d }) };
   return { k: 'active', pill: 'done', label: t('ms_days', { n: d }) };
 }
-const visitedToday = m => !!m.last_checkin && cairoDay(m.last_checkin) === cairoDay();
+const visitedToday = m => !!m.last_checkin && gymDay(m.last_checkin) === gymDay();
 // chip key, label, server filter, local test (used when the server answers the old plain list)
 const FILTERS = [
   ['all', 'mf_all', {}, () => true],
@@ -40,13 +40,13 @@ const PAGE = 300;
 function editSheet(m, done) {
   sheet(close => {
     const nm = h('input', { class: 'input', dir: 'auto', maxlength: 60, value: m.name || '', name: 'm-name' });
-    const ph = h('input', { class: 'input ltr', dir: 'ltr', inputmode: 'tel', maxlength: 20, value: m.phone ? showPhone(m.phone) : '', placeholder: '01012345678', name: 'm-phone' });
+    const pb = phoneBox({ value: m.phone ? showPhone(m.phone) : '', name: 'm-phone' }), ph = pb.input;
     const en = h('input', { class: 'input', type: 'date', value: m.ends || '', name: 'm-ends' });
     let g = m.gender || null;
     const seg = h('div', { class: 'seg' });
     const segPaint = () => fill(seg, [['m', t('g_m')], ['f', t('g_f')]].map(([v, l]) => h('button', { type: 'button', class: g === v ? 'on' : '', onclick: () => { g = v; segPaint(); } }, l)));
     segPaint();
-    const fN = field(t('m_name'), nm), fP = field(t('m_phone'), ph, { hint: m.phone ? null : t('me_phone_h') }), fE = field(t('m_ends'), en);
+    const fN = field(t('m_name'), nm), fP = field(t('m_phone'), ph, { wrap: pb.wrap, hint: m.phone ? null : t('me_phone_h') }), fE = field(t('m_ends'), en);
     const err = h('div', { class: 'err', role: 'alert' });
     const ok = h('button', { type: 'button', class: 'btn primary', 'data-act': 'member-save' }, t('save'));
     ok.addEventListener('click', async () => {
@@ -55,7 +55,7 @@ function editSheet(m, done) {
         if (nm.value.trim().length < 2) { fN.setErr(t('e_row_name')); throw friendly(t('e_fix')); }
         if (nm.value.trim() !== m.name) p.name = nm.value.trim();
         const phv = latinDigits(ph.value).trim();
-        if (phv) { const n = normPhone(phv); if (!n) { fP.setErr(t('e_row_phone')); throw friendly(t('e_fix')); } if (n !== m.phone) p.phone = n; }
+        if (phv) { const n = normPhone(phv); if (!n) { fP.setErr(t('e_row_phone', { ex: phoneEx() })); throw friendly(t('e_fix')); } if (n !== m.phone) p.phone = n; }
         if (g && g !== m.gender) p.gender = g;
         if (en.value && en.value !== m.ends) p.ends = en.value;
         if (!Object.keys(p).length) return null;
@@ -190,7 +190,7 @@ export function membersScreen(start) {
     if (!r.ok) return;
     const rows = Array.isArray(r.data) ? r.data : (r.data && r.data.rows) || [];
     const H = ['member_no', 'card_code', 'name', 'phone', 'gender', 'package', 'starts', 'ends', 'status', 'visits_left', 'balance_due', 'last_checkin'];
-    downloadCsv(`refka-members-${cairoDay()}.csv`, H.map(k => t('ex_' + k)), rows.map(m => H.map(k => k === 'package' ? pkgName(m.package) || m.package_name || '' : k === 'phone' ? showPhone(m.phone) : k === 'last_checkin' && m[k] ? String(m[k]).slice(0, 16).replace('T', ' ') : m[k] ?? '')));
+    downloadCsv(`refka-members-${gymDay()}.csv`, H.map(k => t('ex_' + k)), rows.map(m => H.map(k => k === 'package' ? pkgName(m.package) || m.package_name || '' : k === 'phone' ? showPhone(m.phone) : k === 'last_checkin' && m[k] ? String(m[k]).slice(0, 16).replace('T', ' ') : m[k] ?? '')));
     toast(t('ex_done', { n: rows.length.toLocaleString('en-US') }));
   });
   q.addEventListener('input', debounce(reload, 300));

@@ -1,5 +1,7 @@
 // Small DOM helpers. All user text goes in through text nodes, never through innerHTML.
 import { t, lang } from './i18n.js';
+import { S } from './state.js';
+import * as R from '../../lib/region.js';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
 
@@ -225,24 +227,29 @@ export function fmtAgo(ts) {
   if (dy < 30) return t('ago_day', { n: dy });
   return fmtDate(d.toISOString());
 }
-export const money = n => t('egp', { n: Number(n || 0).toLocaleString('en-US') });
-
-// ---------- gym time: the gym is in Cairo, the owner may be abroad, so days and clock times are Cairo's ----------
-export const TZ = 'Africa/Cairo';
-const dayFmt = new Intl.DateTimeFormat('en-CA', { timeZone: TZ, year: 'numeric', month: '2-digit', day: '2-digit' });
-/** 'YYYY-MM-DD' of a moment (default now) in Cairo. */
-export const cairoDay = d => dayFmt.format(d ? new Date(d) : new Date());
-export function addDays(iso, n) { const [y, m, d] = iso.split('-').map(Number); const x = new Date(Date.UTC(y, m - 1, d + n)); return x.toISOString().slice(0, 10); }
+// ---------- the gym's region (CONTRACT-v1.3): the owner may be abroad, so days, clock times and money are the gym's ----------
+export const gymCountry = () => R.country(S.gym && S.gym.country).code;
+export const gymTz = () => (S.gym && S.gym.timezone && R.validZone(S.gym.timezone) ? S.gym.timezone : R.country(gymCountry()).tz);
+export const gymCurrency = () => (S.gym && /^[A-Z]{3}$/.test(S.gym.currency || '') ? S.gym.currency : R.country(gymCountry()).currency);
+export const gymWeekStart = () => (S.gym && S.gym.week_start != null && S.gym.week_start !== '' ? Number(S.gym.week_start) : Number(R.country(gymCountry()).week_start));
+/** Money in the gym's currency: Intl currency format, no decimals. */
+export const money = n => R.money(n, gymCurrency(), lang());
+export const currencySign = () => R.currencySign(gymCurrency(), lang());
+/** 'YYYY-MM-DD' of a moment (default now) in the gym's zone. */
+export const gymDay = d => R.dayIn(d ? new Date(d).getTime() : Date.now(), gymTz());
+export const addDays = R.addDays;
 /** Day of week of a 'YYYY-MM-DD', Sunday = 0. */
-export const dow = iso => { const [y, m, d] = iso.split('-').map(Number); return new Date(Date.UTC(y, m - 1, d)).getUTCDay(); };
-/** Egyptian weeks start on Saturday. */
-export const weekStart = iso => addDays(iso, -((dow(iso) + 1) % 7));
+export const dow = R.dow;
+/** First day of the gym's week (gyms.week_start) holding iso. */
+export const weekStart = iso => R.weekStartOf(iso, gymWeekStart());
 export const monthStart = iso => iso.slice(0, 8) + '01';
-/** Clock time in Cairo, like 16:05. */
+/** Hour 0..23 now in the gym's zone. */
+export const gymHour = d => R.hourIn(d ? new Date(d).getTime() : Date.now(), gymTz());
+/** Clock time in the gym's zone, like 16:05. */
 export function fmtTime(ts) {
   if (!ts) return '';
   const d = new Date(ts); if (isNaN(d)) return '';
-  return new Intl.DateTimeFormat(lang() === 'ar' ? 'ar-EG-u-nu-latn' : 'en-GB', { timeZone: TZ, hour: '2-digit', minute: '2-digit', hour12: false }).format(d);
+  return new Intl.DateTimeFormat(lang() === 'ar' ? 'ar-EG-u-nu-latn' : 'en-GB', { timeZone: gymTz(), hour: '2-digit', minute: '2-digit', hour12: false }).format(d);
 }
 /** Short day like "Sat 28 Nov" for a 'YYYY-MM-DD'. */
 export function fmtDay(iso) {
@@ -250,36 +257,35 @@ export function fmtDay(iso) {
   const [y, m, d] = String(iso).slice(0, 10).split('-').map(Number);
   return new Intl.DateTimeFormat(lang() === 'ar' ? 'ar-EG-u-nu-latn' : 'en-GB', { timeZone: 'UTC', weekday: 'short', day: 'numeric', month: 'short' }).format(new Date(Date.UTC(y, m - 1, d)));
 }
-/** Cairo wall clock 'YYYY-MM-DDTHH:MM' of a moment, for <input type=datetime-local>. */
-export function cairoLocal(ts) {
-  const d = new Date(ts || Date.now());
-  const p = Object.fromEntries(new Intl.DateTimeFormat('en-GB', { timeZone: TZ, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false }).formatToParts(d).map(x => [x.type, x.value]));
-  return `${p.year}-${p.month}-${p.day}T${p.hour === '24' ? '00' : p.hour}:${p.minute}`;
-}
-/** The moment for a Cairo wall clock 'YYYY-MM-DDTHH:MM' (inverse of cairoLocal), as an ISO string. */
-export function fromCairoLocal(v) {
-  const want = Date.parse(v + ':00Z');
-  if (isNaN(want)) return null;
-  let d = want;
-  for (let i = 0; i < 3; i++) {             // twice is enough, the third covers a summer time edge
-    const diff = Date.parse(cairoLocal(d) + ':00Z') - want;
-    if (!diff) break;
-    d -= diff;
-  }
-  return new Date(d).toISOString();
-}
+/** Gym wall clock 'YYYY-MM-DDTHH:MM' of a moment, for <input type=datetime-local>. */
+export const gymLocal = ts => R.wallClock(ts ? new Date(ts).getTime() : Date.now(), gymTz());
+/** The moment for a gym wall clock 'YYYY-MM-DDTHH:MM' (inverse of gymLocal), as an ISO string. */
+export const fromGymLocal = v => R.fromWallClock(v, gymTz());
+/** "Gym time", for hints under dates. */
+export const gymTimeNote = () => t('mn_tz');
 export const hoursText = mins => { const m = Math.max(0, Math.round(Number(mins) || 0)); return t('hm', { h: Math.floor(m / 60), m: m % 60 }); };
 
-/** wa.me link for a phone, digits only (Egyptian local 01... becomes 201...). */
+/** wa.me link for a phone, digits only (a local number gets the gym's dial code). */
 export function waLink(phone, text) {
-  let d = latinDigits(phone).replace(/[^\d]/g, '');
-  if (d.startsWith('00')) d = d.slice(2);
-  if (/^01\d{9}$/.test(d)) d = '2' + d;
+  const d = R.phoneDigits(phone, gymCountry());
   if (!/^\d{8,15}$/.test(d)) return null;
   return 'https://wa.me/' + d + (text ? '?text=' + encodeURIComponent(text) : '');
 }
-/** Local phone for display: +2010... becomes 010... */
-export const showPhone = p => String(p || '').replace(/^\+20/, '0');
+/** Local phone for display in the gym's country: +2010... becomes 010...; other countries stay international. */
+export const showPhone = p => R.localPhone(p, gymCountry());
+/** A local example number of the gym's country, for hints and errors. */
+export const phoneEx = () => R.phoneExample(gymCountry());
+/** Stored form '+<digits>' of a typed phone (local or international), or null. */
+export const normPhoneIn = v => R.e164(v, gymCountry());
+/** Phone input with the gym's dial code in front. Returns {wrap, input} for field(label, input, {wrap}). */
+export function phoneBox(attrs, code) {
+  const cc = code || gymCountry();
+  const input = h('input', Object.assign({ class: 'input ltr', dir: 'ltr', type: 'tel', inputmode: 'tel', maxlength: 20, autocomplete: 'off', placeholder: R.phoneExample(cc) }, attrs || {}));
+  const wrap = h('div', { class: 'phonebox', dir: 'ltr' }, h('span', { class: 'dial', 'aria-hidden': 'true' }, R.dialText(cc)), input);
+  const paint = () => wrap.classList.toggle('intl', /^\s*(\+|00)/.test(latinDigits(input.value)));
+  input.addEventListener('input', paint); paint();
+  return { wrap, input };
+}
 
 /** CSV text (UTF-8 with BOM so Excel shows Arabic right). A cell starting with = + - @ is quoted with ' so Excel
  *  never runs it as a formula. */

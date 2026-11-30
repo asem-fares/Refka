@@ -1,7 +1,7 @@
 // Packages v2 (CONTRACT-v1.2 A): kind, category, duration in days, visits cap, guest passes, extras, freeze days,
 // price and offer. Used by the setup wizard and by Settings. Cards are grouped by category.
 import { t, lang } from './i18n.js';
-import { h, fill, field, toggle, friendly, errText, confirmSheet, run, toast, today, money, latinDigits, nameOf } from './ui.js';
+import { h, fill, field, toggle, friendly, errText, confirmSheet, run, toast, today, money, latinDigits, nameOf, currencySign } from './ui.js';
 import { S, rpc, loadGym } from './state.js';
 
 const num = v => { const s = latinDigits(v).replace(/[^\d]/g, ''); if (!s) return null; const n = parseInt(s, 10); return Number.isFinite(n) ? n : null; };
@@ -112,7 +112,7 @@ export function packagesEditor({ suggest = false, showActive = false } = {}) {
     fCat.appendChild(catChips);
     const fDays = field(t('pk_days'), days);
     dayChips.classList.add('day-picks');
-    const fP = field(t('pk_price'), price), fS = field(t('pk_sessions'), sessions, { hint: t('pk_sessions_h') });
+    const fP = field(t('pk_price', { c: currencySign() }), price), fS = field(t('pk_sessions'), sessions, { hint: t('pk_sessions_h') });
     const fG = field(t('pk_guests'), guests), fF = field(t('pk_freeze'), freeze, { hint: t('pk_freeze_h') });
     const fB = field(t('pk_before'), before, { hint: t('pk_before_h') }), fU = field(t('pk_until'), until);
     const fN = field(t('pk_name_en'), nm, { optional: true }), fNa = field(t('pk_name_ar'), nmAr, { optional: true });

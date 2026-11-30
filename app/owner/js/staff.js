@@ -1,6 +1,7 @@
 // Staff tab: the team (roles, permissions, shifts, PIN and phone resets) and attendance (who is in, reports, corrections).
 import { t, lang, _T } from './i18n.js';
-import { h, fill, run, toast, sheet, confirmSheet, field, toggle, icon, friendly, errText, latinDigits, cairoDay, fmtDay, fmtTime, cairoLocal, fromCairoLocal, hoursText, showPhone, isWide, wideMq } from './ui.js';
+import { h, fill, run, toast, sheet, confirmSheet, field, toggle, icon, friendly, errText, latinDigits, gymDay, fmtDay, fmtTime, gymLocal, fromGymLocal, hoursText, showPhone, isWide, wideMq, phoneBox, gymCountry } from './ui.js';
+import { phoneExample } from '../../lib/region.js';
 import { S, can, PERMS, NEW_PERMS } from './state.js';
 import { go, onLeave, render } from './nav.js';
 import { frame } from './shell.js';
@@ -150,11 +151,11 @@ function editor(s) {
   let perms = Object.assign({}, d.perms || {}), login = d.needs_login !== false, showM = d.show_to_members !== false, gender = d.gender || null;
 
   const name = h('input', { class: 'input', dir: 'auto', maxlength: 60, name: 'name', value: d.name || '', autocomplete: 'off' });
-  const phone = h('input', { class: 'input ltr', dir: 'ltr', inputmode: 'tel', maxlength: 20, name: 'phone', value: d.phone ? showPhone(d.phone) : '', placeholder: '01012345678', autocomplete: 'off' });
+  const pb = phoneBox({ name: 'phone', value: d.phone ? showPhone(d.phone) : '' }), phone = pb.input;
   const lEn = h('input', { class: 'input ltr', dir: 'ltr', maxlength: 40, name: 'role_en', value: d.role_label || (s ? '' : t2('en', roleKey)) });
   const lAr = h('input', { class: 'input', dir: 'rtl', lang: 'ar', maxlength: 40, name: 'role_ar', value: d.role_label_ar || (s ? '' : t2('ar', roleKey)) });
   [lEn, lAr].forEach(x => x.addEventListener('input', () => { labelsTouched = true; }));
-  const fName = field(t('sf_name'), name), fPhone = field(t('sf_phone'), phone, { hint: t('sf_phone_h') });
+  const fName = field(t('sf_name'), name), fPhone = field(t('sf_phone'), phone, { wrap: pb.wrap, hint: t('sf_phone_h') });
   const fEn = field(t('sf_role_en'), lEn), fAr = field(t('sf_role_ar'), lAr);
 
   const roleChips = h('div', { class: 'chips', role: 'radiogroup', 'aria-label': t('sf_role') });
@@ -196,13 +197,13 @@ function editor(s) {
       let bad = false;
       const nm = name.value.trim(), ph = latinDigits(phone.value).replace(/[^\d+]/g, '');
       if (nm.length < 2) { fName.setErr(t('e_name_staff')); bad = true; }
-      if ((login || ph) && !window.rf.validPhone(ph)) { fPhone.setErr(t('e_phone')); bad = true; }
+      if ((login || ph) && !window.rf.validPhone(ph, gymCountry())) { fPhone.setErr(t('e_phone', { ex: phoneExample(gymCountry()) })); bad = true; }
       let en = lEn.value.trim(), ar = lAr.value.trim();
       if (!en && !ar) { fEn.setErr(t('e_role')); bad = true; }
       if (bad) throw friendly(t('e_fix'));
       if (!en) en = ar; if (!ar) ar = en;
       const p = {
-        name: nm, phone: ph ? '+' + window.rf.phoneDigits(ph) : null, role_key: roleKey, role_label: en, role_label_ar: ar,
+        name: nm, phone: ph ? '+' + window.rf.phoneDigits(ph, gymCountry()) : null, role_key: roleKey, role_label: en, role_label_ar: ar,
         perms: Object.fromEntries(PERMS.filter(k => !NEW_PERMS.includes(k) || (login && perms[k])).map(k => [k, login && !!perms[k]])),
         shift: shift.value(), show_to_members: showM, gender, needs_login: login, active: true,
       };
@@ -290,7 +291,7 @@ function normReport(r) {
 
 function editRowSheet(row, done) {
   sheet(close => {
-    const when = h('input', { class: 'input ltr', dir: 'ltr', type: 'datetime-local', value: cairoLocal(row.at), max: cairoLocal(), name: 'at' });
+    const when = h('input', { class: 'input ltr', dir: 'ltr', type: 'datetime-local', value: gymLocal(row.at), max: gymLocal(), name: 'at' });
     let kind = row.kind === 'out' ? 'out' : 'in';
     const seg = h('div', { class: 'seg' });
     const paintK = () => fill(seg, [['in', t('at_in')], ['out', t('at_out')]].map(([v, l]) => h('button', { type: 'button', class: kind === v ? 'on' : '', 'data-kind': v, onclick: () => { kind = v; paintK(); } }, l)));
@@ -301,7 +302,7 @@ function editRowSheet(row, done) {
     const ok = h('button', { type: 'button', class: 'btn primary', 'data-act': 'att-save' }, t('save'));
     ok.addEventListener('click', async () => {
       const r = await run(ok, err, () => {
-        const at = fromCairoLocal(when.value);
+        const at = fromGymLocal(when.value);
         if (!at) { fW.setErr(t('e_when')); throw friendly(t('e_fix')); }
         if (new Date(at) > new Date(Date.now() + 60000)) { fW.setErr(t('e_when_future')); throw friendly(t('e_fix')); }
         if (why.value.trim().length < 3) { fR.setErr(t('e_why')); throw friendly(t('e_fix')); }
@@ -330,7 +331,7 @@ function attendanceScreen(seg, rk) {
     const paintRows = () => fill(rowsEl, x.rows.length ? x.rows.slice().sort((a, b) => String(a.at).localeCompare(String(b.at))).map(row =>
       h('div', { class: 'att-row', 'data-att': row.id },
         h('span', { class: 'pill ' + (row.kind === 'out' ? 'todo' : 'team') }, t(row.kind === 'out' ? 'at_out' : 'at_in')),
-        h('span', { class: 'tx' }, h('b', null, fmtDay(cairoDay(row.at)) + ' ' + fmtTime(row.at)),
+        h('span', { class: 'tx' }, h('b', null, fmtDay(gymDay(row.at)) + ' ' + fmtTime(row.at)),
           row.late_minutes ? h('small', { class: 'late' }, t('at_late_by', { n: row.late_minutes })) : null,
           row.reason ? h('small', { dir: 'auto' }, row.reason) : null,
           h('span', { class: 'pills' }, flagChips(row.flags))),

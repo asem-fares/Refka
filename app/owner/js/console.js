@@ -1,13 +1,14 @@
 // The daily console after Go Live: link + poster, Home (needs you), Members, Scan, Settings, desk and location.
 import { t, lang, setLang } from './i18n.js';
 import { h, fill, run, toast, sheet, confirmSheet, field, toggle, icon, qrSvg, errText, friendly, today, addMonths, daysLeft, fmtDate, fmtAgo, money, nameOf, initial, debounce,
-  latinDigits, cairoDay, waLink, showPhone, isWide, wideMq } from './ui.js';
+  latinDigits, gymDay, waLink, showPhone, isWide, wideMq } from './ui.js';
 import { S, rpc, loadGym, setGym, memberLink, deskLink, brandOf, settingsOf, payOf, geoOf, activePackages, can } from './state.js';
 import { go, render, onLeave, route } from './nav.js';
 import { frame, setNeedsDot } from './shell.js';
 import { gymEditor, brandEditor, packagesEditor, payEditor, importer, safeLogo } from './parts.js';
 import { A, amt, amtIn, amtOut } from './api11.js';
-import { TZ, svgEl } from './ui.js';
+import { svgEl, gymHour } from './ui.js';
+import { remindersTile, regionSummary, messagesSummary } from './messages.js';
 
 const rf = window.rf;
 
@@ -120,7 +121,7 @@ function needCard(n, after) {
       h('p', { class: 'hint' }, t('need_device_h')), err,
       h('div', { class: 'row' }, act(t('nd_ok'), 'ok', 'approve', () => A.approveDevice(n), t('nd_ok_done'))));
   } else if (n.k === 'installment_due') {
-    const late = n.due_date && n.due_date < cairoDay();
+    const late = n.due_date && n.due_date < gymDay();
     const wa = waLink(n.phone, t('wa_due', { n: (n.name || '').split(' ')[0], a: money(n.amount), g: nameOf(S.gym) }));
     fill(card, head('cash', late ? 'danger' : 'warn', t(late ? 'need_inst_late' : 'need_inst'), n.name),
       kv([[t('n_amount'), n.amount != null ? money(n.amount) : null], [t('rc_due'), n.due_date ? fmtDate(n.due_date) : null], [t('m_phone'), n.phone ? showPhone(n.phone) : null, true]]),
@@ -174,7 +175,7 @@ function guestSheet(n, done) {
 const remindText = m => t('wa_remind', { n: (m.name || '').split(' ')[0], g: nameOf(S.gym), d: fmtDate(m.ends) });
 
 function endingList(rows) {
-  const d0 = cairoDay(), soon = rows.filter(m => m.status !== 'guest' && m.status !== 'pending' && m.ends && m.ends >= d0 && daysLeft(m.ends) <= 7)
+  const d0 = gymDay(), soon = rows.filter(m => m.status !== 'guest' && m.status !== 'pending' && m.ends && m.ends >= d0 && daysLeft(m.ends) <= 7)
     .sort((a, b) => (a.ends < b.ends ? -1 : a.ends > b.ends ? 1 : 0));
   if (!soon.length) return h('div', { class: 'empty', id: 'ending-empty' }, h('span', null, t('end_none')));
   return h('div', { class: 'list', id: 'ending' },
@@ -193,11 +194,11 @@ const change = (cur, prev) => (prev ? Math.round((cur - prev) / prev * 100) : nu
 const trendEl = (pct, key) => (pct == null ? null : h('small', { class: 'trend ' + (pct > 0 ? 'up' : pct < 0 ? 'down' : 'flat'), 'data-trend': pct },
   (pct > 0 ? '▲ ' : pct < 0 ? '▼ ' : '') + t(key, { n: Math.abs(pct) })));
 
-/** Check-ins per Cairo hour today, as 24 small bars. */
+/** Check-ins per hour today (gym time), as 24 small bars. */
 function hourChart(hours) {
   const v = Array.from({ length: 24 }, (_, i) => Number((hours || [])[i] || 0));
   const max = Math.max(1, ...v), W = 336, H = 92, top = 6, ch = 64, gw = W / 24, bw = gw * 0.62;
-  const nowH = Number(new Intl.DateTimeFormat('en-GB', { timeZone: TZ, hour: '2-digit', hour12: false }).format(new Date())) % 24;
+  const nowH = gymHour();
   const svg = svgEl('svg', { viewBox: `0 0 ${W} ${H}`, class: 'chart hours', role: 'img', 'aria-label': t('hc_aria', { n: v.reduce((a, b) => a + b, 0) }) },
     svgEl('line', { x1: 0, x2: W, y1: top + ch + 0.5, y2: top + ch + 0.5, class: 'axis' }));
   v.forEach((n, i) => {
@@ -297,7 +298,7 @@ export function homeScreen() {
       h('div', { class: 'col' },
         can('money') ? [h('div', { class: 'section-label' }, t('hm_money')), moneyEl] : null,
         h('div', { class: 'section-label' }, t('hm_members')), membersEl, splitEl,
-        h('div', { class: 'section-label' }, t('home_stats')), todayEl, extraEl),
+        h('div', { class: 'section-label' }, t('home_stats')), todayEl, extraEl, remindersTile()),
       h('div', { class: 'col' },
         h('div', { class: 'hd', style: { display: 'flex', alignItems: 'center', gap: '8px' } }, h('div', { class: 'section-label', style: { flex: '1', margin: 0 } }, t('home_needs')), stamp, refreshBtn),
         err, needsEl,
@@ -436,15 +437,19 @@ export function settingsScreen() {
         h('div', { class: 'section-label' }, t('set_gym')),
         navCard('settings/gym', 'gym', t('set_name'), nameOf(g)),
         navCard('settings/location', 'pin', t('loc_t'), geoSet ? t('loc_set', { r: geo.radius_m || 120 }) : t('loc_unset')),
+        navCard('settings/region', 'globe', t('rg_t'), regionSummary()),
         navCard('settings/brand', 'brush', t('wz2_t'), t('set_brand_h')),
         navCard('settings/packages', 'tag', t('wz3_t'), t('set_pk_h', { n: activePackages().length })),
         navCard('settings/pay', 'cash', t('wz4_t'), payBits || t('rv_no_pay')),
         can('members') ? navCard('members/add', 'users', t('mem_add'), t('rv_members', { n: S.counts.members || 0 })) : null,
+        h('div', { class: 'section-label' }, t('nm_t')),
+        navCard('settings/messages', 'chat', t('nm_t'), messagesSummary()),
         h('div', { class: 'section-label' }, t('set_rules')),
         h('div', { class: 'card' }, h('b', null, t('set_posts')), seg, postsHint),
         h('div', { class: 'card' }, h('div', { class: 'trow' }, h('div', { class: 'tx' }, h('b', null, t('set_cross')), h('small', null, t('set_cross_h'))), crossT)),
         ruleErr, ruleOk,
       ] : can('desk') ? [h('div', { class: 'section-label' }, t('set_share')), navCard('settings/desk', 'desk', t('desk_t'), t('desk_nav_h'))] : null,
+      !full && (can('members') || can('money')) ? navCard('settings/messages', 'chat', t('nm_t'), t('nr_renewed')) : null,
       h('div', { class: 'section-label' }, t('set_lang')),
       langSeg,
       h('div', { class: 'section-label' }, t('set_account')),

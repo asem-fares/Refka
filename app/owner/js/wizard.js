@@ -4,7 +4,7 @@ import { h, run, fmtDate, money, nameOf, icon } from './ui.js';
 import { S, rpc, setGym, loadGym, brandOf, payOf, hasPay, activePackages, mem, linkPrefix } from './state.js';
 import { go } from './nav.js';
 import { frame, langButton } from './shell.js';
-import { gymEditor, brandEditor, packagesEditor, payEditor, importer } from './parts.js';
+import { gymEditor, brandEditor, packagesEditor, payEditor, importer, regionEditor } from './parts.js';
 import { smImport } from './smimport.js';
 
 export const STEPS = 6;
@@ -28,9 +28,11 @@ export function wizard(n) {
   const to = k => 'setup/' + k;
 
   if (n === 1) {
-    const ed = gymEditor();
+    // Name and link, then where the gym is (country, time zone, currency, week start), saved together.
+    const ed = gymEditor(), rg = regionEditor();
     return frame(opts, h('h2', null, t('wz1_t')), h('p', { class: 'lead' }, t('wz1_l')), ed.el,
-      nextBar(t('save_next'), async () => { await ed.save(); return to(2); }));
+      h('div', { class: 'section-label' }, t('wz1_region')), rg.el,
+      nextBar(t('save_next'), async () => { const fresh = !S.gym; await ed.save(); await rg.save(fresh); return to(2); }));
   }
   if (n === 2) {
     const ed = brandEditor();
