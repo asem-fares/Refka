@@ -265,3 +265,49 @@ Desk: `desk_snapshot` member rows get `app` (has user_id) so reception can sugge
 
 ## Deviations v1.3
 (implementers add numbered entries here)
+
+B1. (backend) `p_gym` arguments are `text` (gym id or slug), as in every earlier RPC: `notices_list(p_gym text, p_before timestamptz default null)`,
+    `me_notify_get(p_gym text)`, `me_notify_set(p_gym text, p jsonb)`. Owner RPCs take an optional last `p_gym text default null`
+    like the other owner RPCs: `owner_region_set(p jsonb, p_gym)`, `owner_notices_get(p_gym)`, `owner_notices_set(p jsonb, p_gym)`,
+    `owner_notices_report(p_from date, p_to date, p_gym)`. `owner_notice_test(p_membership uuid, p_kind text)` finds the gym from the member.
+B2. (backend) Region fields: `rf_gym_json` (used by `owner_home`, `owner_get_gym`, `desk_snapshot`, `owner_region_set`, `owner_create_gym`,
+    `owner_update_gym`) and `gym_public` and `member_home.gym` and each `staff_me[].gym` carry `country`, `currency`, `timezone`,
+    `week_start` (0 Sunday .. 6 Saturday) and `dial` (digits, no plus, e.g. `"20"`). `owner_region_set` returns `rf_gym_json`.
+    Errors: `bad_country`, `bad_timezone`, `bad_currency`, `bad_input` (week_start or unknown key), `not_allowed` (needs perm `settings`).
+B3. (backend) Phones: `rf_phone(p, country)` is exactly the rule in app/lib/api.js `phoneDigits`: EG keeps the v1 rule; any other
+    country: digits only, a leading `00` is stripped (international), a leading `+` means international, otherwise one leading
+    trunk prefix is dropped and the dial code prepended; 10 to 15 digits or null. Arabic-Indic digits are NOT converted in SQL
+    (the EG result must stay identical); the front ends convert them before sending.
+B4. (backend) `countries_list()` returns `[{code, dial, trunk, currency, tz, week_start, name_en, name_ar, lang}]` ordered by `name_en`;
+    `lang` is the gym's first language for notices (`ar` for Arab League countries, else `en`). `app/lib/countries.js` is generated
+    by `node tools/gen-countries.js` from the seed in `supabase/migrations/0015_v13_region.sql` and exports
+    `export const COUNTRIES = [ ...same objects... ]` (ESM), sorted by `name_en` with EG first. Do not edit it by hand.
+B5. (backend) `notices_list` returns `{items: [{id, kind, title, body, url, offer, sent_at, read_at, opened_at}], unread}` newest first,
+    30 per page, `p_before` = the `sent_at` of the last item for the next page. `unread` counts all unread sent notices of the
+    member in that gym. Statuses shown: `sent` and `failed` (a failed push still belongs in the inbox). `notice_read` and
+    `notice_opened` return `{ok: true, unread}`; unknown or someone else's id -> `not_found`.
+B6. (backend) `me_notify_get` / `me_notify_set` return `{reminders, offers, push}` where `push` is true when the caller has at least one
+    push subscription. `me_notify_set` keys: `reminders`, `offers` (booleans, both optional), `source` (`settings` default, or `join`).
+    `push_config()` returns `{vapid_public}` (null until the push-send function ran once). `push_subscribe(p)` returns `{ok: true}`;
+    `endpoint` must be `https://`, at most 1000 chars; `p256dh` and `auth` base64url. At most 10 subscriptions per user (oldest dropped).
+    `me_set_lang(p_lang)` accepts `ar` or `en`, returns `{ok: true}`.
+B7. (backend) `member_join(p_slug, p_name, p_gender, p_birth_year, p_notify_reminders boolean default null, p_notify_offers boolean default null)`:
+    null means the default (reminders on, offers off). Consent is logged with source `join` for the membership the call returns.
+B8. (backend) `owner_notices_get` returns `{settings, preview, kinds}`: `settings` is the full object of 2.2 with defaults filled in;
+    `preview` is `{<kind>: {ar: {title, body}, en: {title, body}}}` rendered for the sample member "Ahmed" / "Ahmed" with
+    the gym's names, `{day}` = the weekday 3 days from today, `{n}` = 2, `{amount}` = 500 in the gym currency, and the offer text
+    when set (shown as the offer variant); `kinds` is the ordered list of kinds. `owner_notices_set(p)` takes a partial object
+    (deep-merged per kind) and returns the same as `owner_notices_get`. Ranges: renew_soon.days 1-7, after.days 1-10,
+    winback.days 7-21, last.days 21-60, visits_low.left 1-5, miss_you.days 5-21, send_from 0-23, send_to 1-24 with send_from < send_to,
+    offer text max 120 chars after stripping URLs and `<>`. Bad values -> `bad_input`.
+B9. (backend) `owner_notice_test` returns `{ok, id, title, body}`; errors `not_found`, `no_app` (member has no user_id), `bad_input`
+    (unknown kind), `rate_limited` (more than 5 per user per hour). It is rendered with real data where possible.
+B10. (backend) `owner_notices_report(p_from, p_to)` returns `{from, to, kinds: [{kind, queued, sent, opened, renewed, revenue}],
+    totals: {queued, sent, opened, renewed, revenue}, reach: {push, inbox, none}}`. `queued` and `sent` count notices due in the range,
+    a renewal is attributed to the latest sent notice of that member in the 7 days before it (receipts and tests never count),
+    `revenue` is the amount paid on the attributed renewals. `reach` counts current (not expired) members: `push` = in the app with
+    at least one push subscription, `inbox` = in the app without push, `none` = not in the app. Perm `members` or `money`.
+B11. (backend) Additive columns beyond 2.2 (clients never see the tables): `renewals.amount`, `renewals.payment_id` (unique, makes the
+    backfill idempotent); `notices.note` (why a notice was cancelled: renewed, frozen, consent, setting, late, cap, gone),
+    `notices.claimed_at` (sender lock); `rf_countries.lang`.
+B12. (backend) `desk_snapshot.members[]` rows carry `app` (true when the member joined the app).
