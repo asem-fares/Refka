@@ -1,37 +1,39 @@
-// The daily console after Go Live: link + poster, Home (needs you), Members, Scan, Settings.
+// The daily console after Go Live: link + poster, Home (needs you), Members, Scan, Settings, desk and location.
 import { t, lang, setLang } from './i18n.js';
-import { h, fill, run, toast, sheet, confirmSheet, field, toggle, icon, qrSvg, errText, friendly, today, addMonths, daysLeft, fmtDate, fmtAgo, money, nameOf, initial, debounce } from './ui.js';
-import { S, rpc, loadGym, setGym, memberLink, brandOf, settingsOf, payOf, activePackages } from './state.js';
+import { h, fill, run, toast, sheet, confirmSheet, field, toggle, icon, qrSvg, errText, friendly, today, addMonths, daysLeft, fmtDate, fmtAgo, money, nameOf, initial, debounce,
+  latinDigits, cairoDay, waLink, showPhone, isWide, wideMq } from './ui.js';
+import { S, rpc, loadGym, setGym, memberLink, deskLink, brandOf, settingsOf, payOf, geoOf, activePackages, can } from './state.js';
 import { go, render, onLeave, route } from './nav.js';
 import { frame, setNeedsDot } from './shell.js';
 import { gymEditor, brandEditor, packagesEditor, payEditor, importer, safeLogo } from './parts.js';
+import { A, amt, amtIn, amtOut } from './api11.js';
+import { TZ, svgEl } from './ui.js';
 
 const rf = window.rf;
 
 // ---------------------------------------------------------------- link, QR, poster
-async function copyText(text) {
+export async function copyText(text) {
   try { await navigator.clipboard.writeText(text); return true; } catch (e) { /* fall through */ }
   try {
     const ta = h('textarea', { style: { position: 'fixed', opacity: '0' } }); ta.value = text; document.body.appendChild(ta); ta.select();
     const ok = document.execCommand('copy'); ta.remove(); return ok;
   } catch (e) { return false; }
 }
-function linkBox() {
-  const link = memberLink();
+export function linkBox(link = memberLink(), id = 'member-link', okKey = 'copied_long') {
   const btn = h('button', { type: 'button', class: 'btn primary sm', 'data-act': 'copy' }, t('copy'));
   btn.addEventListener('click', async () => {
     const ok = await copyText(link);
-    btn.textContent = ok ? t('copied') : t('copy'); toast(ok ? t('copied_long') : t('copy_fail'));
+    btn.textContent = ok ? t('copied') : t('copy'); toast(ok ? t(okKey) : t('copy_fail'));
     setTimeout(() => { btn.textContent = t('copy'); }, 2000);
   });
-  return h('div', { class: 'copy-line' }, h('code', { id: 'member-link' }, link), btn);
+  return h('div', { class: 'copy-line' }, h('code', { id }, link), btn);
 }
 function posterEl() {
   const g = S.gym, b = brandOf(g), logo = safeLogo(b.logo), name = nameOf(g);
   return h('div', { class: 'poster', style: { background: b.primary } },
     h('div', { class: 'center', style: { display: 'flex', flexDirection: 'column', gap: '8px', width: '100%' } },
       h('div', { class: 'plogo' }, logo ? h('img', { src: logo, alt: '' }) : initial(name)),
-      h('div', { class: 'pname' }, name)),
+      h('div', { class: 'pname', dir: 'auto' }, name)),
     h('h4', null, t('poster_h')),
     h('div', { class: 'qr' }, qrSvg(memberLink()) || h('span', { style: { color: '#111' } }, memberLink())),
     h('ol', null, [t('poster_1'), t('poster_2'), t('poster_3')].map(x => h('li', null, x))),
@@ -66,14 +68,15 @@ export function posterScreen() {
 }
 
 // ---------------------------------------------------------------- home
-const METHOD = { instapay: 'pay_insta', wallet: 'pay_wallet', cash: 'pay_cash' };
+const METHOD = { instapay: 'pay_insta', wallet: 'pay_wallet', cash: 'pay_cash', card: 'pay_card' };
+export const methodName = m => t(METHOD[m] || 'pay_other');
 const pkgName = x => (x && typeof x === 'object' ? nameOf(x) : x || '');
 
 function needCard(n, after) {
   const err = h('div', { class: 'err', role: 'alert' });
-  const kv = pairs => h('div', { class: 'kv' }, pairs.filter(p => p && p[1] != null && p[1] !== '').flatMap(([k, v, ltr]) => [h('span', null, k), h('b', { class: ltr ? 'ltr' : '' }, v)]));
+  const kv = pairs => h('div', { class: 'kv' }, pairs.filter(p => p && p[1] != null && p[1] !== '').flatMap(([k, v, ltr]) => [h('span', null, k), h('b', { class: ltr ? 'ltr' : '', dir: ltr ? null : 'auto' }, v)]));
   const head = (ic, cls, title, who) => h('div', { class: 'hd' }, h('span', { class: 'ic ' + cls }, icon(ic)),
-    h('div', { class: 'tx' }, h('b', null, who || t('someone')), h('small', null, title + (n.at ? ' · ' + fmtAgo(n.at) : ''))));
+    h('div', { class: 'tx' }, h('b', { dir: 'auto' }, who || t('someone')), h('small', null, title + (n.at ? ' · ' + fmtAgo(n.at) : ''))));
   const card = h('div', { class: 'card', 'data-need': n.k, 'data-id': n.id });
   const act = (label, cls, name, fn, okMsg) => {
     const b = h('button', { type: 'button', class: 'btn sm ' + cls, 'data-act': name }, label);
@@ -87,7 +90,7 @@ function needCard(n, after) {
   };
   if (n.k === 'pay') {
     fill(card, head('cash', 'ok', t('need_pay'), n.name),
-      kv([[t('n_amount'), n.amount != null ? money(n.amount) : null], [t('n_pkg'), pkgName(n.package)], [t('n_method'), n.method ? t(METHOD[n.method] || 'pay_other') : null], [t('n_ref'), n.ref, true]]),
+      kv([[t('n_amount'), n.amount != null ? money(n.amount) : null], [t('n_pkg'), pkgName(n.package)], [t('n_method'), n.method ? methodName(n.method) : null], [t('n_ref'), n.ref, true]]),
       h('p', { class: 'hint' }, t(n.method === 'cash' ? 'need_pay_cash_h' : 'need_pay_h')), err,
       h('div', { class: 'row' },
         act(t('reject'), 'danger', 'reject', async () => (await confirmSheet(t('pay_rej_q'), t('pay_rej_h'), t('reject'), true)) ? rpc('owner_decide_payment', { p_id: n.id, p_ok: false }) : false, t('rejected')),
@@ -96,29 +99,51 @@ function needCard(n, after) {
     const approve = h('button', { type: 'button', class: 'btn sm ok', 'data-act': 'approve' }, t('guest_ok'));
     approve.addEventListener('click', () => guestSheet(n, () => { toast(t('guest_ok_done')); card.remove(); after(); }));
     fill(card, head('guest', 'warn', t('need_guest'), n.name),
-      kv([[t('m_phone'), n.phone ? String(n.phone).replace(/^\+20/, '0') : null, true], [t('m_gender'), n.gender ? t(n.gender === 'm' ? 'g_m' : 'g_f') : null]]),
+      kv([[t('m_phone'), n.phone ? showPhone(n.phone) : null, true], [t('m_gender'), n.gender ? t(n.gender === 'm' ? 'g_m' : 'g_f') : null]]),
       h('p', { class: 'hint' }, t('need_guest_h')), err,
       h('div', { class: 'row' },
         act(t('guest_no'), 'danger', 'reject', async () => (await confirmSheet(t('guest_rej_q', { n: n.name || '' }), t('guest_rej_h'), t('guest_no'), true)) ? rpc('owner_decide_guest', { p_membership_id: n.id, p_ok: false, p_package_id: null, p_ends: null }) : false, t('rejected')),
         approve));
+  } else if (n.k === 'pending') {
+    // F1: someone signed in with a phone that is on the gym list. The gym confirms it is really that member.
+    const listed = n.listed_name || n.name, claimed = n.claimed_name || n.profile_name || null;
+    const mid = n.membership_id || n.id;
+    fill(card, head('guest', 'warn', t('need_claim'), listed),
+      kv([[t('claim_listed'), listed], [t('claim_gave'), claimed && claimed !== listed ? claimed : null], [t('m_phone'), n.phone ? showPhone(n.phone) : null, true]]),
+      h('p', { class: 'hint' }, t('need_claim_h')), err,
+      h('div', { class: 'row' },
+        act(t('claim_no'), 'danger', 'reject', async () => (await confirmSheet(t('claim_rej_q'), t('claim_rej_h'), t('claim_no'), true)) ? A.decideClaim(mid, false) : false, t('rejected')),
+        act(t('claim_ok'), 'ok', 'approve', () => A.decideClaim(mid, true), t('claim_ok_done'))));
+  } else if (n.k === 'new_device') {
+    fill(card, head('phone', 'warn', t('need_device'), n.name || n.staff_name),
+      kv([[t('nd_role'), n.role_label ? (lang() === 'ar' ? n.role_label_ar || n.role_label : n.role_label) : null], [t('nd_when'), n.at ? fmtAgo(n.at) : null]]),
+      h('p', { class: 'hint' }, t('need_device_h')), err,
+      h('div', { class: 'row' }, act(t('nd_ok'), 'ok', 'approve', () => A.approveDevice(n), t('nd_ok_done'))));
+  } else if (n.k === 'installment_due') {
+    const late = n.due_date && n.due_date < cairoDay();
+    const wa = waLink(n.phone, t('wa_due', { n: (n.name || '').split(' ')[0], a: money(n.amount), g: nameOf(S.gym) }));
+    fill(card, head('cash', late ? 'danger' : 'warn', t(late ? 'need_inst_late' : 'need_inst'), n.name),
+      kv([[t('n_amount'), n.amount != null ? money(n.amount) : null], [t('rc_due'), n.due_date ? fmtDate(n.due_date) : null], [t('m_phone'), n.phone ? showPhone(n.phone) : null, true]]),
+      h('p', { class: 'hint' }, t('need_inst_h')),
+      wa ? h('a', { class: 'btn ghost sm wa', href: wa, target: '_blank', rel: 'noopener noreferrer', 'data-act': 'wa' }, icon('chat'), h('span', null, t('wa_remind_btn'))) : null);
   } else if (n.k === 'report') {
     const about = n.about_name || (n.about && n.about.name) || null;
     const post = n.post || null, body = n.body || (post && post.body) || n.post_body || null, img = safeImg(n.img || (post && post.img) || n.post_img);
     fill(card, head('flag', 'danger', t('need_report'), n.name),
       kv([[t('r_about'), about], [t('r_reason'), n.reason]]),
-      body ? h('div', { class: 'quote' }, body) : null, img ? h('img', { class: 'postimg', src: img, alt: '' }) : null,
+      body ? h('div', { class: 'quote', dir: 'auto' }, body) : null, img ? h('img', { class: 'postimg', src: img, alt: '' }) : null,
       h('p', { class: 'hint' }, t('need_report_h')), err,
       h('div', { class: 'row' },
         (n.about_post || (post && post.id)) && (!post || post.status !== 'hidden') ? act(t('post_hide'), 'danger', 'hide', async () => { await rpc('owner_decide_post', { p_id: n.about_post || post.id, p_action: 'hide' }); await rpc('owner_resolve_report', { p_id: n.id }); }, t('post_hidden')) : null,
         act(t('report_done'), 'primary', 'done', () => rpc('owner_resolve_report', { p_id: n.id }), t('report_done_ok'))));
-  } else {
+  } else if (n.k === 'post') {
     const img = safeImg(n.img);
     fill(card, head('post', '', t('need_post'), n.name),
-      n.body ? h('div', { class: 'quote' }, n.body) : null, img ? h('img', { class: 'postimg', src: img, alt: '' }) : null, err,
+      n.body ? h('div', { class: 'quote', dir: 'auto' }, n.body) : null, img ? h('img', { class: 'postimg', src: img, alt: '' }) : null, err,
       h('div', { class: 'row' },
         act(t('post_hide'), 'danger', 'hide', () => rpc('owner_decide_post', { p_id: n.id, p_action: 'hide' }), t('post_hidden')),
         act(t('post_ok'), 'ok', 'approve', () => rpc('owner_decide_post', { p_id: n.id, p_action: 'approve' }), t('post_ok_done'))));
-  }
+  } else return null;   // a kind this console does not know yet: the desk handles it
   return card;
 }
 const safeImg = u => (typeof u === 'string' && /^data:image\/(png|jpeg|webp|gif);base64,[A-Za-z0-9+/=]+$/.test(u) ? u : null);
@@ -139,125 +164,145 @@ function guestSheet(n, done) {
       });
       if (r.ok) { close(); done(); }
     });
-    return [h('h3', null, t('guest_sheet_t', { n: n.name || '' })), h('p', { class: 'mini' }, t('guest_sheet_h')),
+    return [h('h3', { dir: 'auto' }, t('guest_sheet_t', { n: n.name || '' })), h('p', { class: 'mini' }, t('guest_sheet_h')),
       pks.length ? field(t('m_pkg'), pk) : h('div', { class: 'notice warn' }, t('err_need_package')), fE, err,
       h('div', { class: 'row' }, h('button', { type: 'button', class: 'btn ghost', onclick: close }, t('cancel')), ok)];
   });
 }
 
+/** Message for the WhatsApp reminder, in the console language. */
+const remindText = m => t('wa_remind', { n: (m.name || '').split(' ')[0], g: nameOf(S.gym), d: fmtDate(m.ends) });
+
+function endingList(rows) {
+  const d0 = cairoDay(), soon = rows.filter(m => m.status !== 'guest' && m.status !== 'pending' && m.ends && m.ends >= d0 && daysLeft(m.ends) <= 7)
+    .sort((a, b) => (a.ends < b.ends ? -1 : a.ends > b.ends ? 1 : 0));
+  if (!soon.length) return h('div', { class: 'empty', id: 'ending-empty' }, h('span', null, t('end_none')));
+  return h('div', { class: 'list', id: 'ending' },
+    soon.slice(0, 8).map(m => {
+      const wa = waLink(m.phone, remindText(m)), left = daysLeft(m.ends);
+      return h('div', { class: 'card row-card', 'data-ending': m.id },
+        h('div', { class: 'tx' }, h('b', { dir: 'auto' }, m.name || t('someone')),
+          h('small', null, [left === 0 ? t('ms_today') : t('ms_days', { n: left }), pkgName(m.package)].filter(Boolean).join(' · '))),
+        wa ? h('a', { class: 'btn ghost sm wa', href: wa, target: '_blank', rel: 'noopener noreferrer', 'data-act': 'wa', 'aria-label': t('wa_aria', { n: m.name || '' }) }, icon('chat'), h('span', null, t('wa'))) : null);
+    }),
+    soon.length > 8 ? h('button', { type: 'button', class: 'btn link', onclick: () => go('members/f/soon') }, t('end_all', { n: soon.length })) : null);
+}
+
+/** Percent change, or null when there is nothing to compare with. */
+const change = (cur, prev) => (prev ? Math.round((cur - prev) / prev * 100) : null);
+const trendEl = (pct, key) => (pct == null ? null : h('small', { class: 'trend ' + (pct > 0 ? 'up' : pct < 0 ? 'down' : 'flat'), 'data-trend': pct },
+  (pct > 0 ? '▲ ' : pct < 0 ? '▼ ' : '') + t(key, { n: Math.abs(pct) })));
+
+/** Check-ins per Cairo hour today, as 24 small bars. */
+function hourChart(hours) {
+  const v = Array.from({ length: 24 }, (_, i) => Number((hours || [])[i] || 0));
+  const max = Math.max(1, ...v), W = 336, H = 92, top = 6, ch = 64, gw = W / 24, bw = gw * 0.62;
+  const nowH = Number(new Intl.DateTimeFormat('en-GB', { timeZone: TZ, hour: '2-digit', hour12: false }).format(new Date())) % 24;
+  const svg = svgEl('svg', { viewBox: `0 0 ${W} ${H}`, class: 'chart hours', role: 'img', 'aria-label': t('hc_aria', { n: v.reduce((a, b) => a + b, 0) }) },
+    svgEl('line', { x1: 0, x2: W, y1: top + ch + 0.5, y2: top + ch + 0.5, class: 'axis' }));
+  v.forEach((n, i) => {
+    const x = i * gw + (gw - bw) / 2, hh = n ? Math.max(2, n / max * ch) : 0;
+    const g = svgEl('g', { 'data-hour': i }, svgEl('title', null, t('hc_title', { h: String(i).padStart(2, '0'), n })));
+    if (hh) g.appendChild(svgEl('rect', { x, y: top + ch - hh, width: bw, height: hh, rx: 2, class: i === nowH ? 'bar-now' : 'bar-in' }));
+    svg.appendChild(g);
+    if (i % 3 === 0) svg.appendChild(svgEl('text', { x: x + bw / 2, y: H - 6, 'text-anchor': 'middle', class: 'lbl' }, String(i)));
+  });
+  return h('div', { class: 'chart-wrap', dir: 'ltr', id: 'hour-chart' }, svg);
+}
+
 export function homeScreen() {
-  const statsEl = h('div', { class: 'stats' }), needsEl = h('div', { class: 'list', id: 'needs' });
+  const membersEl = h('div', { class: 'stats four', id: 'home-members' }), splitEl = h('div', { id: 'home-split' });
+  const todayEl = h('div', { class: 'card', id: 'home-today' }), needsEl = h('div', { class: 'list', id: 'needs' });
+  const moneyEl = h('div', { class: 'stats two', id: 'home-money' }), extraEl = h('div', { class: 'stats', id: 'home-extra' });
+  const endEl = h('div', { id: 'ending-box' });
   const err = h('div', { class: 'err', role: 'alert' });
   const stamp = h('span', { class: 'hint' });
   const refreshBtn = h('button', { type: 'button', class: 'btn link', 'data-act': 'refresh' }, t('refresh'));
   let sig = null, alive = true, loadedOnce = false;
   fill(needsEl, h('div', { class: 'boot', style: { minHeight: '120px' } }, h('span', { class: 'spin big' })));
 
-  function paintStats(s) {
-    s = s || {};
-    const items = [['st_members', s.members], ['st_active', s.active_now], ['st_today', s.checkins_today], ['st_expiring', s.expiring_7d], ['st_refkas', s.refkas]];
-    fill(statsEl, items.map(([k, v]) => h('div', { class: 'stat', 'data-stat': k }, h('b', null, v == null ? '0' : v), h('span', null, t(k)))));
+  const tile = (k, v, to, cls, extra) => {
+    const kids = [h('b', null, v == null ? '0' : Number(v).toLocaleString('en-US')), h('span', null, t(k)), extra || null];
+    return to ? h('button', { type: 'button', class: 'stat tap' + (cls ? ' ' + cls : ''), 'data-stat': k, onclick: () => go(to) }, kids)
+      : h('div', { class: 'stat' + (cls ? ' ' + cls : ''), 'data-stat': k }, kids);
+  };
+  const mem = f => (can('members') ? 'members/f/' + f : null);
+  function paint(d) {
+    const s = Object.assign({}, d, d.stats || {});
+    const total = s.total ?? s.members;
+    fill(membersEl,
+      tile('st_members', total, mem('all')), tile(s.active != null ? 'st_active_m' : 'st_active', s.active ?? s.active_now, mem('active'), 'ok'),
+      tile('st_expired', s.expired, mem('ended'), s.expired ? 'bad' : ''), tile('st_frozen', s.frozen, mem('frozen')));
+    const male = Number(s.male || 0), female = Number(s.female || 0), mf = male + female;
+    fill(splitEl, mf ? h('div', { class: 'card split', id: 'gender-split' },
+      h('div', { class: 'brow-hd' }, h('span', { class: 'tx' }, t('hm_men', { n: male.toLocaleString('en-US') })), h('span', null, t('hm_women', { n: female.toLocaleString('en-US') }))),
+      h('div', { class: 'meter big', role: 'img', 'aria-label': t('hm_split', { a: male, b: female }) }, h('i', { class: 'm-in', style: { width: (male / mf * 100) + '%' } }), h('i', { class: 'm-w', style: { width: (female / mf * 100) + '%' } }))) : null);
+    const ci = Number(s.checkins_today || 0);
+    fill(todayEl, h('div', { class: 'hd' }, h('div', { class: 'tx' }, h('b', { class: 'big-num', 'data-stat': 'st_today' }, ci.toLocaleString('en-US')), h('small', null, t('st_today'))),
+      trendEl(s.checkins_prev != null ? change(ci, Number(s.checkins_prev)) : null, 'tr_week'),
+      can('members') ? h('button', { type: 'button', class: 'btn ghost sm', 'data-act': 'today-list', onclick: () => go('members/f/today') }, t('hm_who')) : null),
+      hourChart(s.checkins_hourly));
+    fill(extraEl,
+      tile('st_expiring', s.expiring_7d, mem('soon'), s.expiring_7d ? 'warn' : ''),
+      tile('st_balance', null, can('money') ? 'reports/installments/month' : mem('balance'), s.balance_due_total ? 'warn' : '', null),
+      tile('st_pt', s.pt_active, can('money') || can('staff') ? 'reports/pt/month' : null),
+      tile('st_refkas', s.refkas, null));
+    const bal = extraEl.querySelector('[data-stat="st_balance"] b'); if (bal) bal.textContent = money(s.balance_due_total || 0);
+    if (can('money')) {
+      const mt = (k, v, range, prev) => h('button', { type: 'button', class: 'stat tap money-tile', 'data-money': range, onclick: () => go('money/' + range) },
+        h('span', null, t(k)), h('b', null, money(amtIn(v))),
+        amtOut(v) ? h('small', null, t('mn_out_short', { n: money(amtOut(v)) })) : null,
+        prev ? trendEl(change(amtIn(v), amtIn(prev)), 'tr_month') : null);
+      fill(moneyEl, mt('hm_today', d.money_today, 'today'), mt('hm_month', d.money_month, 'month', d.money_prev_month));
+    }
   }
   function paintNeeds(needs) {
     setNeedsDot(needs.length);
     if (!needs.length) {
-      return fill(needsEl, h('div', { class: 'empty', id: 'needs-empty' }, h('b', null, t('home_clear')), h('span', null, t(S.counts.members ? 'home_clear_h' : 'home_clear_new')),
-        S.counts.members ? h('button', { type: 'button', class: 'btn ghost sm', onclick: () => go('link') }, t('home_share'))
+      return fill(needsEl, h('div', { class: 'empty', id: 'needs-empty' }, h('b', null, t('home_clear')), h('span', null, t(S.counts.members || S.role === 'staff' ? 'home_clear_h' : 'home_clear_new')),
+        S.role === 'staff' ? null : S.counts.members ? h('button', { type: 'button', class: 'btn ghost sm', onclick: () => go('link') }, t('home_share'))
           : h('button', { type: 'button', class: 'btn primary sm', onclick: () => go('members/add') }, t('mem_add'))));
     }
-    fill(needsEl, needs.map(n => needCard(n, () => load(true))));
+    fill(needsEl, needs.map(n => needCard(n, () => load(true))).filter(Boolean));
+  }
+  async function loadEnding() {
+    if (!can('members')) return;
+    try {
+      const r = await rpc('owner_members', { p_q: '', p_filter: { status: 'soon', sort: 'ends', limit: 50 } });
+      if (alive) fill(endEl, endingList(Array.isArray(r) ? r : (r && r.rows) || []));
+    } catch (e) { if (alive) fill(endEl, h('div', { class: 'err' }, errText(e))); }
   }
   async function load(quiet, btn) {
     const r = await run(btn || null, quiet && loadedOnce ? h('div') : err, () => rpc('owner_home'));
     if (!alive || !r.ok) { if (!loadedOnce && alive) fill(needsEl, h('button', { type: 'button', class: 'btn ghost full', onclick: () => load(false) }, t('retry'))); return; }
     const d = r.data || {}; loadedOnce = true; err.textContent = '';
     if (d.gym) setGym(d.gym);
-    paintStats(d.stats);
-    const needs = d.needs || [], s = needs.map(n => n.k + n.id).join('|');
-    // Do not redraw while he is in the middle of an action on a card or has a sheet open.
+    paint(d);
+    const needs = (d.needs || []).filter(n => ['pay', 'guest', 'pending', 'new_device', 'installment_due', 'report', 'post'].includes(n.k)), s = needs.map(n => n.k + n.id).join('|');
+    // Do not redraw while the owner is in the middle of an action on a card or has a sheet open.
     const busy = needsEl.querySelector('[data-busy]') || document.querySelector('#layer .sheet');
     if (s !== sig && !(quiet && busy)) { sig = s; paintNeeds(needs); } else setNeedsDot(needs.length);
     stamp.textContent = t('updated_now');
   }
-  refreshBtn.addEventListener('click', () => load(false, refreshBtn));
+  refreshBtn.addEventListener('click', () => { load(false, refreshBtn); loadEnding(); });
   const timer = setInterval(() => { if (document.visibilityState === 'visible') load(true); }, 30000);
   const onVis = () => { if (document.visibilityState === 'visible') load(true); };
   document.addEventListener('visibilitychange', onVis);
   onLeave(() => { alive = false; clearInterval(timer); document.removeEventListener('visibilitychange', onVis); });
 
-  paintStats(null);
-  frame({ title: nameOf(S.gym), brand: true, tabs: true, name: 'home' },
-    h('div', { class: 'section-label' }, t('home_stats')), statsEl,
-    h('div', { class: 'hd', style: { display: 'flex', alignItems: 'center', gap: '8px' } }, h('div', { class: 'section-label', style: { flex: '1', margin: 0 } }, t('home_needs')), stamp, refreshBtn),
-    err, needsEl);
-  load(false);
-}
-
-// ---------------------------------------------------------------- members
-function memberState(m) {
-  if (m.status === 'guest') return { k: 'guest', pill: 'warn', label: t('ms_guest') };
-  const d = daysLeft(m.ends);
-  if (d == null) return { k: 'active', pill: 'done', label: t('ms_open') };
-  if (d < 0) return { k: 'ended', pill: 'bad', label: t('ms_ended', { n: -d }) };
-  if (d === 0) return { k: 'soon', pill: 'warn', label: t('ms_today') };
-  if (d <= 7) return { k: 'soon', pill: 'warn', label: t('ms_days', { n: d }) };
-  return { k: 'active', pill: 'done', label: t('ms_days', { n: d }) };
-}
-export function membersScreen() {
-  let all = [], filter = 'all', alive = true, seq = 0;
-  const q = h('input', { class: 'input', type: 'search', dir: 'auto', placeholder: t('mem_search'), 'aria-label': t('mem_search'), enterkeyhint: 'search' });
-  const chips = h('div', { class: 'chips scroll', role: 'tablist' }), listEl = h('div', { class: 'list', id: 'members' }), err = h('div', { class: 'err', role: 'alert' });
-  const count = h('div', { class: 'hint' });
-  const FILTERS = [['all', 'mf_all'], ['active', 'mf_active'], ['soon', 'mf_soon'], ['ended', 'mf_ended'], ['notjoined', 'mf_notjoined'], ['guest', 'mf_guest']];
-  const match = m => filter === 'all' || (filter === 'notjoined' ? !m.joined && m.status !== 'guest' : memberState(m).k === filter);
-  function paint() {
-    fill(chips, FILTERS.map(([k, key]) => {
-      const n = k === 'all' ? all.length : all.filter(m => (k === 'notjoined' ? !m.joined && m.status !== 'guest' : memberState(m).k === k)).length;
-      return h('button', { type: 'button', class: 'chip' + (filter === k ? ' on' : ''), role: 'tab', 'aria-selected': String(filter === k), 'data-f': k, onclick: () => { filter = k; paint(); } }, t(key) + ' ' + n);
-    }));
-    const rows = all.filter(match);
-    count.textContent = rows.length ? t('mem_count', { n: rows.length }) : '';
-    if (!rows.length) {
-      const none = !all.length && !q.value.trim();
-      return fill(listEl, h('div', { class: 'empty' }, h('b', null, t(none ? 'mem_empty' : 'mem_none')), h('span', null, t(none ? 'mem_empty_h' : 'mem_none_h')),
-        none ? h('button', { type: 'button', class: 'btn primary sm', onclick: () => go('members/add') }, t('mem_add')) : null));
-    }
-    fill(listEl, rows.slice(0, 300).map(m => {
-      const st = memberState(m), e = h('div', { class: 'err', role: 'alert' });
-      const ok = h('div', { class: 'okmsg', role: 'status' });
-      const last = h('small', null, m.last_checkin ? t('mem_last', { t: fmtAgo(m.last_checkin) }) : t('mem_never'));
-      const btn = h('button', { type: 'button', class: 'btn ghost sm', 'data-act': 'checkin' }, t('mem_checkin'));
-      btn.addEventListener('click', async () => {
-        ok.textContent = '';
-        const r = await run(btn, e, () => rpc('owner_checkin', { p_membership_id: m.id }).catch(x => { throw x.code === 'expired' ? friendly(t('scan_expired')) : x.code === 'not_member' ? friendly(t('ms_guest')) : x; }));
-        if (r.ok) { ok.textContent = t(r.data && r.data.already ? 'scan_already' : 'mem_checked'); m.last_checkin = new Date().toISOString(); last.textContent = t('mem_last', { t: fmtAgo(m.last_checkin) }); }
-      });
-      return h('div', { class: 'card', 'data-member': m.id },
-        h('div', { class: 'hd' }, h('div', { class: 'tx' }, h('b', null, m.name || t('someone')), h('small', { class: 'ltr' }, String(m.phone || '').replace(/^\+20/, '0'))),
-          h('span', { class: 'pill ' + st.pill }, st.label)),
-        h('small', null, [pkgName(m.package) || t('mem_nopkg'), m.ends ? t('ends_on', { d: fmtDate(m.ends) }) : null, m.joined ? null : t('mem_notjoined')].filter(Boolean).join(' · ')),
-        h('div', { class: 'hd' }, h('div', { class: 'tx' }, last), m.status === 'guest' ? null : btn), e, ok);
-    }), rows.length > 300 ? h('div', { class: 'hint center' }, t('mem_more')) : null);
-  }
-  async function load() {
-    const my = ++seq;
-    const r = await run(null, err, () => rpc('owner_members', { p_q: q.value.trim() }));
-    if (!alive || my !== seq) return;
-    if (!r.ok) return fill(listEl, h('button', { type: 'button', class: 'btn ghost full', onclick: load }, t('retry')));
-    all = r.data || []; paint();
-  }
-  q.addEventListener('input', debounce(load, 300));
-  onLeave(() => { alive = false; });
-  fill(listEl, h('div', { class: 'boot', style: { minHeight: '120px' } }, h('span', { class: 'spin big' })));
-  frame({ title: t('tab_members'), tabs: true, name: 'members',
-    right: h('button', { type: 'button', class: 'chip-btn', 'data-act': 'add-members', onclick: () => go('members/add') }, '+ ' + t('mem_add_short')) },
-    q, chips, count, err, listEl);
-  load();
-}
-export function addMembersScreen() {
-  const im = importer();
-  frame({ title: t('mem_add'), back: 'members', name: 'members-add' }, h('p', { class: 'lead', style: { margin: 0 } }, t('wz5_l')), im.el,
-    h('button', { type: 'button', class: 'btn ghost full', onclick: () => go('members') }, t('mem_back')));
+  paint({});
+  const scanBtn = S.role === 'owner' || can('desk') ? h('button', { type: 'button', class: 'chip-btn', 'data-act': 'scan', onclick: () => go('scan') }, t('tab_scan')) : null;
+  frame({ title: nameOf(S.gym), brand: true, tabs: true, name: 'home', right: scanBtn },
+    h('div', { class: 'home-grid' },
+      h('div', { class: 'col' },
+        can('money') ? [h('div', { class: 'section-label' }, t('hm_money')), moneyEl] : null,
+        h('div', { class: 'section-label' }, t('hm_members')), membersEl, splitEl,
+        h('div', { class: 'section-label' }, t('home_stats')), todayEl, extraEl),
+      h('div', { class: 'col' },
+        h('div', { class: 'hd', style: { display: 'flex', alignItems: 'center', gap: '8px' } }, h('div', { class: 'section-label', style: { flex: '1', margin: 0 } }, t('home_needs')), stamp, refreshBtn),
+        err, needsEl,
+        can('members') ? [h('div', { class: 'section-label' }, t('end_t')), endEl] : null)));
+  load(false); loadEnding();
 }
 
 // ---------------------------------------------------------------- scan
@@ -271,7 +316,7 @@ export function scanScreen() {
 
   function show(kind, big, lines) {
     fill(resultEl, h('div', { class: 'scan-state ' + (kind === 'ok' ? 'st-ok' : 'st-bad'), 'data-result': kind },
-      h('div', { class: 'mark' }, kind === 'ok' ? '✓' : '✕'), h('div', { class: 'big' }, big), lines.filter(Boolean).map(l => h('div', null, l))));
+      h('div', { class: 'mark' }, kind === 'ok' ? '✓' : '✕'), h('div', { class: 'big', dir: 'auto' }, big), lines.filter(Boolean).map(l => h('div', null, l))));
     if (navigator.vibrate) try { navigator.vibrate(kind === 'ok' ? 60 : [80, 60, 80]); } catch (e) { /* not allowed */ }
   }
   async function check(token, btn) {
@@ -289,7 +334,7 @@ export function scanScreen() {
       code.value = '';
     } else {
       const c = r.error && r.error.code;
-      show('bad', t(c === 'expired' ? 'scan_old' : c === 'not_found' || c === 'bad_input' ? 'scan_bad' : 'scan_fail'), [c === 'expired' ? t('scan_old_h') : c === 'not_found' || c === 'bad_input' ? t('scan_bad_h') : errText(r.error)]);
+      show('bad', t(c === 'expired' ? 'scan_old' : c === 'not_found' || c === 'bad_input' || c === 'bad_token' ? 'scan_bad' : 'scan_fail'), [c === 'expired' ? t('scan_old_h') : c === 'not_found' || c === 'bad_input' || c === 'bad_token' ? t('scan_bad_h') : errText(r.error)]);
     }
   }
   send.addEventListener('click', () => check(code.value, send));
@@ -333,17 +378,19 @@ export function scanScreen() {
   paintCam();
   onLeave(() => { alive = false; stop(); });
   frame({ title: t('tab_scan'), tabs: true, name: 'scan' },
-    h('p', { class: 'lead', style: { margin: 0 } }, t('scan_l')),
-    resultEl, camBox, camErr,
-    h('div', { class: 'section-label' }, t('scan_or')),
-    h('div', { class: 'field' }, h('div', { class: 'hint' }, t('scan_code_h')), code, err), send);
+    h('div', { class: 'narrow list' },
+      h('p', { class: 'lead', style: { margin: 0 } }, t('scan_l')),
+      resultEl, camBox, camErr,
+      h('div', { class: 'section-label' }, t('scan_or')),
+      h('div', { class: 'field' }, h('div', { class: 'hint' }, t('scan_code_h')), code, err), send));
 }
 
 // ---------------------------------------------------------------- settings
+const navCard = (path, ic, title, detail) => h('button', { type: 'button', class: 'card navrow', 'data-go': path, onclick: () => go(path) },
+  h('span', { class: 'ic' }, icon(ic)), h('span', { class: 'tx' }, h('b', null, title), detail ? h('small', { dir: 'auto' }, detail) : null), h('span', { class: 'chev', 'aria-hidden': 'true' }, '›'));
+
 export function settingsScreen() {
-  const g = S.gym, st = settingsOf(g), p = payOf(g);
-  const nav = (path, ic, title, detail) => h('button', { type: 'button', class: 'card navrow', 'data-go': path, onclick: () => go(path) },
-    h('span', { class: 'ic' }, icon(ic)), h('span', { class: 'tx' }, h('b', null, title), detail ? h('small', null, detail) : null), h('span', { class: 'chev', 'aria-hidden': 'true' }, '›'));
+  const g = S.gym, st = settingsOf(g), p = payOf(g), geo = geoOf(g), full = can('settings');
   const payBits = [p.instapay ? t('pay_insta') : null, p.wallet ? t('pay_wallet') : null, p.cash ? t('pay_cash') : null].filter(Boolean).join(' · ');
 
   // feed rule and men-women requests save on tap
@@ -375,28 +422,34 @@ export function settingsScreen() {
   out.addEventListener('click', async () => {
     if (!await confirmSheet(t('sign_out_q'), '', t('sign_out'), true)) return;
     const r = await run(out, outErr, () => rf.signOut());
-    if (r.ok) { S.session = null; S.gym = null; go('auth'); }
+    if (r.ok) { S.session = null; S.gym = null; S.role = null; go('auth'); }
   });
-  const email = S.session && S.session.user ? S.session.user.email : '';
+  const u = S.session && S.session.user, email = u ? (S.role === 'staff' ? showPhone(u.user_metadata && u.user_metadata.phone) : u.email) : '';
+  const geoSet = geo.lat != null && geo.lng != null;
 
   frame({ title: t('tab_settings'), tabs: true, name: 'settings' },
-    h('div', { class: 'section-label' }, t('set_share')),
-    nav('link', 'link', t('set_link'), t('set_link_h')),
-    h('div', { class: 'section-label' }, t('set_gym')),
-    nav('settings/gym', 'gym', t('set_name'), nameOf(g)),
-    nav('settings/brand', 'brush', t('wz2_t'), t('set_brand_h')),
-    nav('settings/packages', 'tag', t('wz3_t'), t('set_pk_h', { n: activePackages().length })),
-    nav('settings/pay', 'cash', t('wz4_t'), payBits || t('rv_no_pay')),
-    nav('members/add', 'users', t('mem_add'), t('rv_members', { n: S.counts.members || 0 })),
-    h('div', { class: 'section-label' }, t('set_rules')),
-    h('div', { class: 'card' }, h('b', null, t('set_posts')), seg, postsHint),
-    h('div', { class: 'card' }, h('div', { class: 'trow' }, h('div', { class: 'tx' }, h('b', null, t('set_cross')), h('small', null, t('set_cross_h'))), crossT)),
-    ruleErr, ruleOk,
-    h('div', { class: 'section-label' }, t('set_lang')),
-    langSeg,
-    h('div', { class: 'section-label' }, t('set_account')),
-    email ? h('div', { class: 'hint ltr' }, email) : null,
-    out, outErr);
+    h('div', { class: 'narrow list' },
+      full ? [
+        h('div', { class: 'section-label' }, t('set_share')),
+        navCard('link', 'link', t('set_link'), t('set_link_h')),
+        navCard('settings/desk', 'desk', t('desk_t'), t('desk_nav_h')),
+        h('div', { class: 'section-label' }, t('set_gym')),
+        navCard('settings/gym', 'gym', t('set_name'), nameOf(g)),
+        navCard('settings/location', 'pin', t('loc_t'), geoSet ? t('loc_set', { r: geo.radius_m || 120 }) : t('loc_unset')),
+        navCard('settings/brand', 'brush', t('wz2_t'), t('set_brand_h')),
+        navCard('settings/packages', 'tag', t('wz3_t'), t('set_pk_h', { n: activePackages().length })),
+        navCard('settings/pay', 'cash', t('wz4_t'), payBits || t('rv_no_pay')),
+        can('members') ? navCard('members/add', 'users', t('mem_add'), t('rv_members', { n: S.counts.members || 0 })) : null,
+        h('div', { class: 'section-label' }, t('set_rules')),
+        h('div', { class: 'card' }, h('b', null, t('set_posts')), seg, postsHint),
+        h('div', { class: 'card' }, h('div', { class: 'trow' }, h('div', { class: 'tx' }, h('b', null, t('set_cross')), h('small', null, t('set_cross_h'))), crossT)),
+        ruleErr, ruleOk,
+      ] : can('desk') ? [h('div', { class: 'section-label' }, t('set_share')), navCard('settings/desk', 'desk', t('desk_t'), t('desk_nav_h'))] : null,
+      h('div', { class: 'section-label' }, t('set_lang')),
+      langSeg,
+      h('div', { class: 'section-label' }, t('set_account')),
+      email ? h('div', { class: 'hint ltr' }, email) : null,
+      out, outErr));
 }
 
 export function settingsEdit(which) {
@@ -416,5 +469,74 @@ export function settingsEdit(which) {
     if (r.ok) { ok.textContent = t('saved'); toast(t('saved')); if (which === 'packages') render(); }
   });
   frame({ title: m[0], back: 'settings', name: 'settings-' + which }, h('p', { class: 'lead', style: { margin: 0 } }, m[2]), ed.el, err, ok, btn);
+}
+
+// ---------------------------------------------------------------- gym location (staff clock-in checks it)
+const mapsUrl = (lat, lng) => 'https://www.google.com/maps?q=' + encodeURIComponent(lat + ',' + lng);
+const numIn = v => { const s = latinDigits(v).replace(/[٫,]/g, '.').trim(); return s === '' ? null : Number(s); };
+
+export function locationScreen() {
+  const g0 = geoOf(S.gym);
+  const lat = h('input', { class: 'input ltr', dir: 'ltr', inputmode: 'decimal', maxlength: 14, name: 'lat', value: g0.lat ?? '', placeholder: '30.4802591' });
+  const lng = h('input', { class: 'input ltr', dir: 'ltr', inputmode: 'decimal', maxlength: 14, name: 'lng', value: g0.lng ?? '', placeholder: '31.1824282' });
+  const rad = h('input', { class: 'input ltr', dir: 'ltr', inputmode: 'numeric', maxlength: 4, name: 'radius', value: g0.radius_m ?? 120 });
+  const fLat = field(t('loc_lat'), lat), fLng = field(t('loc_lng'), lng), fRad = field(t('loc_radius'), rad, { hint: t('loc_radius_h') });
+  const acc = h('div', { class: 'notice', hidden: true, role: 'status', id: 'loc-acc' });
+  const hereErr = h('div', { class: 'err', role: 'alert' });
+  const maps = h('a', { class: 'btn ghost full', target: '_blank', rel: 'noopener noreferrer', 'data-act': 'maps' }, icon('pin'), h('span', null, t('loc_maps')));
+  const syncMap = () => { const a = numIn(lat.value), b = numIn(lng.value); const ok = Number.isFinite(a) && Number.isFinite(b) && a !== null && b !== null; maps.hidden = !ok; if (ok) maps.href = mapsUrl(a, b); };
+  [lat, lng].forEach(x => x.addEventListener('input', syncMap)); syncMap();
+  const here = h('button', { type: 'button', class: 'btn primary full', 'data-act': 'here' }, icon('pin'), h('span', null, t('loc_here')));
+  here.addEventListener('click', async () => {
+    acc.hidden = true;
+    const r = await run(here, hereErr, () => new Promise((res, rej) => {
+      if (!navigator.geolocation) return rej(friendly(t('loc_none')));
+      navigator.geolocation.getCurrentPosition(res, e => rej(friendly(t(e && e.code === 1 ? 'loc_denied' : 'loc_fail'))), { enableHighAccuracy: true, timeout: 20000, maximumAge: 0 });
+    }));
+    if (!r.ok) return;
+    const c = r.data.coords;
+    lat.value = c.latitude.toFixed(7); lng.value = c.longitude.toFixed(7); fLat.setErr(''); fLng.setErr(''); syncMap();
+    const a = Math.round(c.accuracy || 0);
+    acc.hidden = false; acc.className = 'notice' + (a > 50 ? ' warn' : ' ok');
+    acc.textContent = t('loc_acc', { n: a }) + ' ' + t(a > 50 ? 'loc_acc_weak' : 'loc_acc_good');
+  });
+  const err = h('div', { class: 'err', role: 'alert' }), ok = h('div', { class: 'okmsg', role: 'status' });
+  const btn = h('button', { type: 'button', class: 'btn primary full', 'data-act': 'save' }, t('save'));
+  btn.addEventListener('click', async () => {
+    ok.textContent = '';
+    const r = await run(btn, err, async () => {
+      const a = numIn(lat.value), b = numIn(lng.value), rr = numIn(rad.value);
+      let bad = false;
+      if (a === null || !Number.isFinite(a) || a < -90 || a > 90) { fLat.setErr(t('e_lat')); bad = true; }
+      if (b === null || !Number.isFinite(b) || b < -180 || b > 180) { fLng.setErr(t('e_lng')); bad = true; }
+      if (rr === null || !Number.isFinite(rr) || rr < 30 || rr > 1000) { fRad.setErr(t('e_radius')); bad = true; }
+      if (bad) throw friendly(t('e_fix'));
+      const g = await A.saveGeo({ lat: a, lng: b, radius_m: Math.round(rr) });
+      setGym(g && g.id ? g : Object.assign({}, S.gym, { geo: { lat: a, lng: b, radius_m: Math.round(rr) } }));
+    });
+    if (r.ok) { ok.textContent = t('saved'); toast(t('saved')); }
+  });
+  frame({ title: t('loc_t'), back: 'settings', name: 'settings-location' },
+    h('div', { class: 'narrow list' },
+      h('p', { class: 'lead', style: { margin: 0 } }, t('loc_l')),
+      h('div', { class: 'notice' }, t('loc_tip')),
+      here, hereErr, acc,
+      h('div', { class: 'grid2' }, fLat, fLng), fRad, maps,
+      err, ok, btn));
+}
+
+// ---------------------------------------------------------------- reception desk link + install help
+export function deskScreen() {
+  const steps = ['desk_s1', 'desk_s2', 'desk_s3', 'desk_s4'];
+  frame({ title: t('desk_t'), back: 'settings', name: 'settings-desk' },
+    h('div', { class: 'narrow list' },
+      h('p', { class: 'lead', style: { margin: 0 } }, t('desk_l')),
+      h('div', { class: 'field' }, h('div', { class: 'label' }, t('desk_link')), linkBox(deskLink(), 'desk-link', 'desk_copied')),
+      h('a', { class: 'btn ghost full', href: deskLink(), target: '_blank', rel: 'noopener', 'data-act': 'open-desk' }, t('desk_open')),
+      h('div', { class: 'section-label' }, t('desk_how')),
+      h('ol', { class: 'steps' }, steps.map(k => h('li', null, t(k)))),
+      h('div', { class: 'notice' }, h('b', null, t('desk_off_t')), ' ', t('desk_off')),
+      h('div', { class: 'notice warn' }, h('b', null, t('desk_4g_t')), ' ', t('desk_4g')),
+      h('p', { class: 'hint' }, t('desk_who'))));
 }
 export { route };

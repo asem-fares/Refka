@@ -1,0 +1,18 @@
+/* Staff clock page: one big answer, readable at arm's length. */
+.ck{justify-content:flex-start}
+.ck .gymh{display:flex;align-items:center;gap:12px}
+.ck .gymh b{font:800 18px var(--display);overflow-wrap:anywhere}
+[dir=rtl] .ck .gymh b{font-family:var(--ar)}
+.res{align-items:center;text-align:center;gap:10px;padding:26px 18px;border-width:2px}
+.res .bigic{width:88px;height:88px;border-radius:28px}
+.res.ok{border-color:var(--okc)}
+.res.ok .bigic{background:color-mix(in srgb,var(--okc) 18%,transparent);color:var(--okc)}
+.res.out .bigic{background:var(--mcard2);color:var(--mfg)}
+.res.bad{border-color:var(--bad)}
+.res.bad .bigic{background:color-mix(in srgb,var(--bad) 16%,transparent);color:var(--bad)}
+.res .kind{font:800 26px var(--display)}
+[dir=rtl] .res .kind{font-family:var(--ar)}
+.res .when{font:800 56px/1 var(--display);font-variant-numeric:tabular-nums;letter-spacing:.02em}
+.res .late{font-size:15px}
+.whybox{gap:12px}
+.whybox ul{margin:0;padding-inline-start:20px;display:flex;flex-direction:column;gap:6px;font-size:14px}

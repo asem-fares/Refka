@@ -1,11 +1,13 @@
 // Entry: gym lookup, phone + PIN (sign in, or sign up when there is no account), join the gym.
 import { t, errText, errCode, applyLang } from './i18n.js';
 import { h, fill, icon, btn, tag, field, chips, act, applyGym, gymLogo, loading, onAuthLost } from './ui.js';
-import { S, rf, root, hooks, render, gymName, langButton, setTitle, signOutToEntry } from './core.js';
+import { S, rf, root, hooks, render, gymName, langButton, setTitle, signOutToEntry, firstTab } from './core.js';
+import { onboarding } from './onboard.js';
+import { pendingCard } from './home.js';
 
 const top = () => h('div', { class: 'top' }, langButton());
 const powered = () => h('div', { class: 'pw' }, t('powered'));
-function page(...kids) { fill(root(), h('main', { class: 'entry', 'data-screen': (S.entry && S.entry.step) || 'entry' }, top(), ...kids, powered())); }
+export function page(...kids) { fill(root(), h('main', { class: 'entry', 'data-screen': (S.entry && S.entry.step) || 'entry' }, top(), ...kids, powered())); }
 function message(ic, title, text, action) {
   page(h('div', { class: 'center', style: { 'margin-top': '12vh' } }, h('span', { class: 'bigic' }, icon(ic, 34)), h('h1', { class: 'big' }, title), h('p', { class: 'mu' }, text), action || null));
 }
@@ -19,18 +21,36 @@ hooks.entry = function () {
   if (e.step === 'auth') return authScreen(e);
   if (e.step === 'join') return joinScreen(e);
   if (e.step === 'joined') return joinedScreen(e);
+  if (e.step === 'pending') return pendingScreen(e);
+  if (e.step === 'ob') return onboarding(e, page, enterApp);
+  if (e.step === 'deleted') return message('check', t('delDoneH'), t('delDoneP'), btn(t('delDoneGo'), () => { S.entry = { step: 'auth' }; render(); }, 'sec'));
 };
+
+// The installed app opens at /app/ without ?g=. The last gym opened on this phone is remembered for that.
+const SLUG_KEY = 'rf_slug';
+function pickSlug() {
+  const q = (new URLSearchParams(location.search).get('g') || '').trim().toLowerCase();
+  if (q) return q;
+  let s = '';
+  try { s = (localStorage.getItem(SLUG_KEY) || '').trim().toLowerCase(); } catch (e) { /* private mode */ }
+  if (/^[a-z0-9-]{3,30}$/.test(s)) {
+    try { history.replaceState(history.state, '', location.pathname + '?g=' + encodeURIComponent(s)); } catch (e) { /* ignore */ }
+    return s;
+  }
+  return '';
+}
 
 export async function boot() {
   applyLang();
   onAuthLost(() => signOutToEntry(t('signedOutT')));
   hooks.authLost = () => signOutToEntry(t('signedOutT'));
   S.mode = 'entry'; S.entry = { step: 'boot' }; render();
-  S.slug = (new URLSearchParams(location.search).get('g') || '').trim().toLowerCase();
+  S.slug = pickSlug();
   if (!S.slug) { S.entry = { step: 'nogym' }; return render(); }
   try {
     const gym = await rf.rpc('gym_public', { p_slug: S.slug });
-    if (!gym) { S.entry = { step: 'badgym' }; return render(); }
+    if (!gym) { try { localStorage.removeItem(SLUG_KEY); } catch (x) { /* ignore */ } S.entry = { step: 'badgym' }; return render(); }
+    try { localStorage.setItem(SLUG_KEY, S.slug); } catch (x) { /* ignore */ }
     S.gym = gym; applyGym(gym.brand); setTitle();
     const sess = await rf.session();
     if (sess) return await afterAuth();
@@ -43,13 +63,23 @@ export async function boot() {
 
 // Loads me() and decides: straight into the app, or the join form.
 async function afterAuth() {
-  const me = await rf.rpc('me', {});
+  const [me, staff] = await Promise.all([rf.rpc('me', {}), loadStaff()]);
   S.profile = me.profile || null;
   S.ms = (me.memberships || []).find(m => m.gym && (m.gym.id === S.gym.id || m.gym.slug === S.gym.slug)) || null;
+  S.staff = staff;
   if (S.profile && S.ms) return enterApp();
+  if (S.staff && !S.ms) return enterApp();          // works here but is not a member: staff, gym and me tabs
   S.entry = { step: 'join' }; render();
 }
-function enterApp() { S.mode = 'app'; S.tab = 'home'; S.stack = []; S.entry = null; render(); }
+// staff_me() -> [{gym, staff_id, role_label, perms, ...}]; the row for this gym, or null. Never blocks the member app.
+export async function loadStaff() {
+  try {
+    const rows = await rf.rpc('staff_me', {});
+    // the owner is listed too (all permissions) but works from the owner console, not from a staff tab
+    return (rows || []).find(r => r && !r.is_owner && r.staff_id && r.gym && (r.gym.id === S.gym.id || r.gym.slug === S.gym.slug)) || null;
+  } catch (e) { return null; }
+}
+export function enterApp() { S.mode = 'app'; S.tab = firstTab(); S.stack = []; S.entry = null; render(); }
 
 function hero() {
   return h('section', { class: 'hero' }, gymLogo(S.gym, 'big'), h('h1', { class: 'big' }, t('joinH', { g: gymName() })), h('p', null, t('joinP')));
@@ -119,7 +149,8 @@ function joinScreen(e) {
     const me = await rf.rpc('me', {});
     S.profile = me.profile;
     S.ms = (me.memberships || []).find(m => m.gym && (m.gym.id === S.gym.id || m.gym.slug === S.gym.slug)) || r.membership;
-    S.entry = { step: 'joined', matched: !!r.matched }; render();
+    const pending = (S.ms && S.ms.status === 'pending') || (r.membership && r.membership.status === 'pending');
+    S.entry = pending ? { step: 'pending' } : { step: 'joined', matched: !!r.matched }; render();
   }
   if (S.profile) {   // already has a Refka profile from another gym: one tap
     const go = btn(t('joinGo', { g: gymName() }), () => act(go, () => join(S.profile.name, S.profile.gender, S.profile.birth_year), overrides), 'wide');
@@ -152,6 +183,16 @@ function joinedScreen(e) {
     tag(ok ? t('matchedTag') : t('guestTag'), ok ? 'ok' : 'warn'),
     h('h1', { class: 'big' }, ok ? t('matchedH', { n }) : t('guestH', { n })),
     h('p', { class: 'mu' }, ok ? t('matchedP', { g: gymName() }) : t('guestP', { g: gymName() })),
-    btn(t('openApp'), enterApp, 'wide')));
+    btn(t('openApp'), afterJoin, 'wide')));
+}
+// New members answer a few questions first (skippable). Someone who already answered them at another gym goes straight in.
+function afterJoin() {
+  if (S.profile && !S.profile.onboarded) { S.entry = { step: 'ob', i: 0 }; return render(); }
+  enterApp();
+}
+function pendingScreen() {
+  page(h('div', { class: 'col', id: 'joined-pending', style: { 'margin-top': '4vh' } },
+    pendingCard(true),
+    btn(t('openApp'), afterJoin, 'wide sec')));
 }
 export { loading };

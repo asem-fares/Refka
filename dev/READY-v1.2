@@ -1,0 +1,48 @@
+REFKA v1.2 BACKEND READY (local)  -  Smart Manager parity
+
+Dev server: http://localhost:54321 (restarted with v1.2). Db "refka" reseeded (Atlas + Ego with v1.2 data).
+Full rules and every choice: app/CONTRACT-v1.2.md, section "Deviations v1.2". v1.1 notes: dev/READY-v1.1.
+Logins unchanged (owner ahmed@ego.test / ego12345, staff 01100000001..10, members 01200000001..15, PIN 123456).
+
+EGO v1.2 DATA
+  Packages (days): Month 30 600, Month and a half 45 850, Three months 90 1500, Six months 180 2700, Year 365 4800,
+    Year and two months 425 5400, Women month 30 days / 12 visits 500. Old "1 month" etc are inactive.
+  PT: 1 Session 250, 4/14 900, 8/28 1200, 12/42 1600, 16/56 2000, 20/84 2300, 24/98 2500, 28/105 2800, 36/112 3500,
+    42/119 3900, 50/126 4500. Single: Day pass 100, InBody test 150.
+  Cards: EGO-1001..EGO-1008 = members #1..#8; EGO-2001, EGO-2002 card only (no phone, EGO-2001 owes 500).
+  Frozen: #7 (7 days). Balances: #4 owes 500 (due in 7 days), #5 owes 800 on PT. PT: Kareem #1 (8), #6 (4); Islam #5 (12).
+  Discounts need the owner (reception has no discount flag). Give a staff member discount/refund in staff_upsert perms.
+
+NEW / CHANGED RPCs (authenticated only)
+  owner_upsert_package(p, p_gym)      p (+) kind 'membership'|'pt'|'single', days, sessions, category, guest_passes, extras {k:n}, freeze_days
+  owner_import_members(p_rows, p_gym, p_create_packages default false)
+       rows (+) card_code, package_name, visits_left, balance_due, notes; phone optional when card_code is given; 5,000 rows
+  owner_export_members(p_gym, p_filter)   -> {columns, rows, count}
+  owner_members(p_q, p_gym, p_filter)  p_filter null -> old array; else {rows, total, counts, limit, offset}
+       filter {status, package_id, category, gender, expiring_days, has_balance, visited_today, joined_from, joined_to, sort, limit, offset}
+  owner_home     stats (+) total active expired frozen male female balance_due_total pt_active guests_today checkins_hourly checkins_prev;
+                 money_prev_month; need kind installment_due
+  owner_money    (+) totals.discounts totals.refunds, discounts[], by_staff[].discount
+  owner_report(p_gym, p_kind, p_from, p_to)   kinds subs payments installments discounts refunds inactive guests
+  owner_update_member  p (+) phone, card_code, notes
+  owner_scan(p_token, p_gym)  also card codes
+  desk_member(p_gym, p_membership_id)   member sheet with photo, PT, installments, history
+  pt_report(p_gym, p_from, p_to)   trainer_my_stats(p_gym, p_from, p_to)   pt_attend_trainer(p_pt_sub_id)
+  member_home    membership (+) state card_code photo visits_left guest_passes_left extras_left balance_due frozen_* freeze_days_left; pt_subs[]
+
+DESK OPS (desk_sync; all existing kinds unchanged in shape; every op idempotent by op_id)
+  checkin {membership_id | code | token | q}   q = the input box: token, 6 digit code, card code, member no, phone, exact name
+       result (+) card_code state visits_left guest_passes_left extras_left balance_due frozen_* has_photo no_visits pt[]
+  renew / new_member (+) discount, due_date; amount below price - discount -> installment (balance_due); new_member (+) card_code, photo
+  freeze {membership_id, days, from?, note?}      unfreeze {membership_id}
+  pay_installment {installment_id, amount?, method}
+  refund {membership_id | pt_sub_id, amount, method, reason, cancel?}      (perm money or refund)
+  pt_sell {membership_id, staff_id, package_id, amount, discount?, method, commission_pct?, due_date?}
+  pt_attend {pt_sub_id}
+  guest_visit {membership_id, guest_name, guest_phone?}
+  sell_single {package_id, amount (= price - discount), discount?, method, name?, phone?}
+  set_photo {membership_id, photo|null}   set_card {membership_id, card_code|null}   set_phone {membership_id, phone}
+  use_extra {membership_id, key}
+NEW CODES: frozen, no_sessions, no_passes, no_extras (+ import row codes unknown_package, bad_card, card_taken,
+  card_conflict, bad_visits, bad_balance, bad_notes). Discount without the flag -> not_allowed.
+Photos are never in desk_snapshot or op results (has_photo only); fetch with desk_member.

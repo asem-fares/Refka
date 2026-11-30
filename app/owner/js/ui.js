@@ -46,6 +46,15 @@ const ICONS = {
   globe: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18M3 12h18M12 3c2.5 2.5 3.5 5.5 3.5 9s-1 6.5-3.5 9c-2.5-2.5-3.5-5.5-3.5-9S9.500 5.500 12 3',
   out: 'M14 4h5v16h-5M10 8l-4 4 4 4M6 12h10',
   check: 'M5 12.5l4.5 4.5L19 7.500',
+  money: 'M4 19V9M10 19V5M16 19v-7M22 19H2',
+  team: 'M12 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8M4 21v-1a6 6 0 0 1 6-6h4a6 6 0 0 1 6 6v1M18 4.5l1.5 1.5L22 3.5',
+  clock: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18M12 7v5l3 2',
+  pin: 'M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.8 12 21 12 21M12 12a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5',
+  desk: 'M3 5h18v11H3zM8 20h8M12 16v4',
+  phone: 'M7 3h10v18H7zM11 18h2',
+  chat: 'M4 20l1.5-4A8 8 0 1 1 9 19.3z',
+  report: 'M6 3h9l4 4v14H6zM14 3v5h5M9 13h7M9 17h5M9 9h2',
+  key: 'M14.5 9.5a4.5 4.5 0 1 1-9 0 4.5 4.5 0 0 1 9 0M13 13l8 8M17 17l2-2M19.5 19.5l1.5-1.5',
 };
 export function icon(name) {
   const svg = document.createElementNS(SVG_NS, 'svg');
@@ -217,6 +226,88 @@ export function fmtAgo(ts) {
   return fmtDate(d.toISOString());
 }
 export const money = n => t('egp', { n: Number(n || 0).toLocaleString('en-US') });
+
+// ---------- gym time: the gym is in Cairo, the owner may be abroad, so days and clock times are Cairo's ----------
+export const TZ = 'Africa/Cairo';
+const dayFmt = new Intl.DateTimeFormat('en-CA', { timeZone: TZ, year: 'numeric', month: '2-digit', day: '2-digit' });
+/** 'YYYY-MM-DD' of a moment (default now) in Cairo. */
+export const cairoDay = d => dayFmt.format(d ? new Date(d) : new Date());
+export function addDays(iso, n) { const [y, m, d] = iso.split('-').map(Number); const x = new Date(Date.UTC(y, m - 1, d + n)); return x.toISOString().slice(0, 10); }
+/** Day of week of a 'YYYY-MM-DD', Sunday = 0. */
+export const dow = iso => { const [y, m, d] = iso.split('-').map(Number); return new Date(Date.UTC(y, m - 1, d)).getUTCDay(); };
+/** Egyptian weeks start on Saturday. */
+export const weekStart = iso => addDays(iso, -((dow(iso) + 1) % 7));
+export const monthStart = iso => iso.slice(0, 8) + '01';
+/** Clock time in Cairo, like 16:05. */
+export function fmtTime(ts) {
+  if (!ts) return '';
+  const d = new Date(ts); if (isNaN(d)) return '';
+  return new Intl.DateTimeFormat(lang() === 'ar' ? 'ar-EG-u-nu-latn' : 'en-GB', { timeZone: TZ, hour: '2-digit', minute: '2-digit', hour12: false }).format(d);
+}
+/** Short day like "Sat 28 Nov" for a 'YYYY-MM-DD'. */
+export function fmtDay(iso) {
+  if (!iso) return '';
+  const [y, m, d] = String(iso).slice(0, 10).split('-').map(Number);
+  return new Intl.DateTimeFormat(lang() === 'ar' ? 'ar-EG-u-nu-latn' : 'en-GB', { timeZone: 'UTC', weekday: 'short', day: 'numeric', month: 'short' }).format(new Date(Date.UTC(y, m - 1, d)));
+}
+/** Cairo wall clock 'YYYY-MM-DDTHH:MM' of a moment, for <input type=datetime-local>. */
+export function cairoLocal(ts) {
+  const d = new Date(ts || Date.now());
+  const p = Object.fromEntries(new Intl.DateTimeFormat('en-GB', { timeZone: TZ, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false }).formatToParts(d).map(x => [x.type, x.value]));
+  return `${p.year}-${p.month}-${p.day}T${p.hour === '24' ? '00' : p.hour}:${p.minute}`;
+}
+/** The moment for a Cairo wall clock 'YYYY-MM-DDTHH:MM' (inverse of cairoLocal), as an ISO string. */
+export function fromCairoLocal(v) {
+  const want = Date.parse(v + ':00Z');
+  if (isNaN(want)) return null;
+  let d = want;
+  for (let i = 0; i < 3; i++) {             // twice is enough, the third covers a summer time edge
+    const diff = Date.parse(cairoLocal(d) + ':00Z') - want;
+    if (!diff) break;
+    d -= diff;
+  }
+  return new Date(d).toISOString();
+}
+export const hoursText = mins => { const m = Math.max(0, Math.round(Number(mins) || 0)); return t('hm', { h: Math.floor(m / 60), m: m % 60 }); };
+
+/** wa.me link for a phone, digits only (Egyptian local 01... becomes 201...). */
+export function waLink(phone, text) {
+  let d = latinDigits(phone).replace(/[^\d]/g, '');
+  if (d.startsWith('00')) d = d.slice(2);
+  if (/^01\d{9}$/.test(d)) d = '2' + d;
+  if (!/^\d{8,15}$/.test(d)) return null;
+  return 'https://wa.me/' + d + (text ? '?text=' + encodeURIComponent(text) : '');
+}
+/** Local phone for display: +2010... becomes 010... */
+export const showPhone = p => String(p || '').replace(/^\+20/, '0');
+
+/** CSV text (UTF-8 with BOM so Excel shows Arabic right). A cell starting with = + - @ is quoted with ' so Excel
+ *  never runs it as a formula. */
+export function csvText(head, rows) {
+  const cell = v => {
+    let s = v == null ? '' : String(v);
+    if (/^[=+\-@]/.test(s) && !/^-?\d+(\.\d+)?$/.test(s)) s = "'" + s;
+    return /[",\r\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
+  };
+  return '﻿' + [head, ...rows].map(r => r.map(cell).join(',')).join('\r\n') + '\r\n';
+}
+export function downloadCsv(name, head, rows) {
+  const url = URL.createObjectURL(new Blob([csvText(head, rows)], { type: 'text/csv;charset=utf-8' }));
+  const a = document.createElement('a'); a.href = url; a.download = name; a.style.display = 'none';
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 4000);
+}
+
+/** SVG element with attributes (constants and numbers only). */
+export function svgEl(tag, attrs, ...kids) {
+  const e = document.createElementNS(SVG_NS, tag);
+  for (const k in attrs || {}) if (attrs[k] != null) e.setAttribute(k, attrs[k]);
+  for (const k of kids) if (k != null) e.appendChild(k instanceof Node ? k : document.createTextNode(String(k)));
+  return e;
+}
+/** Run fn when the screen crosses the desktop width (1024 px). Returns a stop function. */
+export const wideMq = typeof matchMedia === 'function' ? matchMedia('(min-width: 1024px)') : { matches: false, addEventListener() {}, removeEventListener() {} };
+export const isWide = () => wideMq.matches;
 /** Arabic-Indic and Persian digits to 0-9. */
 export const latinDigits = s => String(s == null ? '' : s).replace(/[٠-٩]/g, c => c.charCodeAt(0) - 0x660).replace(/[۰-۹]/g, c => c.charCodeAt(0) - 0x6F0);
 /** Pick the right language for a {name, name_ar} thing. */

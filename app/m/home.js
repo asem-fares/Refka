@@ -1,23 +1,49 @@
 // Home tab, renew flow and the gym page.
 import { t, L, fdate, money, months, errCode } from './i18n.js';
 import { h, fill, icon, btn, tag, note, gate, chips, field, act, load, toast, copyText, qrSvg, gymLogo, applyGym } from './ui.js';
-import { S, rf, screens, hooks, push, back, gymName, gid, firstName } from './core.js';
+import { S, rf, screens, hooks, push, back, setTab, refreshTabs, gymName, gid, firstName } from './core.js';
+import { installCard } from './pwa.js';
 
 export function memState(m) {
+  if (m && m.status === 'pending') return 'pending';
   if (!m || m.status === 'guest') return 'guest';
   if (m.days_left != null && m.days_left < 0) return 'ended';
   if (m.days_left != null && m.days_left <= 7) return 'soon';
   return 'active';
 }
 export async function fetchHome() {
-  const d = await rf.rpc('member_home', { p_gym: gid() });
+  let d;
+  try { d = await rf.rpc('member_home', { p_gym: gid() }); }
+  catch (e) {
+    // the desk has not confirmed who he is yet: no data, only the waiting card
+    if (e && e.code === 'pending_identity') return (S.home = { membership: { ...(S.ms || {}), status: 'pending' }, here_now: 0, week_checkins: 0 });
+    throw e;
+  }
+  const was = S.home && S.home.social;
   S.home = d;
+  if (d && d.social !== was) refreshTabs();
   if (d && d.gym) { S.gym = { ...S.gym, ...d.gym }; applyGym(S.gym.brand); }
   if (d && d.membership && S.ms) S.ms = { ...S.ms, ...d.membership };
   return d;
 }
 const pkgName = p => (p ? L(p.name, p.name_ar) : '');
 const cur = () => (S.gym && S.gym.currency) || 'EGP';
+const memberNo = () => { const m = (S.home && S.home.membership) || S.ms || {}; return m.member_no != null ? String(m.member_no) : ''; };
+// "123456" -> "123 456": easier to read out loud at the desk
+export const spaced = c => String(c || '').replace(/^(\d{3})(\d{3})$/, '$1 $2');
+
+// F1: a listed phone joined, the desk has to confirm it is really him. Shown after joining and on Home.
+export function pendingCard(big) {
+  const p = S.profile || {};
+  const no = memberNo();
+  return h('section', { class: 'card warn pend' + (big ? ' big' : ''), id: 'pendingcard' },
+    h('div', { class: 'row' }, h('span', { class: 'bigic sm' }, icon('clock', 26)), h('h2', { class: big ? 'big' : '' }, t('pendH'))),
+    h('p', null, t('pendP', { g: gymName() })),
+    h('div', { class: 'idrows' },
+      h('div', null, h('span', { class: 'mu' }, t('nameL')), h('b', null, p.name || '')),
+      p.phone ? h('div', null, h('span', { class: 'mu' }, t('yourNumber')), h('b', { class: 'ltr' }, p.phone)) : null,
+      no ? h('div', null, h('span', { class: 'mu' }, t('memNo')), h('b', { class: 'ltr', id: 'pendno' }, no)) : null));
+}
 
 /* ---------- Home ---------- */
 screens.home = () => ({
@@ -31,18 +57,21 @@ screens.home = () => ({
     function paint(d) {
       clearTimeout(qrTimer); clearInterval(tick);
       const m = d.membership, st = memState(m);
-      const stTag = { guest: ['st_guest', 'warn'], ended: ['st_ended', 'bad'], soon: ['st_soon', 'warn'], active: ['st_active', 'ok'] }[st];
+      const stTag = { pending: ['st_pending', 'warn'], guest: ['st_guest', 'warn'], ended: ['st_ended', 'bad'], soon: ['st_soon', 'warn'], active: ['st_active', 'ok'] }[st];
+      const no = m && m.member_no != null ? String(m.member_no) : '';
       const card = h('section', { class: 'card g mem', id: 'memcard' },
         h('div', { class: 'between' }, h('span', { class: 'mu' }, t('memH')), tag(t(stTag[0]), stTag[1])),
-        h('h3', null, st === 'guest' ? t('st_guest') : (pkgName(m.package) || t('st_none'))));
-      if (st === 'guest') card.appendChild(h('p', { class: 'mu' }, t('guestCard', { g: gymName() })));
+        h('h3', null, st === 'guest' ? t('st_guest') : st === 'pending' ? t('st_pending') : (pkgName(m.package) || t('st_none'))),
+        no ? h('div', { class: 'memno' }, h('span', { class: 'mu' }, t('memNo')), h('b', { class: 'ltr', id: 'memno' }, no)) : null);
+      if (st === 'pending') card.appendChild(h('p', { class: 'mu' }, t('pendShort', { g: gymName() })));
+      else if (st === 'guest') card.appendChild(h('p', { class: 'mu' }, t('guestCard', { g: gymName() })));
       else if (m.ends == null) card.appendChild(h('p', { class: 'mu' }, t('noEnd')));
       else if (st === 'ended') card.appendChild(h('p', { class: 'mu' }, t('endedOn', { d: fdate(m.ends) })));
       else card.appendChild(h('div', { class: 'between' },
         m.days_left === 0 ? h('b', null, t('lastDay')) : h('div', { class: 'row' }, h('span', { class: 'days' }, String(m.days_left)), h('span', { class: 'mu' }, t('daysLeft'))),
         h('span', { class: 'mu' }, t('endsOn', { d: fdate(m.ends) }))));
 
-      const kids = [card];
+      const kids = st === 'pending' ? [pendingCard(false), card] : [card];
       if (d.pending_payment) kids.push(h('section', { class: 'card warn', id: 'paywait' }, h('h3', null, t('rnWait', { g: gymName() })), h('p', { class: 'mu' }, t('rnWaitP'))));
 
       // QR
@@ -50,6 +79,8 @@ screens.home = () => ({
       if (d.qr && d.qr.token && typeof window.qrcode === 'function') {
         const left = h('span', { class: 'cnt' });
         qr.appendChild(h('div', { class: 'qrbox', id: 'qr', 'data-token': d.qr.token }, qrSvg(d.qr.token)));
+        if (d.qr.code) qr.appendChild(h('div', { class: 'qrcode' }, h('span', { class: 'mu' }, t('qrCodeL')),
+          h('b', { class: 'ltr', id: 'qrcode', 'data-code': String(d.qr.code), 'aria-label': String(d.qr.code).split('').join(' ') }, spaced(d.qr.code))));
         qr.appendChild(note(t('qrP')));
         qr.appendChild(h('div', { class: 'between errhost' }, left));
         const ttl = Math.max(2, Math.min(60, Number(d.qr.ttl) || (Number(d.qr.exp) - Date.now() / 1000) || 60));
@@ -58,17 +89,19 @@ screens.home = () => ({
         upd(); tick = setInterval(upd, 1000);
         qrTimer = setTimeout(refresh, Math.max(1500, ttl * 1000 - 1500));
       } else {
-        qr.appendChild(gate(st === 'guest' ? t('qrGuest', { g: gymName() }) : st === 'ended' ? t('qrExpired') : t('qrNone'), 'qr'));
-        if (st !== 'guest' && st !== 'ended') { const again = btn(t('qrNew'), () => act(again, async () => paint(await fetchHome())), 'sec sm'); qr.appendChild(h('div', { class: 'errhost' }, again)); }
+        qr.appendChild(gate(st === 'pending' ? t('qrPending', { g: gymName() }) : st === 'guest' ? t('qrGuest', { g: gymName() }) : st === 'ended' ? t('qrExpired') : t('qrNone'), 'qr'));
+        if (st !== 'guest' && st !== 'ended' && st !== 'pending') { const again = btn(t('qrNew'), () => act(again, async () => paint(await fetchHome())), 'sec sm'); qr.appendChild(h('div', { class: 'errhost' }, again)); }
       }
       kids.push(qr);
 
       kids.push(h('div', { class: 'stats' },
         h('div', { class: 'stat', id: 'herenow' }, h('b', null, String(d.here_now || 0)), h('span', null, t('hereNow'))),
         h('div', { class: 'stat', id: 'weekins' }, h('b', null, String(d.week_checkins || 0)), h('span', null, t('weekIns')))));
-      if (!d.pending_payment) kids.push(btn(m.package ? t('renew') : t('payFirst'), () => push('renew'), 'wide ' + (st === 'ended' || st === 'soon' || st === 'guest' ? 'gold' : 'sec'), { id: 'renewbtn' }));
+      if (!d.pending_payment && st !== 'pending') kids.push(btn(m.package ? t('renew') : t('payFirst'), () => push('renew'), 'wide ' + (st === 'ended' || st === 'soon' || st === 'guest' ? 'gold' : 'sec'), { id: 'renewbtn' }));
+      const inst = installCard();
+      if (inst) kids.push(inst);
       kids.push(h('div', { class: 'card', style: { gap: '0', 'padding-block': '2px' } },
-        h('button', { type: 'button', class: 'li', id: 'aboutgym', onclick: () => push('gym') }, h('span', { class: 'ic' }, icon('gym')), h('b', { class: 'grow' }, t('aboutGym', { g: gymName() })), h('span', { class: 'chev' }, icon('chev')))));
+        h('button', { type: 'button', class: 'li', id: 'aboutgym', onclick: () => setTab('gym') }, h('span', { class: 'ic' }, icon('gym')), h('b', { class: 'grow' }, t('aboutGym', { g: gymName() })), h('span', { class: 'chev' }, icon('chev')))));
       fill(box, kids);
     }
     async function refresh() {
@@ -171,26 +204,4 @@ screens.renew = () => ({
   },
 });
 
-/* ---------- Gym page ---------- */
-screens.gym = () => ({
-  title: t('aboutGym', { g: gymName() }),
-  build(scr) {
-    const box = h('div', { class: 'col' });
-    scr.appendChild(box);
-    function paint() {
-      const pkgs = S.gym.packages || [], pay = S.gym.pay || {};
-      const kids = [h('section', { class: 'card g center' }, gymLogo(S.gym, 'big'), h('h2', { class: 'big' }, gymName()))];
-      kids.push(h('div', { class: 'h2' }, t('pkgs')));
-      if (pkgs.length) pkgs.forEach(p => kids.push(pkgCard(p, false, null))); else kids.push(gate(t('noPkgs', { g: gymName() }), 'info'));
-      kids.push(h('div', { class: 'h2' }, t('howPay')));
-      const ways = [];
-      if (pay.instapay && String(pay.instapay).trim()) ways.push(h('div', { class: 'fld' }, h('div', { class: 'lbl' }, t('payInstaL')), copyRow(pay.instapay)));
-      if (pay.wallet && String(pay.wallet).trim()) ways.push(h('div', { class: 'fld' }, h('div', { class: 'lbl' }, t('payWalletL')), copyRow(pay.wallet)));
-      if (pay.cash === true) ways.push(h('p', null, t('payCashL')));
-      kids.push(ways.length ? h('section', { class: 'card', id: 'howpay' }, ways) : gate(t('noPay', { g: gymName() }), 'info'));
-      kids.push(btn(S.ms && S.ms.package ? t('renew') : t('payFirst'), () => push('renew'), 'wide'));
-      fill(box, kids);
-    }
-    if (S.home) paint(); else load(box, fetchHome, paint);
-  },
-});
+export { pkgCard, copyRow, pkgName, cur };

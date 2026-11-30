@@ -1,0 +1,88 @@
+REFKA v1.1 BACKEND READY (local)
+
+Dev server: http://localhost:54321  (restart: pkill -f "node dev/server.js"; nohup node dev/server.js > /tmp/refka-server.log 2>&1 &)
+Reseed:     node dev/seed.js   (resets db "refka": Atlas Gym as before + Ego Gym)
+Tests:      node supabase/tests/run.js   (own db refka_test)
+Full details and every deviation: app/CONTRACT-v1.1.md, section "Deviations v1.1" at the end.
+
+LOGINS (PIN 123456 for every phone login)
+Ego Gym, slug ego, geo 30.4802591, 31.1824282 radius 120 m
+  Owner (admin)      ahmed@ego.test / ego12345
+  Manager Baraa      01100000001   perms hr: members, staff, attendance
+  Reception Mariam   01100000002   desk, expenses  (clocked in today)
+  Reception Hossam   01100000003   desk, expenses
+  Trainers (train)   01100000004 Nada (f), 01100000005 Yasmin (f, vis gender), 01100000006 Reem (f),
+                     01100000007 Kareem (m, active link with member #1), 01100000008 Islam (m, pending request from #2),
+                     01100000009 Mostafa (m), 01100000010 Ali (m)
+  Cleaners           Saeed Abdo, Om Hany (no login, desk marks them)
+  Members joined     01200000001 .. 01200000012  (#12 is 16 years old: social off)
+  Pending claims     01200000013 .. 01200000015  (approve at the desk / owner)
+  Guests             01200000090, 01200000091
+  Listed, not joined 01200000016 .. 01200000040 (#18-#21 expired), desk-added 01200000041
+Atlas Gym (old e2e): owner@atlas.test / atlas1234, members 01000000001..07 (now confirmed), guests 01000000020/21.
+  Note: a NEW sign-up with a listed phone (e.g. 01000000008) is now 'pending', not active (F1).
+
+NEW RPCs (all authenticated only; arguments by name)
+  staff_me()                                       -> [{gym, staff_id, role_key, role_label, role_label_ar, perms, shift, in_now, last, is_owner}]
+  staff_list(p_gym)  staff_upsert(p_gym, p)  staff_remove(p_id)  staff_reset_device(p_id)
+  gym_staff_public(p_gym)                          -> [{id, name, role_key, role_label, role_label_ar, avatar, gender, trains}]
+  desk_snapshot(p_gym)   desk_sync(p_gym, p_ops)   close_day(p_gym, p_counted_cash, p_note)
+  desk_reset_pin(p_gym, p_membership_id | p_staff_id) -> {ok, pin, name}
+  staff_clock(p_gym, p_token, p_lat, p_lng, p_accuracy, p_device_id) -> {kind, at, late_minutes, flags, name, distance_m}
+  attendance_report(p_gym, p_from, p_to)   attendance_today(p_gym)   attendance_edit(p_gym, p)
+  owner_money(p_gym, p_from?, p_to?)
+  owner_decide_pending(p_membership_id, p_ok)     (owner_decide_guest also accepts pending rows)
+  owner_update_member(p_membership_id, p)         (keys name, gender, birth_year, package_id, starts, ends; perm members)
+  workout_save(p_gym, p)  workouts_list(p_gym, p_user?, p_before?)  exercise_bests(p_gym, p_user?)
+  trainer_link_request(p_gym, p_staff_id)  trainer_link_invite(p_gym, p_member_user)  trainer_link_respond(p_id, p_accept)
+  trainer_clients(p_gym)
+  delete_my_account()
+
+CHANGED v1 RPCs (all old calls still work)
+  Optional trailing p_gym (null = own gym, or the one gym where the caller is staff):
+    owner_get_gym, owner_update_gym(p_patch, p_gym), owner_upsert_package(p, p_gym), owner_import_members(p_rows, p_gym),
+    owner_go_live, owner_home, owner_members(p_q, p_gym), owner_scan(p_token, p_gym)
+  Staff with no right raise not_allowed; a user who is neither owner nor staff still gets not_owner.
+  member_join: listed phone -> {matched:false, pending:true, membership.status:'pending'}
+  member_home: qr {token: rf2..., code: '123456', exp, exp_at, ttl}, membership.member_no, membership.pending,
+               social (bool), social_reason ('gender'|'age'|null), trainer_links [...]
+  Social RPCs (people, requests_*, refkas_list, chat via refkas, feed, post_create, report) raise not_allowed when
+  social is off for the member (no gym gender, or under 18). Hide the social tabs when member_home.social is false.
+  owner_scan accepts rf1, rf2 and the 6 digit code. owner_update_gym accepts key geo {lat, lng, radius_m}.
+  update_profile accepts days_per_week (1-7 number), focus, partner ('yes'|'maybe'|'no'), partner_pref, years,
+               onboarded (bool), and private height_cm, weight_kg, injuries (stored in member_private; returned only
+               to the member, in me().private and update_profile().private).
+  me() adds staff [...] and private.
+
+DESK OPS (desk_sync p_ops = [{op_id uuid, kind, at ISO, data:{...}}]; fields may also be at the top level,
+except staff_mark's in/out which must be data.kind or "mark")
+  checkin {membership_id} or {code: '123456' | token}  -> result {membership_id, member_no, name, ends, days_left, expired, already}
+  renew {membership_id, package_id, amount, method, ref?, starts?} -> {ends, from, payment_id, money_id}
+  new_member {name, phone, gender, birth_year?, package_id, amount, method} -> {membership_id, member_no, ends}
+  cash_in {amount, method, category, note}   cash_out {amount, method?, category, note} (perm expenses)
+  staff_mark {staff_id, kind:'in'|'out'} (only needs_login=false staff, else not_allowed)
+  close_day {counted_cash, note} -> {expected_cash, counted_cash, diff, cash_in, cash_out}
+  Response {results:[{op_id, ok, code?, result?, replayed?}], server_time}. A resent op_id returns the stored answer.
+  at is clamped to [now - 7 days, now]. Codes per op: not_found, bad_input, bad_token, pending_identity, not_member,
+  not_allowed, dup.
+
+CODES (same in JS; verified by the tests)
+  dayKeyHex = HMAC_SHA256(key = utf8(qr_secret), msg = 'day:' + YYYY-MM-DD)   (server only; desk gets day_keys)
+  Cairo day of a bucket = the Africa/Cairo date of its first second
+  member: b = floor(epoch/60); sig = hex(HMAC_SHA256(key = hexToBytes(dayKey(day of b*60)), msg = membershipId + ':' + b)).slice(0, 32)
+          token = 'rf2.' + membershipId + '.' + b + '.' + sig; code = String(parseInt(sig.slice(0, 8), 16) % 1000000).padStart(6, '0')
+  staff:  b = floor(epoch/30); sig = hex(HMAC_SHA256(key = hexToBytes(dayKey(day of b*30)), msg = 'stf:' + b)).slice(0, 32)
+          token = 'stf.' + b + '.' + sig  (valid for bucket b and b-1 only)
+  desk_snapshot.day_keys holds yesterday, today and tomorrow.
+
+NEW ERROR CODES: not_allowed, pending_identity, far_away, bad_token, too_soon, not_staff, consent_needed
+  (offline_only_online is reserved; the server accepts new_member whenever it arrives and answers dup on a conflict).
+  staff_clock: bad_token (bad or older than the previous 30 s bucket), not_staff, far_away (outside the radius,
+  accuracy > 150 m, or the gym has no geo), bad_input (missing lat/lng/accuracy or device id not [A-Za-z0-9_-]{8,100}),
+  too_soon (2 minutes). A different device is not an error: flags ['new_device'].
+
+PERMISSIONS (rf_gym_for): owner = everything. owner_home/owner_get_gym: any perm. owner_members: members or desk.
+  owner_decide_payment: desk or money. owner_decide_guest/pending: desk or members. posts/reports: members.
+  settings/packages/go live: settings. import/update member: members. owner_money: money. staff_*: staff.
+  attendance_report: attendance. attendance_today: attendance, desk or staff. attendance_edit: staff.
+  desk_*: desk (cash_out also expenses; desk_reset_pin for staff needs staff).

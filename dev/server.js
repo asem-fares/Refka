@@ -67,6 +67,15 @@ async function userFromReq(req) {
   const r = await pool.query('select * from auth.users where id = $1', [p.sub]);
   return r.rows[0] || null;
 }
+// scrypt hashes come from this server; bcrypt hashes ($2a$/$2b$) come from desk_reset_pin (crypt + gen_salt('bf'),
+// exactly what Supabase GoTrue stores), so they are checked by pgcrypto
+async function passwordOk(pw, stored) {
+  if (/^\$2[aby]\$/.test(String(stored || ''))) {
+    const r = await pool.query('select extensions.crypt($1, $2) = $2 as ok', [String(pw), stored]);
+    return r.rows[0].ok === true;
+  }
+  return C.checkPassword(pw, stored);
+}
 const validEmail = e => typeof e === 'string' && e.length <= 254 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e);
 
 async function handleAuth(req, res, url) {
@@ -93,7 +102,7 @@ async function handleAuth(req, res, url) {
     if (grant === 'password') {
       const email = String(b.email || '').trim().toLowerCase();
       const u = (await pool.query('select * from auth.users where email = $1', [email])).rows[0];
-      if (!u || !C.checkPassword(b.password || '', u.encrypted_password)) {
+      if (!u || !(await passwordOk(b.password || '', u.encrypted_password))) {
         return send(res, 400, { code: 400, error_code: 'invalid_credentials', msg: 'Invalid login credentials', error: 'invalid_grant', error_description: 'Invalid login credentials' });
       }
       return send(res, 200, await newSession(u));

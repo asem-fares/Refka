@@ -165,121 +165,9 @@ export function brandEditor() {
   return { el, save };
 }
 
-// ---------------------------------------------------------------- packages
-export function autoName(m, l) {
-  m = Number(m) || 1;
-  if (l === 'ar') return m === 1 ? 'شهر' : m === 2 ? 'شهرين' : m === 12 ? 'سنة' : m <= 10 ? m + ' شهور' : m + ' شهر';
-  return m === 1 ? '1 month' : m === 12 ? '1 year' : m + ' months';
-}
-const pkgPayload = d => {
-  const o = { name: d.name.trim() || autoName(d.months, 'en'), name_ar: d.name_ar.trim() || autoName(d.months, 'ar'), months: d.months, price: d.price,
-    before_price: d.offer ? d.before : null, until: d.offer ? d.until || null : null, active: d.active, sort: d.months };
-  if (d.id) o.id = d.id;
-  return o;
-};
-
-/** requireOne: at least one saved package is needed to move on. suggest: start with 1, 3, 6, 12 months. */
-export function packagesEditor({ suggest = false, showActive = false } = {}) {
-  const listEl = h('div', { class: 'list' });
-  const draftOf = p => ({ id: p.id || null, months: p.months, price: p.price ?? null, name: p.name || '', name_ar: p.name_ar || '', before: p.before_price ?? null,
-    until: p.until || '', offer: p.before_price != null, active: p.active !== false, autoNames: !p.id || (p.name === autoName(p.months, 'en') && p.name_ar === autoName(p.months, 'ar')) });
-  let cards = [];
-  const start = S.packages.length ? S.packages.map(draftOf) : (suggest ? [1, 3, 6, 12].map(m => draftOf({ months: m })) : []);
-  start.forEach(d => addCard(d));
-  const empty = h('div', { class: 'empty' }, h('b', null, t('pk_empty')), t('pk_empty_h'));
-  const sync = () => { empty.hidden = cards.length > 0; };
-  sync();
-
-  function addCard(d, focus) {
-    const orig = d.id ? JSON.stringify(pkgPayload(d)) : null;
-    const months = h('input', { class: 'input', inputmode: 'numeric', maxlength: 2, value: d.months, 'data-k': 'months' });
-    const price = h('input', { class: 'input', inputmode: 'numeric', maxlength: 7, value: d.price ?? '', placeholder: '0', 'data-k': 'price' });
-    const before = h('input', { class: 'input', inputmode: 'numeric', maxlength: 7, value: d.before ?? '', 'data-k': 'before' });
-    const until = h('input', { class: 'input', type: 'date', min: today(), value: d.until || '', 'data-k': 'until' });
-    const nm = h('input', { class: 'input ltr', dir: 'ltr', maxlength: 40, value: d.name || autoName(d.months, 'en') });
-    const nmAr = h('input', { class: 'input', dir: 'rtl', lang: 'ar', maxlength: 40, value: d.name_ar || autoName(d.months, 'ar') });
-    const title = h('b');
-    const fM = field(t('pk_months'), months), fP = field(t('pk_price'), price);
-    const fB = field(t('pk_before'), before, { hint: t('pk_before_h') }), fU = field(t('pk_until'), until);
-    const fN = field(t('pk_name_en'), nm), fNa = field(t('pk_name_ar'), nmAr);
-    const offerBox = h('div', { class: 'grid2' }, fB, fU);
-    const offerBtn = h('button', { type: 'button', class: 'btn link' });
-    const namesBox = h('div', { class: 'grid2', hidden: true }, fN, fNa);
-    const namesBtn = h('button', { type: 'button', class: 'btn link', onclick: () => { namesBox.hidden = !namesBox.hidden; } }, t('pk_rename'));
-    const err = h('div', { class: 'err', role: 'alert' });
-    const del = h('button', { type: 'button', class: 'iconbtn', 'aria-label': t('pk_delete') }, '✕');
-    const card = h('div', { class: 'card pkg', 'data-months': d.months },
-      h('div', { class: 'hd' }, title, del),
-      h('div', { class: 'grid2' }, fM, fP),
-      offerBox, h('div', { class: 'row tight' }, offerBtn, namesBtn), namesBox,
-      showActive && d.id ? h('div', { class: 'trow' }, h('div', { class: 'tx' }, h('b', null, t('pk_active')), h('small', null, t('pk_active_h'))),
-        toggle(d.active, v => { d.active = v; }, t('pk_active'))) : null,
-      err);
-    const paint = () => {
-      title.textContent = lang() === 'ar' ? nmAr.value || autoName(d.months, 'ar') : nm.value || autoName(d.months, 'en');
-      offerBox.hidden = !d.offer; offerBtn.textContent = d.offer ? t('pk_offer_off') : t('pk_offer_on');
-    };
-    months.addEventListener('input', () => {
-      const m = num(months.value); if (m) { d.months = m; if (d.autoNames) { nm.value = autoName(m, 'en'); nmAr.value = autoName(m, 'ar'); } paint(); }
-    });
-    [nm, nmAr].forEach(x => x.addEventListener('input', () => { d.autoNames = false; paint(); }));
-    offerBtn.addEventListener('click', () => { d.offer = !d.offer; paint(); if (d.offer) before.focus(); });
-    const c = { d, card, err,
-      read() {
-        d.months = num(months.value); d.price = num(price.value); d.before = num(before.value); d.until = until.value; d.name = nm.value; d.name_ar = nmAr.value;
-      },
-      blank() { this.read(); return !d.id && d.price == null; },
-      check() {
-        this.read(); let ok = true;
-        if (!d.months || d.months < 1 || d.months > 36) { fM.setErr(t('e_months')); ok = false; }
-        if (d.price == null || d.price <= 0) { fP.setErr(t('e_price')); ok = false; }
-        if (d.offer) {
-          if (d.before == null || d.before <= (d.price || 0)) { fB.setErr(t('e_before')); ok = false; }
-          if (!d.until) { fU.setErr(t('err_before_needs_until')); ok = false; }
-          else if (d.until < today()) { fU.setErr(t('e_until_past')); ok = false; }
-        }
-        return ok;
-      },
-      dirty() { return !d.id || JSON.stringify(pkgPayload(d)) !== this.orig; },
-      orig,
-    };
-    del.addEventListener('click', async () => {
-      if (d.id) {
-        if (!await confirmSheet(t('pk_del_q', { n: title.textContent }), t('pk_del_h'), t('pk_delete'), true)) return;
-        const r = await run(del, err, () => rpc('owner_delete_package', { p_id: d.id }));
-        if (!r.ok) return;
-        S.packages = S.packages.filter(p => p.id !== d.id);
-        toast(t('deleted'));
-      }
-      card.remove(); cards = cards.filter(x => x !== c); sync();
-    });
-    paint();
-    cards.push(c); listEl.appendChild(card);
-    if (focus) { card.scrollIntoView({ block: 'center', behavior: 'smooth' }); months.focus({ preventScroll: true }); }
-    return c;
-  }
-
-  const addBtn = h('button', { type: 'button', class: 'btn ghost full', onclick: () => { addCard(draftOf({ months: 1 }), true); sync(); } }, '+ ' + t('pk_add'));
-  const el = h('div', { class: 'list' }, listEl, empty, addBtn);
-
-  async function save({ requireOne = true } = {}) {
-    // Suggested cards he left without a price are simply not created.
-    const live = cards.filter(c => !c.blank());
-    if (!live.every(c => c.check()) ) { const b = live.find(c => c.card.querySelector('.bad')); if (b) b.card.scrollIntoView({ block: 'center', behavior: 'smooth' }); throw friendly(t('e_fix')); }
-    if (requireOne && !live.some(c => c.d.active)) throw friendly(t('err_need_package'));
-    for (const c of live) {
-      if (!c.dirty()) continue;
-      c.err.textContent = '';
-      try {
-        const p = await rpc('owner_upsert_package', { p: pkgPayload(c.d) });
-        if (p && p.id) c.d.id = p.id;
-        c.orig = JSON.stringify(pkgPayload(c.d));
-      } catch (e) { c.err.textContent = errText(e); c.card.scrollIntoView({ block: 'center', behavior: 'smooth' }); throw friendly(t('e_fix')); }
-    }
-    await loadGym();
-  }
-  return { el, save };
-}
+// ---------------------------------------------------------------- packages (v2 editor lives in packages.js)
+export { packagesEditor, autoName } from './packages.js';
+import { daysOf } from './packages.js';
 
 // ---------------------------------------------------------------- how members pay
 export function payEditor() {
@@ -344,7 +232,7 @@ function matchPackage(cell) {
   else if (s === 'شهرين') months = 2;
   else if (s === 'سنة' || s === 'سنه' || s === 'year' || s === '1 year') months = 12;
   else if (s === 'نص سنة' || s === 'نص سنه') months = 6;
-  return months ? pk.find(x => x.months === months) || null : null;
+  return months ? pk.find(x => (daysOf(x) || 0) === months * 30) || pk.find(x => x.months === months) || null : null;
 }
 /** Turn pasted text (Excel, Sheets, WhatsApp list) into rows. Columns can come in any order. */
 export function parseMembers(text) {
