@@ -1,8 +1,8 @@
 // Money: today or this shift, income by type (memberships, PT, singles, other), expenses, refunds, discounts,
 // add income / expense, and close the day or shift with counted vs expected cash.
 import { t } from './i18n.js';
-import { h, fill, icon, sheet, field, seg, toast, undoBar, latinDigits, fmtTime, fmtDateTime, money, nameOf } from './ui.js';
-import { D, addOp, undoOp, can, onChange, todayCairo } from './core.js';
+import { h, fill, icon, sheet, field, seg, toast, undoBar, latinDigits, fmtTime, fmtDateTime, money, nameOf, curSign } from './ui.js';
+import { D, addOp, undoOp, can, onChange, todayGym } from './core.js';
 import { moneyToday, moneyTotals, totalsOf, lastClose, member, incomeGroup } from './model.js';
 import { METHODS } from './actions.js';
 
@@ -73,7 +73,7 @@ function moneySheet(dir) {
     const cats = dir === 'in' ? IN_CATS : OUT_CATS;
     const amount = h('input', { class: 'input big ltr num', inputmode: 'numeric', name: 'amount', autocomplete: 'off', autofocus: true });
     const note = h('input', { class: 'input big', dir: 'auto', name: 'note', maxlength: 120, autocomplete: 'off' });
-    const fA = field(t('rn_amount') + ' (' + t('egp') + ')', amount), fN = field(t('mo_note'), note, { optional: true });
+    const fA = field(t('rn_amount') + ' (' + curSign(cur()) + ')', amount), fN = field(t('mo_note'), note, { optional: true });
     const cat = seg(cats.map(c => [c, catText(c)]), cats[0], null, 'category'); cat.el.classList.add('wrap');
     const method = dir === 'in' ? seg(METHODS.map(x => [x, t('m_' + x)]), 'cash', null, 'method') : null;
     const ok = h('button', { type: 'button', class: 'btn big full ' + (dir === 'in' ? 'ok' : 'danger-solid'), 'data-act': 'save-money' }, dir === 'in' ? t('mo_save_in') : t('mo_save_out'));
@@ -99,7 +99,7 @@ function closeDaySheet() {
     const M = moneyTotals(), expected = M.drawer;
     const counted = h('input', { class: 'input big ltr num', inputmode: 'numeric', name: 'counted', autocomplete: 'off', autofocus: true });
     const note = h('input', { class: 'input big', dir: 'auto', name: 'note', maxlength: 200, autocomplete: 'off' });
-    const fC = field(t('cd_counted') + ' (' + t('egp') + ')', counted, { hint: t('cd_counted_h') }), fN = field(t('mo_note'), note, { optional: true });
+    const fC = field(t('cd_counted') + ' (' + curSign(cur()) + ')', counted, { hint: t('cd_counted_h') }), fN = field(t('mo_note'), note, { optional: true });
     const diff = h('div', { class: 'diff', id: 'cd-diff', 'aria-live': 'polite' });
     const paintDiff = () => {
       const c = Number(latinDigits(counted.value).replace(/[,\s]/g, ''));
@@ -151,4 +151,4 @@ function printReceipt() {
   p.appendChild(r.cloneNode(true));
   try { window.print(); } catch (e) { /* no printer */ }
 }
-export { incomeGroup, todayCairo };
+export { incomeGroup, todayGym };

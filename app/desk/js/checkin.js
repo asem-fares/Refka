@@ -3,7 +3,7 @@
 // Codes are checked offline with the cached day keys.
 import { t } from './i18n.js';
 import { h, fill, icon, sheetOpen, undoBar, toast, latinDigits, fmtDate, fmtTime, money, nameOf, initial } from './ui.js';
-import { D, addOp, undoOp, now, onChange, sendNow, can, todayCairo } from './core.js';
+import { D, addOp, undoOp, now, onChange, sendNow, can, todayGym, gymTz } from './core.js';
 import { checkMemberToken, findByCode } from './codes.js';
 import { member, members, search, byMemberNo, byCard, standing, daysLeft, packageById, checkinsToday, recentCheckin, counters, ptSubs, loadDetail } from './model.js';
 import { memberSheet, decide } from './members.js';
@@ -108,7 +108,7 @@ const tile = (key, label, value, ic) => h('div', { class: 'tile', 'data-counter'
 
 function noKeysNote() {
   const keys = (D.snap && D.snap.day_keys) || [];
-  const day = new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Cairo' }).format(new Date(now()));
+  const day = todayGym();
   if (keys.some(k => k.day === day)) return null;
   return h('div', { class: 'notice warn', id: 'nokeys' }, t('ci_nokeys'));
 }
@@ -203,7 +203,7 @@ function extrasFact(m) {
 }
 function freezeText(m, st) {
   if (st === 'frozen') return t('frozen_until', { d: fmtDate(m.frozen_until) });
-  if (m.frozen_from && m.frozen_from > todayCairo()) return t('frozen_from', { d: fmtDate(m.frozen_from) });
+  if (m.frozen_from && m.frozen_from > todayGym()) return t('frozen_from', { d: fmtDate(m.frozen_from) });
   return t('fz_days_left', { n: m.freeze_days_left || 0 });
 }
 export function memberFacts(m) {
@@ -218,6 +218,8 @@ export function memberFacts(m) {
     fact('freeze', t('f_freeze'), freezeText(m, st), st === 'frozen' ? 'info' : ''),
     extrasFact(m),
     fact('pt', t('f_pt'), pts.length ? pts.map(p => t('pt_left_with', { n: p.sessions_left, tr: p.trainer || '' })).join('  ·  ') : t('none')),
+    // v1.3: is he in the members app (reminders reach him), or should reception suggest it?
+    m.app == null ? null : fact('app', t('f_app'), m.app ? t('app_yes') : t('app_no'), m.app ? 'ok' : 'info'),
   ];
 }
 
@@ -256,7 +258,8 @@ function showMember(m, o = {}, repaint) {
         h('h2', { class: 'nm' }, m.name),
         h('div', { class: 'meta' }, m.member_no != null ? h('span', { class: 'no ltr' }, '#' + m.member_no) : null,
           m.card_code ? h('span', { class: 'ltr card-code', title: t('card_code') }, icon('card'), m.card_code) : null,
-          m.status === 'pending' ? h('span', { class: 'pill warn' }, t('st_pending_identity')) : null)),
+          m.status === 'pending' ? h('span', { class: 'pill warn' }, t('st_pending_identity')) : null,
+          m.app == null ? null : h('span', { class: 'pill ' + (m.app ? 'done' : 'todo'), 'data-app': m.app ? 'yes' : 'no', title: m.app ? t('app_yes') : t('app_suggest') }, m.app ? t('app_yes') : t('app_no')))),
       h('div', { class: 'left ' + (red ? 'bad' : st === 'frozen' ? 'info' : left != null && left <= 7 ? 'warn' : 'ok') },
         h('b', { class: 'days' }, left == null ? '-' : String(Math.max(0, left))), h('span', null, t('days_left')))),
     h('div', { class: 'facts' }, memberFacts(m)),

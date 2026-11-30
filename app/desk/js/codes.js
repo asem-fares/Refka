@@ -33,11 +33,23 @@ async function hmacHex(keyHex, msg, nBytes) {
   return bytesToHex(sig.subarray(0, nBytes));
 }
 
-/** Cairo calendar day (YYYY-MM-DD) of an epoch in milliseconds. */
-const cairoFmt = new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Cairo', year: 'numeric', month: '2-digit', day: '2-digit' });
-export function cairoDay(ms) {
+/** The gym's time zone (CONTRACT-v1.3 1.2): day keys and code buckets follow the gym's calendar day. Set from the
+ *  snapshot; Egypt's zone until the desk knows its gym. */
+let ZONE = 'Africa/Cairo';
+const fmts = new Map();
+export function setZone(tz) {
+  if (!tz || tz === ZONE) return ZONE;
+  try { new Intl.DateTimeFormat('en-CA', { timeZone: tz }); ZONE = tz; } catch (e) { /* unknown zone: keep the last good one */ }
+  return ZONE;
+}
+export const zone = () => ZONE;
+/** Calendar day (YYYY-MM-DD) of an epoch in milliseconds, in a zone (default: the gym's). */
+export function gymDay(ms, tz) {
+  const z = tz || ZONE;
+  let f = fmts.get(z);
+  if (!f) { f = new Intl.DateTimeFormat('en-CA', { timeZone: z, year: 'numeric', month: '2-digit', day: '2-digit' }); fmts.set(z, f); }
   const p = {};
-  for (const x of cairoFmt.formatToParts(new Date(ms))) p[x.type] = x.value;
+  for (const x of f.formatToParts(new Date(ms))) p[x.type] = x.value;
   return `${p.year}-${p.month}-${p.day}`;
 }
 
@@ -51,9 +63,9 @@ export function codeFromSig(sigHex) {
 }
 export const staffSig = (dayKey, bucket) => hmacHex(dayKey, 'stf:' + bucket, 16);
 
-/** Day key for the Cairo day of this bucket start, or null if the desk does not have it cached. */
-export function keyForBucket(dayKeys, bucket, seconds) {
-  const day = cairoDay(bucket * seconds * 1000);
+/** Day key for the gym's day of this bucket start, or null if the desk does not have it cached. */
+export function keyForBucket(dayKeys, bucket, seconds, tz) {
+  const day = gymDay(bucket * seconds * 1000, tz);
   const k = (dayKeys || []).find(d => d && d.day === day);
   return k ? k.key : null;
 }
@@ -64,12 +76,12 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
  * Check a scanned member token. now = corrected epoch ms.
  * Returns {ok:true, membership_id, bucket} or {ok:false, why:'format'|'old'|'nokey'|'sig'}.
  */
-export async function checkMemberToken(token, dayKeys, now) {
+export async function checkMemberToken(token, dayKeys, now, tz) {
   const p = String(token || '').trim().split('.');
   if (p.length !== 4 || p[0] !== 'rf2' || !UUID.test(p[1]) || !/^\d{1,12}$/.test(p[2]) || !/^[0-9a-f]{32}$/i.test(p[3])) return { ok: false, why: 'format' };
   const b = Number(p[2]), cur = bucket60(now);
   if (b !== cur && b !== cur - 1) return { ok: false, why: b > cur ? 'sig' : 'old' };
-  const key = keyForBucket(dayKeys, b, 60);
+  const key = keyForBucket(dayKeys, b, 60, tz);
   if (!key) return { ok: false, why: 'nokey' };
   const sig = await memberSig(key, p[1].toLowerCase(), b);
   if (sig !== p[3].toLowerCase()) return { ok: false, why: 'sig' };
@@ -80,12 +92,12 @@ export async function checkMemberToken(token, dayKeys, now) {
  * Find which member owns a 6 digit code (current or previous minute). members: [{id}].
  * Returns {ok:true, membership_id} or {ok:false, why:'nokey'|'none'|'many'}.
  */
-export async function findByCode(code, members, dayKeys, now) {
+export async function findByCode(code, members, dayKeys, now, tz) {
   const c = String(code || '').trim();
   if (!/^\d{6}$/.test(c)) return { ok: false, why: 'none' };
   const cur = bucket60(now), hits = new Set(); let haveKey = false;
   for (const b of [cur, cur - 1]) {
-    const key = keyForBucket(dayKeys, b, 60);
+    const key = keyForBucket(dayKeys, b, 60, tz);
     if (!key) continue;
     haveKey = true;
     const sigs = await Promise.all(members.map(m => memberSig(key, m.id, b)));
@@ -97,9 +109,9 @@ export async function findByCode(code, members, dayKeys, now) {
 }
 
 /** Staff attendance token for this moment, or null without a cached key. */
-export async function staffToken(dayKeys, now) {
+export async function staffToken(dayKeys, now, tz) {
   const b = bucket30(now);
-  const key = keyForBucket(dayKeys, b, 30);
+  const key = keyForBucket(dayKeys, b, 30, tz);
   if (!key) return null;
   return { token: 'stf.' + b + '.' + (await staffSig(key, b)), bucket: b, expMs: (b + 1) * 30000 };
 }

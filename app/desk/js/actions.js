@@ -1,8 +1,8 @@
 // Every desk action that changes something: one sheet each, one op each (queued, works offline),
 // except a new member (needs the server to check the phone) which is sent at once.
 import { t } from './i18n.js';
-import { h, fill, sheet, run, field, seg, friendly, toast, undoBar, confirmSheet, latinDigits, fmtDate, money, nameOf } from './ui.js';
-import { D, addOp, undoOp, can, sendNow, refreshSnapshot, todayCairo } from './core.js';
+import { h, fill, sheet, run, field, seg, friendly, toast, undoBar, confirmSheet, latinDigits, fmtDate, money, nameOf, curSign, phoneBox } from './ui.js';
+import { D, addOp, undoOp, can, sendNow, refreshSnapshot, todayGym, gymCountry } from './core.js';
 import { member, packages, packageById, categories, addDays, endFor, renewFrom, priceAfter, installments, trainers, byCard, isFrozen, kindOf, noteNewMember, keepPhoto } from './model.js';
 import { photoSheet } from './camera.js';
 
@@ -44,10 +44,10 @@ function payBlock(opts) {
   const allowRest = opts.installment !== false;
   const discount = h('input', { class: 'input big ltr num', inputmode: 'numeric', name: 'discount', value: '0', autocomplete: 'off', 'aria-label': t('pay_discount') });
   const amount = h('input', { class: 'input big ltr num', inputmode: 'numeric', name: 'amount', id: 'amount', value: String(price), autocomplete: 'off' });
-  const due = h('input', { class: 'input big ltr', type: 'date', name: 'due_date', value: addDays(todayCairo(), 7), min: todayCairo() });
+  const due = h('input', { class: 'input big ltr', type: 'date', name: 'due_date', value: addDays(todayGym(), 7), min: todayGym() });
   const ref = h('input', { class: 'input big ltr', id: 'ref', name: 'ref', maxlength: 60, autocomplete: 'off' });
   const fD = field(t('pay_discount'), discount, { hint: t('pay_discount_by', { n: (D.desk && D.desk.name) || '' }) });
-  const fA = field(t('pay_now') + ' (' + t('egp') + ')', amount), fR = field(t('rn_ref'), ref, { optional: true }), fDue = field(t('pay_due'), due);
+  const fA = field(t('pay_now') + ' (' + curSign(cur()) + ')', amount), fR = field(t('rn_ref'), ref, { optional: true }), fDue = field(t('pay_due'), due);
   const method = seg(METHODS.map(x => [x, t('m_' + x)]), 'cash', () => paint(), 'method');
   const sum = h('div', { class: 'paysum', id: 'paysum', 'aria-live': 'polite' });
   const toPay = () => priceAfter(price, canDiscount() ? num(discount.value) || 0 : 0);
@@ -76,7 +76,7 @@ function payBlock(opts) {
       const mth = method.get(), r = ref.value.trim();
       if (a > 0 && (mth === 'instapay' || mth === 'wallet') && r.length < 4) { fR.setErr(t('e_ref')); return null; }
       const out = { amount: a, discount: d, method: mth, ref: mth === 'cash' ? null : (r || null) };
-      if (a < total) { if (!/^\d{4}-\d{2}-\d{2}$/.test(due.value) || due.value < todayCairo()) { fDue.setErr(t('e_date')); return null; } out.due_date = due.value; }
+      if (a < total) { if (!/^\d{4}-\d{2}-\d{2}$/.test(due.value) || due.value < todayGym()) { fDue.setErr(t('e_date')); return null; } out.due_date = due.value; }
       return out;
     },
   };
@@ -121,13 +121,13 @@ export function newMemberSheet(onDone) {
     const pks = packages('membership');
     let pk = pks[0], photo = null;
     const name = h('input', { class: 'input big', dir: 'auto', name: 'name', maxlength: 60, autocomplete: 'off' });
-    const phone = h('input', { class: 'input big ltr', dir: 'ltr', type: 'tel', name: 'phone', maxlength: 20, placeholder: '01xxxxxxxxx', autocomplete: 'off' });
+    const cc = gymCountry(), pb = phoneBox({ name: 'phone' }, cc), phone = pb.input;
     const year = h('input', { class: 'input big ltr', inputmode: 'numeric', name: 'birth_year', maxlength: 4, placeholder: '1998', autocomplete: 'off' });
     const card = h('input', { class: 'input big ltr', name: 'card_code', maxlength: 32, autocomplete: 'off', placeholder: t('card_scan_ph') });
     const gender = seg([['m', t('g_m')], ['f', t('g_f')]], null, null, 'gender');
     const pay = payBlock({ price: pk ? pk.price : 0 });
     const picker = pks.length ? packagePicker('membership', pk && pk.id, p => { pk = p; pay.setPrice(p.price); }) : h('p', { class: 'err' }, t('no_packages'));
-    const fN = field(t('col_name'), name), fP = field(t('col_phone'), phone), fY = field(t('nm_year'), year, { optional: true }), fC = field(t('card_code'), card, { optional: true, hint: t('card_h') });
+    const fN = field(t('col_name'), name), fP = field(t('col_phone'), phone, { wrap: pb.wrap }), fY = field(t('nm_year'), year, { optional: true }), fC = field(t('card_code'), card, { optional: true, hint: t('card_h') });
     const gErr = h('div', { class: 'err' });
     const ph = h('div', { class: 'photo-slot' }, h('span', { class: 'av big' }, '?'));
     const phBtn = h('button', { type: 'button', class: 'btn ghost', 'data-act': 'take-photo', onclick: async () => {
@@ -139,7 +139,7 @@ export function newMemberSheet(onDone) {
       const r = await run(ok, err, async () => {
         let bad = false;
         if (name.value.trim().length < 2) { fN.setErr(t('e_name')); bad = true; }
-        if (!rf.validPhone(latinDigits(phone.value))) { fP.setErr(t('e_phone')); bad = true; }
+        if (!rf.validPhone(latinDigits(phone.value), cc)) { fP.setErr(t('e_phone')); bad = true; }
         if (!gender.get()) { gErr.textContent = t('e_gender'); bad = true; }
         const y = latinDigits(year.value).trim();
         if (y && !/^(19|20)\d\d$/.test(y)) { fY.setErr(t('e_year')); bad = true; }
@@ -148,7 +148,7 @@ export function newMemberSheet(onDone) {
         if (!pk) bad = true;
         const p = pay.read(); if (!p) bad = true;
         if (bad) throw friendly(t('e_fix'));
-        return sendNow('new_member', Object.assign({ name: name.value.trim(), phone: '+' + rf.phoneDigits(latinDigits(phone.value)), gender: gender.get(),
+        return sendNow('new_member', Object.assign({ name: name.value.trim(), phone: '+' + rf.phoneDigits(latinDigits(phone.value), cc), gender: gender.get(),
           birth_year: y ? Number(y) : null, package_id: pk.id, card_code: c || null, photo: photo || undefined }, p));
       });
       if (!r.ok) return;
@@ -171,10 +171,10 @@ export function newMemberSheet(onDone) {
 // ---------------------------------------------------------------- freeze / unfreeze
 export function freezeSheet(id) {
   const m = member(id); if (!m) return;
-  if (isFrozen(m) || (m.frozen_from && m.frozen_from > todayCairo())) return unfreeze(m);
+  if (isFrozen(m) || (m.frozen_from && m.frozen_from > todayGym())) return unfreeze(m);
   sheet(close => {
     const left = m.freeze_days_left || 0;
-    const from = h('input', { class: 'input big ltr', type: 'date', name: 'from', value: todayCairo(), min: todayCairo() });
+    const from = h('input', { class: 'input big ltr', type: 'date', name: 'from', value: todayGym(), min: todayGym() });
     const days = h('input', { class: 'input big ltr num', inputmode: 'numeric', name: 'days', value: String(Math.max(1, Math.min(7, left || 7))), autocomplete: 'off' });
     const note = h('input', { class: 'input big', dir: 'auto', name: 'note', maxlength: 200, autocomplete: 'off' });
     const fF = field(t('fz_from'), from), fD = field(t('fz_days'), days, { hint: t('fz_left', { n: left }) }), fN = field(t('mo_note'), note, { optional: true });
@@ -187,7 +187,7 @@ export function freezeSheet(id) {
       if (!Number.isFinite(d) || d < 1 || d > 365 || Math.round(d) !== d) { fD.setErr(t('e_days')); return; }
       if (d > left && !can('members')) { fD.setErr(t('fz_over', { n: left })); return; }
       if (d > left && !note.value.trim()) { fN.setErr(t('fz_over_note')); return; }
-      if (!/^\d{4}-\d{2}-\d{2}$/.test(from.value) || from.value < todayCairo()) { fF.setErr(t('e_date')); return; }
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(from.value) || from.value < todayGym()) { fF.setErr(t('e_date')); return; }
       close();
       const op = await addOp('freeze', { membership_id: id, from: from.value, days: d, note: note.value.trim() || null });
       opDone(t('fz_done', { name: m.name, n: d }), op);
@@ -211,7 +211,7 @@ export function payBalanceSheet(id) {
       h('div', { class: 'row end' }, h('button', { type: 'button', class: 'btn ghost', onclick: close }, t('close')))];
     let inst = list[0];
     const amount = h('input', { class: 'input big ltr num', inputmode: 'numeric', name: 'amount', id: 'amount', value: String(inst.left), autocomplete: 'off' });
-    const fA = field(t('pay_now') + ' (' + t('egp') + ')', amount);
+    const fA = field(t('pay_now') + ' (' + curSign(cur()) + ')', amount);
     const method = seg(METHODS.map(x => [x, t('m_' + x)]), 'cash', null, 'method');
     const pick = seg(list.map(i => [i.id, money(i.left, cur()) + '  ·  ' + t('due_on', { d: fmtDate(i.due_date) })]), inst.id, v => { inst = list.find(i => i.id === v); amount.value = String(inst.left); }, 'installment');
     pick.el.classList.add('wrap', 'col');
@@ -274,15 +274,15 @@ export function guestSheet(id) {
     if (!(m.guest_passes_left > 0)) return [h('h3', null, t('gv_title')), h('p', { class: 'muted' }, t('gv_none')),
       h('div', { class: 'row end' }, h('button', { type: 'button', class: 'btn ghost', onclick: close }, t('close')))];
     const name = h('input', { class: 'input big', dir: 'auto', name: 'guest_name', maxlength: 60, autocomplete: 'off' });
-    const phone = h('input', { class: 'input big ltr', dir: 'ltr', type: 'tel', name: 'guest_phone', maxlength: 20, autocomplete: 'off', placeholder: '01xxxxxxxxx' });
-    const fN = field(t('gv_name'), name), fP = field(t('gv_phone'), phone, { optional: true });
+    const cc = gymCountry(), pb = phoneBox({ name: 'guest_phone' }, cc), phone = pb.input;
+    const fN = field(t('gv_name'), name), fP = field(t('gv_phone'), phone, { optional: true, wrap: pb.wrap });
     const ok = h('button', { type: 'button', class: 'btn primary big full', 'data-act': 'confirm-guest' }, t('gv_confirm'));
     ok.addEventListener('click', async () => {
       if (name.value.trim().length < 2) { fN.setErr(t('e_name')); return; }
       const ph = latinDigits(phone.value).trim();
-      if (ph && !rf.validPhone(ph)) { fP.setErr(t('e_phone')); return; }
+      if (ph && !rf.validPhone(ph, cc)) { fP.setErr(t('e_phone')); return; }
       close();
-      const op = await addOp('guest_visit', { membership_id: id, guest_name: name.value.trim(), guest_phone: ph ? '+' + rf.phoneDigits(ph) : null });
+      const op = await addOp('guest_visit', { membership_id: id, guest_name: name.value.trim(), guest_phone: ph ? '+' + rf.phoneDigits(ph, cc) : null });
       opDone(t('gv_done', { g: name.value.trim(), name: m.name }), op);
     });
     return [h('h3', null, t('gv_title')), h('p', { class: 'muted' }, t('gv_left', { name: m.name, n: m.guest_passes_left })), fN, fP, ok];
@@ -306,7 +306,7 @@ export function refundSheet(id) {
     const reason = h('input', { class: 'input big', dir: 'auto', name: 'reason', maxlength: 200, autocomplete: 'off' });
     const cancel = h('input', { type: 'checkbox', name: 'cancel', id: 'rf-cancel' });
     const method = seg(METHODS.map(x => [x, t('m_' + x)]), 'cash', null, 'method');
-    const fA = field(t('rf_amount') + ' (' + t('egp') + ')', amount), fR = field(t('rf_reason'), reason);
+    const fA = field(t('rf_amount') + ' (' + curSign(cur()) + ')', amount), fR = field(t('rf_reason'), reason);
     const ok = h('button', { type: 'button', class: 'btn danger-solid big full', 'data-act': 'confirm-refund' }, t('rf_confirm'));
     ok.addEventListener('click', async () => {
       const a = num(amount.value);
@@ -361,15 +361,15 @@ export function singleSheet(preId) {
     const pay = payBlock({ price: pk.price, installment: false });
     const picker = packagePicker('single', pk.id, p => { pk = p; pay.setPrice(p.price); });
     const name = h('input', { class: 'input big', dir: 'auto', name: 'buyer', maxlength: 60, autocomplete: 'off' });
-    const phone = h('input', { class: 'input big ltr', type: 'tel', dir: 'ltr', name: 'buyer_phone', maxlength: 20, autocomplete: 'off' });
-    const fP = field(t('gv_phone'), phone, { optional: true });
+    const cc = gymCountry(), pb = phoneBox({ name: 'buyer_phone' }, cc), phone = pb.input;
+    const fP = field(t('gv_phone'), phone, { optional: true, wrap: pb.wrap });
     const ok = h('button', { type: 'button', class: 'btn ok big full', 'data-act': 'confirm-single' }, t('sl_confirm'));
     ok.addEventListener('click', async () => {
       const p = pay.read(); if (!p) return;
       const ph = latinDigits(phone.value).trim();
-      if (ph && !rf.validPhone(ph)) { fP.setErr(t('e_phone')); return; }
+      if (ph && !rf.validPhone(ph, cc)) { fP.setErr(t('e_phone')); return; }
       close();
-      const op = await addOp('sell_single', Object.assign({ package_id: pk.id, name: name.value.trim() || null, phone: ph ? '+' + rf.phoneDigits(ph) : null }, p));
+      const op = await addOp('sell_single', Object.assign({ package_id: pk.id, name: name.value.trim() || null, phone: ph ? '+' + rf.phoneDigits(ph, cc) : null }, p));
       opDone(t('sl_done', { p: nameOf(pk), a: money(p.amount, cur()) }), op);
     });
     return [h('h3', null, t('sl_title')), picker, h('div', { class: 'grid2' }, field(t('sl_buyer'), name, { optional: true }), fP), pay.el, ok];

@@ -1,8 +1,8 @@
 // What the desk shows = the last snapshot + every op the snapshot does not include yet (optimistic).
 // An op is "in" the snapshot when it was answered ok before that snapshot was requested.
-import { D, todayCairo, now, emit } from './core.js';
+import { D, todayGym, now, emit, gymTz } from './core.js';
 import { kv } from './store.js';
-import { cairoDay } from './codes.js';
+import { gymDay } from './codes.js';
 import { latinDigits } from './ui.js';
 
 const reflected = o => o.status === 'done' && D.snap && (o.done_at || 0) <= (D.snap.fetched_at || 0);
@@ -27,8 +27,8 @@ export function daysBetween(a, b) {
   return Math.round((p(b) - p(a)) / 864e5);
 }
 /** Days left until ends (0 = last day today, negative = ended). null without an end date. */
-export const daysLeft = ends => (ends ? daysBetween(todayCairo(), ends) : null);
-export const renewFrom = ends => (!ends || ends < todayCairo() ? todayCairo() : ends);
+export const daysLeft = ends => (ends ? daysBetween(todayGym(), ends) : null);
+export const renewFrom = ends => (!ends || ends < todayGym() ? todayGym() : ends);
 /** End date of a package started on `from` (days win over months, like Smart Manager). */
 export const endFor = (pk, from) => (pk.days ? addDays(from, pk.days) : addMonths(from, pk.months || 1));
 
@@ -85,7 +85,7 @@ export function members() {
     if (d) { for (const k of ['photo', 'notes', 'last_checkin', 'birth_year', 'birth_date', 'created_at']) if (d[k] != null && x[k] == null) x[k] = d[k]; }
     map.set(m.id, x);
   }
-  const today = todayCairo();
+  const today = todayGym();
   for (const o of pendingOps()) {
     if (!usable(o)) continue;
     const a = o.args || {}, m = a.membership_id && map.get(a.membership_id);
@@ -102,7 +102,7 @@ export function members() {
       }
       if (a.card_code) m.card_code = a.card_code;
     } else if (o.kind === 'checkin') {
-      const sameDay = m.last_checkin && cairoDay(Date.parse(m.last_checkin)) === cairoDay(Date.parse(o.at)) && m._counted !== o.op_id;
+      const sameDay = m.last_checkin && gymDay(Date.parse(m.last_checkin)) === gymDay(Date.parse(o.at)) && m._counted !== o.op_id;
       if (m.visits_left != null && m.visits_left > 0 && !sameDay) m.visits_left -= 1;
       if (!m.last_checkin || o.at > m.last_checkin) m.last_checkin = o.at;
     } else if (o.kind === 'freeze') {
@@ -175,7 +175,7 @@ export const byCard = code => {
   for (const m of members().values()) if (m.card_code && String(m.card_code).toLowerCase() === c) return m;
   return null;
 };
-export const isFrozen = m => !!(m && m.frozen_from && m.frozen_until && m.frozen_from <= todayCairo() && m.frozen_until >= todayCairo());
+export const isFrozen = m => !!(m && m.frozen_from && m.frozen_until && m.frozen_from <= todayGym() && m.frozen_until >= todayGym());
 
 /** Can this membership come in today?
  * 'ok' | 'ended' | 'none' (no end date) | 'guest' (not confirmed) | 'pending' (identity claim) | 'frozen' | 'novisits' */
@@ -185,7 +185,7 @@ export function standing(m) {
   if (m.status === 'pending') return 'pending';
   if (isFrozen(m)) return 'frozen';
   if (!m.ends) return 'none';
-  if (m.ends < todayCairo()) return 'ended';
+  if (m.ends < todayGym()) return 'ended';
   if (m.visits_left === 0) return 'novisits';
   return 'ok';
 }
@@ -208,7 +208,7 @@ export function ptSubs(membershipId) {
       const pk = packageById(o.args.package_id), tr = staffById(o.args.staff_id);
       const s = { id: o.op_id, _local: true, membership_id: o.args.membership_id, staff_id: o.args.staff_id, trainer: tr && tr.name,
         package_id: o.args.package_id, sessions_total: pk && pk.sessions, sessions_left: pk && pk.sessions,
-        starts: todayCairo(), ends: pk ? endFor(pk, todayCairo()) : null, status: 'active' };
+        starts: todayGym(), ends: pk ? endFor(pk, todayGym()) : null, status: 'active' };
       list.push(s); byId.set(s.id, s);
     } else if (o.kind === 'pt_attend') {
       const s = byId.get(o.args.pt_sub_id); if (s && s.sessions_left > 0) { s.sessions_left -= 1; s._local = true; }
@@ -232,7 +232,7 @@ export function installments(membershipId) {
   open.sort((a, b) => (a.due_date < b.due_date ? -1 : 1));
   return membershipId ? open.filter(i => i.membership_id === membershipId) : open;
 }
-export const dueInstallments = () => installments().filter(i => i.due_date <= todayCairo());
+export const dueInstallments = () => installments().filter(i => i.due_date <= todayGym());
 
 // ---------------------------------------------------------------- guest passes and visits
 export function guestLog() {
@@ -249,15 +249,15 @@ export function guestLog() {
 // ---------------------------------------------------------------- today's check-ins
 /** Check-ins of today: this desk's ops + the server's list in the snapshot. */
 export function checkinsToday() {
-  const day = todayCairo(), seen = new Set(), out = [];
+  const day = todayGym(), seen = new Set(), out = [];
   for (const o of D.ops) {
-    if (o.kind !== 'checkin' || o.status === 'dismissed' || cairoDay(Date.parse(o.at)) !== day) continue;
+    if (o.kind !== 'checkin' || o.status === 'dismissed' || gymDay(Date.parse(o.at)) !== day) continue;
     seen.add(o.op_id);
     out.push({ op_id: o.op_id, membership_id: o.args.membership_id, at: o.at, status: o.status, code: o.code, expired: !!o.args.expired, local: true });
   }
   for (const c of (D.snap && D.snap.checkins_today) || []) {
     if (c.op_id && seen.has(c.op_id)) continue;
-    if (c.at && cairoDay(Date.parse(c.at)) !== day) continue;
+    if (c.at && gymDay(Date.parse(c.at)) !== day) continue;
     out.push({ membership_id: c.membership_id, at: c.at, status: 'done', via: c.via, expired: !!c.expired });
   }
   return out.sort((a, b) => (a.at < b.at ? 1 : -1));
@@ -270,15 +270,15 @@ export function recentCheckin(id) {
   const m = member(id);
   return m && m.last_checkin && m.last_checkin >= lim ? { at: m.last_checkin } : null;
 }
-/** Check-ins per hour of today (Cairo), 24 numbers. */
+/** Check-ins per hour of today (gym time), 24 numbers. */
 export function hourly() {
   const h = new Array(24).fill(0);
-  const fmt = new Intl.DateTimeFormat('en-GB', { hour: '2-digit', hourCycle: 'h23', timeZone: 'Africa/Cairo' });
-  const srv = D.snap && D.snap.checkins_hourly, day = todayCairo();
+  const fmt = new Intl.DateTimeFormat('en-GB', { hour: '2-digit', hourCycle: 'h23', timeZone: gymTz() });
+  const srv = D.snap && D.snap.checkins_hourly, day = todayGym();
   if (Array.isArray(srv) && srv.length === 24 && D.snap.checkins_hourly_day === day) {
     srv.forEach((n, i) => { h[i] += Number(n) || 0; });
     // plus this desk's check-ins the server had not counted when the numbers were fetched
-    for (const o of pendingOps()) if (o.kind === 'checkin' && usable(o) && cairoDay(Date.parse(o.at)) === day) h[Number(fmt.format(new Date(o.at)))] += 1;
+    for (const o of pendingOps()) if (o.kind === 'checkin' && usable(o) && gymDay(Date.parse(o.at)) === day) h[Number(fmt.format(new Date(o.at)))] += 1;
     return h;
   }
   for (const c of checkinsToday()) if (c.status !== 'failed') h[Number(fmt.format(new Date(c.at)))] += 1;
@@ -299,7 +299,7 @@ const opMoney = o => {
 };
 /** Today's money rows: server rows from the snapshot + local ops not in it yet. */
 export function moneyToday() {
-  const day = todayCairo(), rows = [], seen = new Set();
+  const day = todayGym(), rows = [], seen = new Set();
   const srv = (D.snap && D.snap.money_today) || [];
   for (const r of srv) {
     if (r.op_id) seen.add(r.op_id);
@@ -307,7 +307,7 @@ export function moneyToday() {
       note: r.note, membership_id: r.membership_id, member: r.member, at: r.at, status: 'done', by: r.by });
   }
   for (const o of D.ops) {
-    if (o.status === 'dismissed' || seen.has(o.op_id) || cairoDay(Date.parse(o.at)) !== day) continue;
+    if (o.status === 'dismissed' || seen.has(o.op_id) || gymDay(Date.parse(o.at)) !== day) continue;
     if (reflected(o) && D.snap && D.snap.money_today) continue;   // the server list already has it
     const r = opMoney(o); if (r) rows.push(r);
   }
@@ -354,14 +354,14 @@ let newSince = [];
 export const noteNewMember = () => newSince.push(Date.now());
 const unsentNew = () => newSince.filter(t => !D.snap || t > (D.snap.fetched_at || 0)).length;
 export function counters() {
-  const today = todayCairo(), T = (D.snap && D.snap.totals_today) || {};
+  const today = todayGym(), T = (D.snap && D.snap.totals_today) || {};
   const list = checkinsToday().filter(c => c.status !== 'failed');
-  const unsent = kind => D.ops.filter(o => o.kind === kind && usable(o) && !reflected(o) && cairoDay(Date.parse(o.at)) === today).length;
+  const unsent = kind => D.ops.filter(o => o.kind === kind && usable(o) && !reflected(o) && gymDay(Date.parse(o.at)) === today).length;
   const checkins = D.snap && D.snap.checkins_today ? list.length : (Number(T.checkins) || 0) + unsent('checkin');
   const lim = new Date(now() - 2 * 3600e3).toISOString();
   const inGym = T.in_gym_now != null ? Number(T.in_gym_now) + list.filter(c => c.local && c.at >= lim && c.status !== 'failed' && !reflected(D.ops.find(o => o.op_id === c.op_id) || {})).length
     : new Set(list.filter(c => c.at >= lim).map(c => c.membership_id)).size;
-  let joined = 0; for (const m of members().values()) if (m.created_at && cairoDay(Date.parse(m.created_at)) === today) joined++;
+  let joined = 0; for (const m of members().values()) if (m.created_at && gymDay(Date.parse(m.created_at)) === today) joined++;
   const rows = moneyToday();
   const renewals = (T.renewals != null ? Number(T.renewals) : rows.filter(r => r.category === 'membership' && !r.local && r.dir === 'in').length) + unsent('renew');
   return { checkins, inGym, joined: Math.max(joined, Number(T.new_members) || 0) + unsentNew(), renewals, cashIn: totalsOf(rows).cash_in };
@@ -386,7 +386,7 @@ export function staffList() {
 
 // ---------------------------------------------------------------- insights
 export function expiringSoon(days = 7) {
-  const today = todayCairo(), lim = addDays(today, days);
+  const today = todayGym(), lim = addDays(today, days);
   return [...members().values()].filter(m => m.ends && m.ends >= today && m.ends <= lim && m.status !== 'guest').sort((a, b) => (a.ends < b.ends ? -1 : 1));
 }
 /** Active members with no check-in for `days` days (needs last_checkin in the snapshot). */
@@ -397,6 +397,6 @@ export function stoppedComing(days = 14) {
     .sort((a, b) => String(a.last_checkin || '').localeCompare(String(b.last_checkin || '')));
 }
 export function birthdaysToday() {
-  const md = todayCairo().slice(5);
+  const md = todayGym().slice(5);
   return [...members().values()].filter(m => m.birth_date && String(m.birth_date).slice(5, 10) === md);
 }

@@ -2,7 +2,7 @@
 // and the member profile (details, payments, installments, check-ins, PT, freeze, refund, PIN, card, photo).
 import { t } from './i18n.js';
 import { h, fill, icon, sheet, run, field, seg, friendly, toast, confirmSheet, latinDigits, fmtDate, fmtDateTime, money, nameOf, debounce } from './ui.js';
-import { D, can, onChange, refreshSnapshot, todayCairo } from './core.js';
+import { D, can, onChange, refreshSnapshot, todayGym } from './core.js';
 import { member, members, search, standing, statusKey, daysLeft, packages, packageById, categories, installments, guestLog, ptSubs, addDays, isFrozen, loadDetail, detailOf } from './model.js';
 import { avatar, memberFacts, quickActions, statusPill } from './checkin.js';
 import { newMemberSheet, payBalanceSheet, freezeSheet, refundSheet, cardSheet, takePhoto, canRefund, ptAttend } from './actions.js';
@@ -15,7 +15,7 @@ const F = { q: '', status: '', pkg: '', cat: '', gender: '', exp: '', bal: false
 
 // ---------------------------------------------------------------- filters
 export function filtered(f = F) {
-  const today = todayCairo();
+  const today = todayGym();
   let list = f.q.trim() ? search(f.q, 5000) : [...members().values()].sort((a, b) => (b.member_no || 0) - (a.member_no || 0));
   if (f.status) list = list.filter(m => statusKey(m) === f.status);
   if (f.pkg) list = list.filter(m => m.package_id === f.pkg);
@@ -107,7 +107,7 @@ function allList(body) {
   from.addEventListener('change', onDates); to.addEventListener('change', onDates);
   const clear = h('button', { type: 'button', class: 'btn ghost', 'data-act': 'clear-filters', onclick: () => { Object.assign(F, { q: '', status: '', pkg: '', cat: '', gender: '', exp: '', bal: false, from: '', to: '' }); allList(body); } }, t('flt_clear'));
   const exportBtn = canExport() ? h('button', { type: 'button', class: 'btn ghost', 'data-act': 'export', onclick: () => {
-    download('members-' + (D.gym && D.gym.slug || 'gym') + '-' + todayCairo() + '.csv', toCsv(filtered())); toast(t('exported'), 'ok');
+    download('members-' + (D.gym && D.gym.slug || 'gym') + '-' + todayGym() + '.csv', toCsv(filtered())); toast(t('exported'), 'ok');
   } }, icon('download'), t('export_excel')) : null;
   q.addEventListener('input', debounce(() => { F.q = q.value; paintRows(); }, 150));
   const totals = h('div', { class: 'totals', id: 'mtotals', role: 'status' });
@@ -147,7 +147,7 @@ function memberTable(list) {
     })));
 }
 function dueList(body) {
-  const list = installments(), today = todayCairo();
+  const list = installments(), today = todayGym();
   const total = list.reduce((n, i) => n + i.left, 0), late = list.filter(i => i.due_date < today);
   fill(body, h('div', { class: 'totals', role: 'status' }, h('span', null, h('b', null, String(list.length)), ' ', t('tot_inst')),
     h('span', { class: 'warn' }, t('tot_owed'), ' ', h('b', { class: 'ltr' }, money(total, cur()))), late.length ? h('span', { class: 'bad' }, h('b', null, String(late.length)), ' ', t('tot_late')) : null),
@@ -162,7 +162,7 @@ function dueList(body) {
     h('div', { class: 'empty' }, h('b', null, t('due_none')), h('span', null, t('due_none_h'))));
 }
 function frozenList(body) {
-  const list = [...members().values()].filter(m => isFrozen(m) || (m.frozen_from && m.frozen_from > todayCairo()));
+  const list = [...members().values()].filter(m => isFrozen(m) || (m.frozen_from && m.frozen_from > todayGym()));
   fill(body, list.length ? h('div', { class: 'tablewrap', id: 'frozen-list' }, h('table', { class: 'tbl' },
     h('thead', null, h('tr', null, [t('col_name'), t('fz_from'), t('fz_until'), t('col_ends'), ''].map(x => h('th', { scope: 'col' }, x)))),
     h('tbody', null, list.map(m => h('tr', { 'data-member': m.id },
@@ -226,7 +226,7 @@ function tabBody(m, tab, detail) {
   if (tab === 'installments') {
     const list = installments(m.id);
     return list.length ? h('ol', { class: 'feed' }, list.map(i => h('li', null, h('span', { class: 'tm' }, fmtDate(i.due_date)), h('b', { class: 'warn-t' }, money(i.left, cur())),
-      i.due_date < todayCairo() ? h('span', { class: 'pill bad' }, t('late')) : null))) : h('p', { class: 'muted' }, t('bal_none'));
+      i.due_date < todayGym() ? h('span', { class: 'pill bad' }, t('late')) : null))) : h('p', { class: 'muted' }, t('bal_none'));
   }
   if (tab === 'pt') {
     const list = ptSubs(m.id);

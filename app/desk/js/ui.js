@@ -1,5 +1,7 @@
 // Small DOM helpers for the desk. All user data goes in through text nodes, never through innerHTML.
 import { t, lang } from './i18n.js';
+import { gymTz } from './core.js';
+import * as R from '../../lib/region.js';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
 
@@ -206,6 +208,14 @@ export function field(label, input, opts = {}) {
   input.addEventListener('input', () => el.setErr(''));
   return el;
 }
+/** Phone input with the gym's dial code in front (+20); local or international input. Returns {wrap, input}. */
+export function phoneBox(attrs, code) {
+  const input = h('input', Object.assign({ class: 'input big ltr', dir: 'ltr', type: 'tel', inputmode: 'tel', maxlength: 20, autocomplete: 'off', placeholder: R.phoneExample(code) }, attrs || {}));
+  const wrap = h('div', { class: 'phonebox', dir: 'ltr' }, h('span', { class: 'dial', 'aria-hidden': 'true' }, R.dialText(code)), input);
+  const paint = () => wrap.classList.toggle('intl', /^\s*(\+|00)/.test(latinDigits(input.value)));
+  input.addEventListener('input', paint); paint();
+  return { wrap, input };
+}
 /** Segmented choice. items: [[value, label]]. Returns {el, get(), set(v)}. */
 export function seg(items, value, onChange, name) {
   let cur = value;
@@ -228,11 +238,11 @@ export function fmtDate(iso) {
 }
 export function fmtTime(ts) {
   const d = new Date(ts); if (isNaN(d)) return '';
-  return new Intl.DateTimeFormat(loc(), { hour: 'numeric', minute: '2-digit', timeZone: 'Africa/Cairo' }).format(d);
+  return new Intl.DateTimeFormat(loc(), { hour: 'numeric', minute: '2-digit', timeZone: gymTz() }).format(d);
 }
 export function fmtDateTime(ts) {
   const d = new Date(ts); if (isNaN(d)) return '';
-  return new Intl.DateTimeFormat(loc(), { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit', timeZone: 'Africa/Cairo' }).format(d);
+  return new Intl.DateTimeFormat(loc(), { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit', timeZone: gymTz() }).format(d);
 }
 export function fmtAgo(ts) {
   if (!ts) return '';
@@ -244,7 +254,10 @@ export function fmtAgo(ts) {
   if (hr < 24) return t('ago_hr', { n: hr });
   return fmtDateTime(ts);
 }
-export const money = (n, cur) => t('money', { n: Number(n || 0).toLocaleString('en-US'), c: cur === 'EGP' || !cur ? t('egp') : cur });
+/** Money in the gym's currency: Intl currency format, no decimals (CONTRACT-v1.3 1.4). */
+export const money = (n, cur) => R.money(n, cur || 'EGP', lang());
+/** The currency sign alone, for field labels like "Amount (ج.م.)". */
+export const curSign = cur => R.currencySign(cur || 'EGP', lang());
 export const nameOf = o => !o ? '' : (lang() === 'ar' ? (o.name_ar || o.name) : (o.name || o.name_ar)) || '';
 export const initial = s => (String(s || '').trim()[0] || '?').toUpperCase();
 export const uuid = () => (crypto.randomUUID ? crypto.randomUUID()

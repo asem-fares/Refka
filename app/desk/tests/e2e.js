@@ -561,6 +561,63 @@ async function runLang(browser, lang) {
   log('PASS');
 }
 
+
+// v1.3: a gym in New York on a desk computer set to Tokyo time. Day keys, "today", check-in times and money follow the
+// gym (snapshot), never the computer: the 6 digit code is found offline with New York's day key, the repeat check-in
+// shows New York's clock, amounts are in dollars, and members who joined the app are marked.
+async function runNY(browser) {
+  const lang = 'en', log = m => console.log(`[ny] ${m}`), must = (ok, msg) => { if (!ok) throw new Error('[ny] ' + msg); };
+  const F = await build(BASE, 'ny'); const { c } = F;
+  const g = await c.rpc(F.owner, 'owner_region_set', { p: { country: 'US', timezone: 'America/New_York', currency: 'USD', week_start: 0 } });
+  must(g && g.timezone === 'America/New_York' && g.currency === 'USD', 'owner_region_set: ' + JSON.stringify(g));
+  const ctx = await browser.newContext({ viewport: { width: 1366, height: 768 }, locale: 'en-US', timezoneId: 'Asia/Tokyo' });
+  if (BASE !== API_IN_PAGE) await ctx.route(API_IN_PAGE + '/**', r => r.continue({ url: r.request().url().replace(API_IN_PAGE, BASE) }));
+  const page = await ctx.newPage(); const problems = [];
+  page.on('pageerror', e => problems.push('page error: ' + e.message));
+  page.on('console', m => { if (m.type() === 'error') problems.push('console error: ' + m.text()); });
+  try {
+    await page.goto(BASE + '/app/desk/'); await page.waitForSelector('main[data-screen="signin"]');
+    await page.fill('input[name=phone]', F.recPhone); await page.fill('input[name=pin]', PIN); await page.click('[data-act=signin]');
+    await page.waitForSelector('main[data-screen="checkin"]', { timeout: 15000 });
+    const z = await page.evaluate(() => { const D = window.__desk.D; return { tz: (D.snap.gym && D.snap.gym.timezone) || D.snap.timezone, keys: (D.snap.day_keys || []).map(k => k.day), browser: Intl.DateTimeFormat().resolvedOptions().timeZone }; });
+    const nyToday = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/New_York' }).format(new Date());
+    must(z.tz === 'America/New_York' && z.browser === 'Asia/Tokyo', 'zones: ' + JSON.stringify(z));
+    must(z.keys.includes(nyToday), `no day key for New York's today ${nyToday}: ${z.keys.join(',')}`);
+    must(!(await page.isVisible('#nokeys')), 'the desk says it has no codes for today');
+    log('snapshot in New York time, day keys include ' + nyToday + ' (desk computer on Tokyo time)');
+    // the 6 digit code, checked by the desk with New York's day key
+    const home = await c.rpc(F.m.A.token, 'member_home', { p_gym: F.slug });
+    await page.fill('#scan', home.qr.code); await page.press('#scan', 'Enter');
+    await page.waitForSelector(`#result .rcard[data-member="${F.m.A.id}"][data-result="ok"]`, { timeout: 8000 });
+    must(await page.isVisible(`#result [data-member="${F.m.A.id}"] [data-app="yes"]`), 'member A joined the app: no "Has the app" mark');
+    must(await page.isVisible('#result [data-fact="app"]'), 'no members app fact');
+    // again: "already checked in at <New York time>"
+    await page.waitForFunction(() => window.__desk.D.ops.every(o => o.status !== 'queued'), null, { timeout: 25000 });
+    await page.fill('#scan', String(F.m.A.no)); await page.press('#scan', 'Enter');
+    await page.waitForSelector(`#result .rcard[data-member="${F.m.A.id}"][data-result="warn"]`, { timeout: 8000 });
+    const head = await page.textContent('#result .headline');
+    const nyNow = Date.now(), fmt = t => new Intl.DateTimeFormat('en-GB', { hour: 'numeric', minute: '2-digit', timeZone: 'America/New_York' }).format(new Date(t));
+    must([fmt(nyNow), fmt(nyNow - 60000), fmt(nyNow - 120000)].some(x => head.includes(x)), `repeat check-in time is not New York's: "${head}" (now ${fmt(nyNow)})`);
+    const tokyo = new Intl.DateTimeFormat('en-GB', { hour: 'numeric', minute: '2-digit', timeZone: 'Asia/Tokyo' }).format(new Date(nyNow));
+    must(!head.includes(tokyo), 'repeat check-in shows the computer clock (Tokyo)');
+    log('6 digit code accepted with the New York key; repeat check-in at ' + head.replace(/.*at /, '') + ' New York time');
+    // a member not in the app is marked so reception can suggest it
+    await page.fill('#scan', String(F.m.X.no)); await page.press('#scan', 'Enter');
+    await page.waitForSelector(`#result .rcard[data-member="${F.m.X.id}"]`, { timeout: 8000 });
+    must(await page.isVisible(`#result [data-member="${F.m.X.id}"] [data-app="no"]`), 'member X is not in the app: no mark');
+    // money in dollars: the renew sheet
+    await page.click('#result [data-act=renew]'); await page.waitForSelector('[data-sheet=renew]');
+    const sheetText = await page.textContent('[data-sheet=renew]');
+    must(sheetText.includes('$500') && !/EGP|جنيه/.test(sheetText), 'renew sheet is not in dollars: ' + sheetText.slice(0, 200));
+    await page.keyboard.press('Escape');
+    // "today" on the desk is New York's day
+    const deskToday = await page.evaluate(() => import('./js/core.js').then(m => m.todayGym()));
+    must(deskToday === nyToday, `desk today ${deskToday} != New York ${nyToday}`);
+    must(!problems.length, problems.join(' ; '));
+    log('PASS');
+  } finally { await ctx.close(); }
+}
+
 (async () => {
   const browser = await chromium.launch();
   let failed = false;
@@ -570,6 +627,7 @@ async function runLang(browser, lang) {
       try { await runLang(browser, lang); }
       catch (e) { failed = true; console.error(e.stack || e.message); }
     }
+    if (!ONLY || ONLY === 'ny') { try { await runNY(browser); } catch (e) { failed = true; console.error(e.stack || e.message); } }
   } finally { await browser.close(); }
   if (failed) { console.error('desk e2e: FAILED'); process.exit(1); }
   console.log('desk e2e: all passed');
