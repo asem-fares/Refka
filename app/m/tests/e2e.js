@@ -120,7 +120,7 @@ function makeRun(browser, lang) {
       const c = document.createElement('div'); c.appendChild(document.getElementById('root').cloneNode(true)); document.querySelectorAll('body > .toast').forEach(x => c.appendChild(x.cloneNode(true)));
       const attrs = [];
       c.querySelectorAll('[aria-label],[placeholder],[alt],[title]').forEach(x => { for (const a of ['aria-label', 'placeholder', 'alt', 'title']) if (x.getAttribute(a)) attrs.push(x.getAttribute(a)); });
-      c.querySelectorAll('input,textarea,.ltr,[lang],script,svg,style').forEach(x => x.remove());
+      c.querySelectorAll('input,textarea,.ltr,[lang],script,svg,style,.av').forEach(x => x.remove());   // avatars: initials of names, aria-hidden
       return { over: document.documentElement.scrollWidth - vw, out: out.slice(0, 5), small: small.slice(0, 5), text: c.textContent + ' ' + attrs.join(' '), dir: document.documentElement.dir, lang: document.documentElement.lang, title: document.title };
     });
     const must = (ok, msg) => { if (!ok) throw new Error(`${name}: ${msg}`); };
