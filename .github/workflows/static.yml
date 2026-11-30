@@ -39,7 +39,7 @@ jobs:
 
       - name: Keep development files off the public site
         run: |
-          rm -rf dev supabase tools app/owner/tests app/m/tests app/CONTRACT.md
+          rm -rf dev supabase tools app/*/tests app/CONTRACT*.md
           echo "Removed dev, supabase, tools, app tests and the internal contract from the upload"
 
       - name: Upload artifact
