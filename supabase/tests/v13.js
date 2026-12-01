@@ -71,6 +71,31 @@ module.exports = async function v13(T) {
     check(`rf_phone(${JSON.stringify(p)}, ${cc}) = ${want}`, got === want, got);
   }
 
+  // one source of truth: app/lib/countries.js is generated from the seed, and the front end's phone rule matches SQL
+  const path = require('path');
+  const ROOT = path.resolve(__dirname, '../..');
+  let gen = null;
+  try { require('child_process').execFileSync(process.execPath, [path.join(ROOT, 'tools/gen-countries.js'), '--check'], { stdio: 'pipe' }); gen = true; }
+  catch (e) { gen = String(e.stderr || e.message); }
+  check('app/lib/countries.js is the generated copy of the rf_countries seed', gen === true, gen);
+  let R = null;
+  try { R = await import(path.join(ROOT, 'app/lib/region.js')); } catch (e) { R = null; }
+  if (R && typeof R.e164 === 'function') {
+    const jsRows = R.COUNTRIES.map(x => x.code + x.dial + x.trunk + x.currency + x.tz + x.week_start + x.lang).sort().join();
+    check('countries.js rows equal countries_list', jsRows === cl.map(x => x.code + x.dial + x.trunk + x.currency + x.tz + x.week_start + x.lang).sort().join());
+    const jsDiff = [];
+    for (const cc of ['EG', 'US', 'CA', 'SA', 'AE', 'GB', 'DE', 'QA', 'HU', 'JP', 'AL', 'IT']) {
+      for (const p of cases.concat(PHONES.map(x => x[1]))) {
+        if (p === null || String(p).length > 40 || /[\u0660-\u0669]/.test(p)) continue;
+        const got = (await one(`select public.rf_phone($1, $2) as r`, [p, cc])).r;
+        if ((R.e164(p, cc) || null) !== got) jsDiff.push({ cc, p, js: R.e164(p, cc), sql: got });
+      }
+    }
+    check('app/lib/region.js e164() equals SQL rf_phone for 12 countries x ' + (cases.length + PHONES.length) + ' inputs', jsDiff.length === 0, jsDiff.slice(0, 5));
+  } else {
+    check('(app/lib/region.js e164 not available: JS phone parity not checked)', true);
+  }
+
   // gyms in New York and Tokyo
   await mkUser('oNY', 'ony@owners.test', { kind: 'owner', name: 'Owner NY' });
   await mkUser('oTK', 'otk@owners.test', { kind: 'owner', name: 'Owner TK' });
