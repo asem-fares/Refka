@@ -8129,54 +8129,74 @@ create or replace function public.owner_members(p_q text default '', p_gym text 
 returns jsonb
 language plpgsql stable security definer set search_path = public, extensions, pg_temp as $$
 declare g gyms; v_q text; v_digits text; v_no int; f jsonb; v_day date; v_sort text; v_limit int; v_offset int;
-  v_rows jsonb; v_total int; v_counts jsonb;
+  v_rows jsonb; v_total int; v_counts jsonb; v_st jsonb; v_match boolean; v_start timestamptz;
 begin
   g := rf_gym_for(p_gym, 'members,desk');
   f := rf_filter_clean(p_filter);
   v_day := rf_today(g.id);
+  v_start := rf_tz_start(g.timezone, v_day);
   v_q := lower(coalesce(rf_line(left(p_q, 80)), ''));
   v_digits := regexp_replace(v_q, '[^0-9]', '', 'g');
   if v_q ~ '^#?[0-9]{1,7}$' then v_no := regexp_replace(v_q, '[^0-9]', '', 'g')::int; end if;
   if v_digits ~ '^0[0-9]' then v_digits := substr(v_digits, 2); end if;
   if p_filter is null then
-    return (select coalesce(jsonb_agg(x.j order by x.name, x.id), '[]'::jsonb) from (
-      select m.name, m.id, rf_member_row(m, v_day) as j from memberships m
-      where m.gym_id = g.id and rf_member_q(m, v_q, v_digits, v_no)
-      order by m.name, m.id limit 5000) x);
+    -- v1 form: every row, by name. One pass with the packages joined (no per-row function calls).
+    return (select coalesce(jsonb_agg(jsonb_build_object('id', m.id, 'member_no', m.member_no, 'card_code', m.card_code,
+              'name', m.name, 'phone', m.phone, 'gender', m.gender, 'birth_year', m.birth_year, 'status', m.status,
+              'state', case when m.status in ('pending', 'guest') then m.status
+                            when m.frozen_from is not null and v_day between m.frozen_from and m.frozen_until then 'frozen'
+                            when m.ends is not null and m.ends < v_day then 'expired' else 'active' end,
+              'package', case when p.id is null then null else jsonb_build_object('id', p.id, 'name', p.name, 'name_ar', p.name_ar,
+                            'months', p.months, 'kind', p.kind, 'days', p.days, 'sessions', p.sessions, 'category', p.category) end,
+              'starts', m.starts, 'ends', m.ends, 'joined', m.user_id is not null, 'visits_left', m.visits_left,
+              'guest_passes_left', m.guest_passes_left, 'extras_left', m.extras_left, 'balance_due', m.balance_due,
+              'frozen_from', m.frozen_from, 'frozen_until', m.frozen_until, 'freeze_days_left', m.freeze_days_left,
+              'has_photo', m.photo is not null, 'notes', m.notes,
+              'claimed_name', case when m.status = 'pending' then (select pr.name from profiles pr where pr.user_id = m.user_id) end,
+              'last_checkin', m.last_checkin_at) order by m.name, m.id), '[]'::jsonb)
+            from (select * from memberships x
+                  where x.gym_id = g.id and (v_q = '' or rf_member_q(x, v_q, v_digits, v_no))
+                  order by x.name, x.id limit 5000) m
+            left join packages p on p.id = m.package_id);
   end if;
   v_sort := coalesce(f ->> 'sort', 'name');
   v_limit := coalesce((f ->> 'limit')::int, 300);
   v_offset := coalesce((f ->> 'offset')::int, 0);
-  with base as (
-    select m as mr, m.id, m.name, m.ends, m.member_no, m.status, m.gender, m.balance_due, m.last_checkin_at as last_at
+  v_st := f -> 'status';
+  -- the row filters run only when one is given; the derived state is computed once per row
+  v_match := (f - 'status' - 'sort' - 'limit' - 'offset') <> '{}'::jsonb;
+  with base as materialized (
+    select m as mr, m.id, m.name, m.ends, m.member_no, m.status, m.gender, m.balance_due, m.last_checkin_at as last_at,
+           case when m.status in ('pending', 'guest') then m.status
+                when m.frozen_from is not null and v_day between m.frozen_from and m.frozen_until then 'frozen'
+                when m.ends is not null and m.ends < v_day then 'expired' else 'active' end as st
     from memberships m
-    where m.gym_id = g.id and rf_member_q(m, v_q, v_digits, v_no) and rf_member_match(m, f, v_day, g.timezone)
+    where m.gym_id = g.id and (v_q = '' or rf_member_q(m, v_q, v_digits, v_no))
+      and (not v_match or rf_member_match(m, f, v_day, g.timezone))
   ), hit as (
-    select * from base b where rf_mstate_in(b.mr, f -> 'status', v_day)
+    select * from base b
+    where v_st is null or v_st ? b.st or (v_st ? 'listed' and b.status = 'listed')
+       or (v_st ? 'soon' and b.st = 'active' and b.ends between v_day and v_day + 7)
   )
   select (select count(*) from hit),
-         (select coalesce(jsonb_agg(x.j order by x.rn), '[]'::jsonb) from (
-            select row_number() over (order by
+         (select coalesce(jsonb_agg(rf_member_row(x.mr, v_day) order by x.rn), '[]'::jsonb) from (
+            select h.mr, row_number() over (order by
                      case when v_sort = 'ends' then h.ends end nulls last,
                      case when v_sort = 'last' then h.last_at end desc nulls last,
                      case when v_sort = 'member_no' then h.member_no end,
-                     lower(h.name), h.id) as rn,
-                   rf_member_row(h.mr, v_day) as j
+                     lower(h.name), h.id) as rn
             from hit h
-            order by case when v_sort = 'ends' then h.ends end nulls last,
-                     case when v_sort = 'last' then h.last_at end desc nulls last,
-                     case when v_sort = 'member_no' then h.member_no end,
-                     lower(h.name), h.id
+            order by rn
             limit v_limit offset v_offset) x),
          (select jsonb_build_object('all', count(*),
-            'active', count(*) filter (where rf_mstate(b.mr, v_day) = 'active'),
-            'expired', count(*) filter (where rf_mstate(b.mr, v_day) = 'expired'),
-            'frozen', count(*) filter (where rf_mstate(b.mr, v_day) = 'frozen'),
-            'soon', count(*) filter (where rf_mstate(b.mr, v_day) = 'active' and b.ends between v_day and v_day + 7),
+            'active', count(*) filter (where b.st = 'active'),
+            'expired', count(*) filter (where b.st = 'expired'),
+            'frozen', count(*) filter (where b.st = 'frozen'),
+            'soon', count(*) filter (where b.st = 'active' and b.ends between v_day and v_day + 7),
             'pending', count(*) filter (where b.status = 'pending'),
             'guest', count(*) filter (where b.status = 'guest'),
             'listed', count(*) filter (where b.status = 'listed'),
-            'visited_today', count(*) filter (where b.last_at >= rf_tz_start(g.timezone, v_day)),
+            'visited_today', count(*) filter (where b.last_at >= v_start),
             'has_balance', count(*) filter (where b.balance_due > 0),
             'male', count(*) filter (where b.gender = 'm'),
             'female', count(*) filter (where b.gender = 'f'),

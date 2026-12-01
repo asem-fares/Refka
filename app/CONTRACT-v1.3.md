@@ -342,3 +342,27 @@ F8. (front end) Tests: member, clock and owner e2e reroute the page's `localhost
     `REFKA_DB`). The member e2e writes `rf_internal.vapid_public` when missing (B6: null until push-send ran) and inserts `sent`
     notices directly to test the inbox; push is tested with a stubbed `PushManager`/`Notification`. The clock e2e uses
     `rf_staff_sig(secret, tz, bucket)` and runs the phone on Los Angeles time (the time shown must be the gym's).
+B13. (backend) F3 is supported: `me_notify_set(p_gym, {reminders, offers, source: 'join'})` works for a pending or guest membership
+    too and logs both values with source `join`. `member_join` without the B7 arguments still logs the defaults (reminders on,
+    offers off, source `join`), so a member who never answers the step has a recorded default.
+B14. (backend) F5: English `visits_low` with n = 1 renders "1 session left in your package. ..."; the owner preview's `{day}` is the
+    weekday `renew_soon.days` from today; `owner_notices_get` is readable with perm `settings`, `members` or `money`
+    (`owner_notices_set` and `owner_notice_test` need `settings`).
+B15. (backend) F8: `rf_internal.vapid_public` written alone (tests) is replaced by the first full key pair the sender stores; a stored
+    pair is never replaced. `push_config()` returns whatever public key is stored.
+B16. (backend) Additive columns: `renewals.new_ends`; `memberships.last_checkin_at` (kept by a trigger on `checkins`, backfilled; used
+    by the member lists, export, inactive report and miss_you). `desk_snapshot`, `owner_members` and `rf_member_row` outputs are
+    unchanged in shape.
+B17. (backend) The sender's database side is three functions callable only by the service role: `rf_push_claim(p_token, p_limit)`,
+    `rf_push_done(p_token, p_results)`, `rf_push_init(p_token, p_vapid_public, p_vapid_private)`; the Edge Function never reads
+    tables directly. Notice status after sending: `sent` when at least one push was accepted, when the member has no
+    subscription (inbox only) or when every subscription was gone; `failed` when every live subscription failed (still in the inbox).
+    Push payload `icon` is the gym logo when it is an https URL, else `/app/icons/icon-192.png`.
+B18. (backend) Engine details not fixed by 2.4: the 7-day cap counts every 7-day window that would contain the new reminder; a
+    reminder moved by the 48 h cap is cancelled (`note = 'cap'`) when its new time is past the end of its relevance (renew_soon:
+    the start of the end day; ends_today: the end of that day; after / winback: 3 days; last: 7 days; installment, visits_low,
+    miss_you: 3 days; freeze_end: the end of the freeze). The adaptive median uses the member's last 6 renewals; L is rounded up.
+    `renewed` receipts and owner tests ignore the send window. A freeze that starts today cancels queued renewal reminders,
+    miss_you and visits_low right away (note `frozen`); later ones stop when the freeze day comes.
+B19. (backend) `owner_notice_test` errors: `no_app` (member without user_id), `rate_limited`, `bad_input`, `not_found`; it ignores
+    consent (the owner usually tests on himself) and offers are shown only when the member accepted offers.
