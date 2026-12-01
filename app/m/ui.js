@@ -61,6 +61,8 @@ const ic = {
   trophy: '<path d="M8 4h8v5a4 4 0 01-8 0z"/><path d="M8 6H5a3 3 0 003 4M16 6h3a3 3 0 01-3 4M12 13v4M8 21h8M9 17h6"/>',
   history: '<path d="M4 12a8 8 0 108-8 8 8 0 00-6 2.7L4 9"/><path d="M4 4v5h5M12 8v4l3 2"/>',
   wifioff: '<path d="M3 3l18 18"/><path d="M8.5 16.5a5 5 0 017 0M5 12.9a10 10 0 015.2-2.8M19 12.9a10 10 0 00-2.4-1.7M2 8.8a15 15 0 014.2-2.6M22 8.8A15 15 0 0011 5"/><path d="M12 20h.01"/>',
+  bell: '<path d="M6 16V11a6 6 0 0112 0v5l2 2H4z"/><path d="M10 21h4"/>', bellOff: '<path d="M6 16V11a6 6 0 019.5-4.9M18 11v5l2 2H8"/><path d="M10 21h4M3 3l18 18"/>',
+  phone: '<rect x="7" y="2.5" width="10" height="19" rx="2.5"/><path d="M11 18.5h2"/>', gift: '<rect x="3.5" y="8" width="17" height="5" rx="1"/><path d="M5 13v8h14v-8M12 8v13M12 8c-1.5-4-6-4-6-1.5S9 8 12 8zM12 8c1.5-4 6-4 6-1.5S15 8 12 8z"/>',
   download: '<path d="M12 4v11M8 11l4 4 4-4"/><path d="M5 20h14"/>', camera: '<path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/>',
 };
 export function icon(name, size = 18) {
@@ -145,9 +147,36 @@ export function chips(items, isOn, onPick, props) {
   wrap.repaint = paint;
   return wrap;
 }
+/** On/off switch. onChange(v) may return a promise; the switch goes back when it fails. */
+export function switchEl(on, onChange, labelText, props) {
+  const b = h('button', { type: 'button', class: 'sw' + (on ? ' on' : ''), role: 'switch', 'aria-checked': String(!!on), 'aria-label': labelText, ...(props || {}) }, h('i'));
+  b.addEventListener('click', async () => {
+    if (b.classList.contains('busy')) return;
+    const v = !b.classList.contains('on');
+    const paint = x => { b.classList.toggle('on', x); b.setAttribute('aria-checked', String(x)); };
+    paint(v);
+    if (!onChange) return;
+    b.classList.add('busy');
+    try { if ((await onChange(v)) === false) paint(!v); } catch (e) { paint(!v); } finally { b.classList.remove('busy'); }
+  });
+  b.set = x => { b.classList.toggle('on', !!x); b.setAttribute('aria-checked', String(!!x)); };
+  b.get = () => b.classList.contains('on');
+  return b;
+}
+/** Phone input with the gym's dial code in front (+20). Local or international input both work. */
+export function phoneInput(props, dial, example) {
+  const input = h('input', { class: 'in num', type: 'tel', inputmode: 'tel', autocomplete: 'tel', maxlength: '20', placeholder: example || '', ...(props || {}) });
+  const pre = h('span', { class: 'dial', 'aria-hidden': 'true' }, dial || '');
+  const box = h('div', { class: 'phin', dir: 'ltr' }, pre, input);
+  const paint = () => box.classList.toggle('intl', /^\s*(\+|00)/.test(input.value));
+  input.addEventListener('input', paint); paint();
+  box.input = input;
+  return box;
+}
 export function field(labelText, input, hint) {
-  const id = input.id || ('f' + Math.random().toString(36).slice(2, 8));
-  input.id = id;
+  const target = input.input || input;
+  const id = target.id || ('f' + Math.random().toString(36).slice(2, 8));
+  target.id = id;
   return h('div', { class: 'fld' }, h('label', { for: id }, labelText), input, hint ? h('div', { class: 'hint' }, hint) : null);
 }
 

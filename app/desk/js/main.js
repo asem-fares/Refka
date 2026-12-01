@@ -1,6 +1,6 @@
 // Refka reception desk: boot, sign in, the shell (nav + status pill), routing and keyboard shortcuts.
 import { t, lang, setLang, applyLang } from './i18n.js';
-import { h, fill, icon, logoMark, run, field, friendly, sheet, confirmSheet, closeTopSheet, closeAllSheets, sheetOpen, toast, latinDigits, nameOf, fmtAgo, fmtTime, errText } from './ui.js';
+import { h, fill, icon, logoMark, run, field, friendly, sheet, confirmSheet, closeTopSheet, closeAllSheets, sheetOpen, toast, latinDigits, nameOf, fmtAgo, fmtTime, errText, phoneBox } from './ui.js';
 import { D, loadDesk, saveDesk, forgetDesk, refreshSnapshot, startLoops, onChange, waiting, failed, kick, ping, clearAuth, can, setNet } from './core.js';
 import { persist, isMemoryOnly } from './store.js';
 import { checkinScreen, focusCheckin, currentMember } from './checkin.js';
@@ -41,11 +41,12 @@ function showUpdate() {
 function signInForm(onDone, opts = {}) {
   let mode = opts.mode || 'staff';
   const err = h('div', { class: 'err', role: 'alert' });
-  const phone = h('input', { class: 'input ltr big', dir: 'ltr', type: 'tel', inputmode: 'tel', autocomplete: 'username', maxlength: 20, name: 'phone', placeholder: '01xxxxxxxxx' });
+  // Before sign in the desk does not know its gym: the country this device used last (else Egypt).
+  const cc = (rf.country && rf.country()) || 'EG', pb = phoneBox({ autocomplete: 'username', name: 'phone' }, cc), phone = pb.input;
   const pin = h('input', { class: 'input ltr big', dir: 'ltr', type: 'password', inputmode: 'numeric', autocomplete: 'current-password', maxlength: 6, name: 'pin', placeholder: '••••••' });
   const email = h('input', { class: 'input ltr big', dir: 'ltr', type: 'email', autocomplete: 'username', maxlength: 120, name: 'email', placeholder: 'name@gmail.com' });
   const pw = h('input', { class: 'input ltr big', dir: 'ltr', type: 'password', autocomplete: 'current-password', maxlength: 72, name: 'password' });
-  const fPh = field(t('si_phone'), phone), fPin = field(t('si_pin'), pin), fEm = field(t('si_email'), email), fPw = field(t('si_pw'), pw);
+  const fPh = field(t('si_phone'), phone, { wrap: pb.wrap }), fPin = field(t('si_pin'), pin), fEm = field(t('si_email'), email), fPw = field(t('si_pw'), pw);
   const staffBox = h('div', { class: 'list' }, fPh, fPin), ownerBox = h('div', { class: 'list', hidden: true }, fEm, fPw);
   const tabs = h('div', { class: 'seg', role: 'tablist' },
     h('button', { type: 'button', role: 'tab', class: 'on', 'data-mode': 'staff', onclick: () => setMode('staff') }, t('si_staff')),
@@ -63,10 +64,10 @@ function signInForm(onDone, opts = {}) {
       if (!navigator.onLine) throw friendly(t('si_offline'));
       if (mode === 'staff') {
         let bad = false;
-        if (!rf.validPhone(latinDigits(phone.value))) { fPh.setErr(t('e_phone')); bad = true; }
+        if (!rf.validPhone(latinDigits(phone.value), cc)) { fPh.setErr(t('e_phone')); bad = true; }
         if (!rf.validPin(latinDigits(pin.value))) { fPin.setErr(t('e_pin')); bad = true; }
         if (bad) throw friendly(t('e_fix'));
-        await rf.memberSignIn(latinDigits(phone.value), latinDigits(pin.value));
+        await rf.memberSignIn(latinDigits(phone.value), latinDigits(pin.value), cc);
       } else {
         const em = email.value.trim().toLowerCase();
         if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(em)) { fEm.setErr(t('e_email')); throw friendly(t('e_fix')); }

@@ -2,7 +2,7 @@
 // stopped coming (click to chat on WhatsApp), birthdays today. Nothing about money beyond today.
 import { t, lang } from './i18n.js';
 import { h, fill, icon, fmtDate, fmtDateTime, nameOf, debounce } from './ui.js';
-import { D, onChange, now } from './core.js';
+import { D, onChange, now, gymTz } from './core.js';
 import { hourly, expiringSoon, stoppedComing, birthdaysToday, daysLeft } from './model.js';
 import { memberSheet } from './members.js';
 import { avatar } from './checkin.js';
@@ -16,7 +16,7 @@ export const waLink = (phone, text) => 'https://wa.me/' + digits(phone) + '?text
 export function peakChart(data) {
   const W = 720, H = 190, pad = 26, bw = (W - pad * 2) / 24, max = Math.max(1, ...data);
   const peak = data.indexOf(Math.max(...data));
-  const hourNow = Number(new Intl.DateTimeFormat('en-GB', { hour: '2-digit', hourCycle: 'h23', timeZone: 'Africa/Cairo' }).format(new Date(now())));
+  const hourNow = Number(new Intl.DateTimeFormat('en-GB', { hour: '2-digit', hourCycle: 'h23', timeZone: gymTz() }).format(new Date(now())));
   const total = data.reduce((a, b) => a + b, 0);
   const svg = mk('svg', { viewBox: `0 0 ${W} ${H}`, role: 'img', class: 'chart', 'aria-label': total ? t('in_peak_aria', { h: String(peak).padStart(2, '0') + ':00', n: data[peak], t: total }) : t('in_peak_none'), direction: 'ltr' });
   for (let i = 0; i <= 2; i++) { const y = pad + (H - pad * 2) * i / 2; svg.appendChild(mk('line', { x1: pad, x2: W - pad, y1: y, y2: y, class: 'grid' })); }

@@ -1,7 +1,7 @@
 // Reports (Smart Manager parity, done better): each one for a period, with totals, a table on computers,
 // cards on phones, and a CSV download (UTF-8 with BOM, opens right in Excel with Arabic).
 import { t, lang } from './i18n.js';
-import { h, fill, run, money, nameOf, cairoDay, fmtDay, fmtTime, fmtDate, fmtAgo, showPhone, waLink, isWide, wideMq, downloadCsv, icon } from './ui.js';
+import { h, fill, run, money, nameOf, gymDay, fmtDay, fmtTime, fmtDate, fmtAgo, showPhone, waLink, isWide, wideMq, downloadCsv, icon, gymTimeNote } from './ui.js';
 import { S, rpc, can } from './state.js';
 import { go, onLeave } from './nav.js';
 import { frame } from './shell.js';
@@ -11,7 +11,7 @@ import { methodName } from './console.js';
 const G = () => S.gym.id;
 const pkgName = x => (x && typeof x === 'object' ? nameOf(x) : x || '');
 const who = v => (v === 'owner' ? t('role_owner') : v || '');
-const when = at => (at ? fmtDay(cairoDay(at)) + ' ' + fmtTime(at) : '');
+const when = at => (at ? fmtDay(gymDay(at)) + ' ' + fmtTime(at) : '');
 const dayOf = d => (d ? fmtDay(String(d).slice(0, 10)) : '');
 const num = v => Number(v || 0);
 const mname = r => r.name || r.member_name || (r.member && r.member.name) || '';
@@ -101,7 +101,7 @@ export function reportsScreen(kind, rk) {
   csvBtn.addEventListener('click', () => {
     if (!last) return;
     const cols = rep0.cols;
-    downloadCsv(`refka-${kind}-${rep0.noRange ? cairoDay() : range.from + '-' + range.to}.csv`, cols.map(c => t(c[1])),
+    downloadCsv(`refka-${kind}-${rep0.noRange ? gymDay() : range.from + '-' + range.to}.csv`, cols.map(c => t(c[1])),
       (last.rows || []).map(r => cols.map(c => { if (c[3]) return c[3](r); const v = c[2](r); return v instanceof Node ? v.textContent : v; })));
   });
   async function load() {
@@ -118,7 +118,7 @@ export function reportsScreen(kind, rk) {
       h('button', { type: 'button', role: 'tab', class: 'chip' + (k === kind ? ' on' : ''), 'aria-selected': String(k === kind), 'data-report': k, onclick: () => go('reports/' + k + '/' + rk) }, t('rp_' + k)))),
     h('p', { class: 'lead', style: { margin: 0 } }, t('rp_' + kind + '_h')),
     rep0.noRange ? null : rangePicker(rk, 'reports/' + kind),
-    rep0.noRange ? null : h('p', { class: 'hint', id: 'report-period' }, periodText(range) + ' · ' + t('mn_tz')),
+    rep0.noRange ? null : h('p', { class: 'hint', id: 'report-period' }, periodText(range) + ' · ' + gymTimeNote()),
     err, body);
   load();
 }

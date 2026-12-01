@@ -32,7 +32,7 @@ const T = {
     err_desk_staff_login: 'Staff with their own login clock in from their phone. The desk cannot mark them.',
     err_bad_package: 'That package is not available any more.',
 
-    e_fix: 'Fix the fields marked in red.', e_phone: 'Check the phone number.', e_pin: 'The PIN is 6 digits.', e_email: 'Check the email.',
+    e_fix: 'Fix the fields marked in red.', e_phone: 'Check the phone number.', f_app: 'Members app', app_yes: 'Has the app', app_no: 'Not in the app yet', app_suggest: 'Suggest the app: renewal reminders and the check-in code on the phone.', e_pin: 'The PIN is 6 digits.', e_email: 'Check the email.',
     e_pw: 'Write the password.', e_amount: 'Write the amount in whole pounds, more than 0.', e_amount0: 'Write the cash you counted (0 or more).',
     e_ref: 'Write the transfer reference (at least 4 characters).', e_name: 'Write the full name.', e_gender: 'Choose man or woman.',
     e_year: 'Write the year like 1998.', e_date: 'Pick a date.', e_note_other: 'Write what it was for.',
@@ -217,7 +217,7 @@ const T = {
     err_desk_staff_login: 'الموظف اللي ليه حساب بيسجّل حضوره من موبايله. الاستقبال ما يقدرش يسجّله.',
     err_bad_package: 'الباقة دي مش متاحة دلوقتي.',
 
-    e_fix: 'صلّح الخانات اللي باللون الأحمر.', e_phone: 'راجع رقم الموبايل.', e_pin: 'الرقم السري ٦ أرقام.', e_email: 'راجع الإيميل.',
+    e_fix: 'صلّح الخانات اللي باللون الأحمر.', e_phone: 'راجع رقم الموبايل.', f_app: 'تطبيق الأعضاء', app_yes: 'عنده التطبيق', app_no: 'لسه مش على التطبيق', app_suggest: 'اقترح عليه التطبيق: تذكير بالتجديد وكود الدخول على الموبايل.', e_pin: 'الرقم السري ٦ أرقام.', e_email: 'راجع الإيميل.',
     e_pw: 'اكتب الباسورد.', e_amount: 'اكتب المبلغ بالجنيه من غير كسور، أكتر من صفر.', e_amount0: 'اكتب الكاش اللي عدّيته (صفر أو أكتر).',
     e_ref: 'اكتب رقم التحويل (٤ حروف أو أرقام على الأقل).', e_name: 'اكتب الاسم بالكامل.', e_gender: 'اختار راجل ولا ست.',
     e_year: 'اكتب السنة زي 1998.', e_date: 'اختار تاريخ.', e_note_other: 'اكتب كانت لإيه.',

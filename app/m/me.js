@@ -26,6 +26,7 @@ screens.me = () => ({
         li('edit', t('editProfile'), null, () => push('edit'), { id: 'li-edit' }),
         li('dumbbell', t('answersH'), t('answersSub'), () => push('answers'), { id: 'li-answers' }),
         li('shield', t('privacy'), visLabel(p), () => push('privacy'), { id: 'li-privacy' }),
+        S.ms ? li('bell', t('meNotif'), t('meNotifSub'), () => push('notifications'), { id: 'li-notify' }) : null,
         li('gym', t('aboutGym', { g: gymName() }), null, () => setTab('gym'), { id: 'li-gym' })) : null,
       h('div', { class: 'card', style: { gap: '0', 'padding-block': '2px' } },
         li('globe', t('lang'), [t('langName'), lang() === 'ar' ? ' ← ' : ' → ', h('span', { lang: lang() === 'ar' ? 'en' : 'ar' }, t('otherLang'))], toggleLang, { id: 'li-lang' }),

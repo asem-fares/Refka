@@ -15,7 +15,7 @@
     return {
       session: null,
       users: [{ id: u, email: 'owner@atlas.test', password: 'atlas1234', kind: 'owner' }],
-      gyms: [{ id: g, slug: 'atlas', name: 'Atlas Gym', name_ar: 'أطلس جيم', country: 'EG', currency: 'EGP', brand: { primary: '#0D6B6E', accent: '#B07A1F' }, settings: { cross: true, posts: 'approve' }, pay: { instapay: 'atlas@instapay', cash: true }, status: 'live', owner_id: u, created_at: ago(9999) }],
+      gyms: [{ id: g, slug: 'atlas', name: 'Atlas Gym', name_ar: 'أطلس جيم', country: 'EG', currency: 'EGP', timezone: 'Africa/Cairo', week_start: 6, dial: '20', brand: { primary: '#0D6B6E', accent: '#B07A1F' }, settings: { cross: true, posts: 'approve' }, pay: { instapay: 'atlas@instapay', cash: true }, status: 'live', owner_id: u, created_at: ago(9999) }],
       packages: [{ id: pk1, gym_id: g, name: '1 month', name_ar: 'شهر', months: 1, price: 600, before_price: null, until: null, active: true, sort: 1 },
         { id: pk3, gym_id: g, name: '3 months', name_ar: '3 شهور', months: 3, price: 1500, before_price: 1800, until: day(20), active: true, sort: 3 }],
       members: ms,
@@ -62,7 +62,7 @@
       if (!/^[a-z0-9][a-z0-9-]{1,28}[a-z0-9]$/.test(s) || s.includes('--') || ['app', 'admin', 'api', 'refka', 'owner', 'www'].includes(s)) fail('slug_bad');
       if (gymOf()) fail('dup');
       if (db.gyms.some(g => g.slug === s)) fail('slug_taken');
-      const g = { id: uid(), slug: s, name: p_name, name_ar: p_name_ar, country: 'EG', currency: 'EGP', brand: {}, settings: { cross: true, posts: 'all' }, pay: { cash: false }, status: 'draft', owner_id: u.id, created_at: new Date().toISOString() };
+      const g = { id: uid(), slug: s, name: p_name, name_ar: p_name_ar, country: 'EG', currency: 'EGP', timezone: 'Africa/Cairo', week_start: 6, dial: '20', brand: {}, settings: { cross: true, posts: 'all' }, pay: { cash: false }, status: 'draft', owner_id: u.id, created_at: new Date().toISOString() };
       db.gyms.push(g); return gj(g);
     },
     owner_get_gym({ p_gym } = {}) {
@@ -148,7 +148,7 @@
     owner_members({ p_q, p_filter }) {
       const g = need('members|desk'), q = String(p_q || '').toLowerCase().trim(), dg = q.replace(/[^\d]/g, '').replace(/^0/, '');
       const row = m => ({ id: m.id, member_no: m.member_no || null, card_code: m.card_code || null, name: m.name, phone: m.phone, gender: m.gender, status: m.status, package: brief(m.package_id), starts: m.starts, ends: m.ends, joined: !!m.user_id,
-        balance_due: m.balance_due || 0, visits_left: m.visits_left ?? null, frozen_until: m.frozen_until || null, claimed_name: m.claimed_name || null,
+        balance_due: m.balance_due || 0, visits_left: m.visits_left ?? null, frozen_until: m.frozen_until || null, claimed_name: m.claimed_name || null, joined: !!m.user_id,
         last_checkin: (db.checkins.filter(c => c.membership_id === m.id).pop() || {}).at || null });
       let list = db.members.filter(m => m.gym_id === g.id && (!q || m.name.toLowerCase().includes(q) || (dg && m.phone && m.phone.includes(dg)) || (m.card_code && m.card_code.toLowerCase() === q) || String(m.member_no) === q.replace('#', ''))).map(row);
       if (!p_filter) return list.sort((a, b) => a.name.localeCompare(b.name));
@@ -386,13 +386,77 @@
   });
 
   const wait = ms => new Promise(r => setTimeout(r, ms));
+
+  // ------------------------------------------------------------ v1.3 (CONTRACT-v1.3.md + Deviations B1..B12)
+  const NDEF = { on: true, renew_soon: { on: true, days: 3 }, ends_today: { on: true }, after: { on: true, days: 3, adaptive: true },
+    winback: { on: true, days: 10, offer: '' }, last: { on: true, days: 30, offer: '' }, renewed: { on: true }, visits_low: { on: true, left: 2 },
+    freeze_end: { on: true }, installment: { on: true }, miss_you: { on: true, days: 8 }, send_from: 10, send_to: 21 };
+  const NKINDS = ['renew_soon', 'ends_today', 'after', 'winback', 'last', 'renewed', 'visits_low', 'freeze_end', 'installment', 'miss_you'];
+  const RANGE = { 'renew_soon.days': [1, 7], 'after.days': [1, 10], 'winback.days': [7, 21], 'last.days': [21, 60], 'visits_low.left': [1, 5], 'miss_you.days': [5, 21] };
+  const nset = g => { const o = JSON.parse(JSON.stringify(NDEF)), s = (g.settings && g.settings.notices) || {}; for (const k in s) { if (o[k] && typeof o[k] === 'object') Object.assign(o[k], s[k]); else o[k] = s[k]; } return o; };
+  const ZONES = (() => { try { return new Set(Intl.supportedValuesOf('timeZone')); } catch (e) { return new Set(['Africa/Cairo', 'America/New_York', 'Asia/Tokyo', 'Europe/Berlin']); } })();
+  const COUNTRY = { EG: ['20', 'EGP'], US: ['1', 'USD'], SA: ['966', 'SAR'], AE: ['971', 'AED'], DE: ['49', 'EUR'], GB: ['44', 'GBP'], TR: ['90', 'TRY'], AL: ['355', 'ALL'], JP: ['81', 'JPY'], FR: ['33', 'EUR'] };
+  Object.assign(F, {
+    countries_list() { return Object.keys(COUNTRY).map(c => ({ code: c, dial: COUNTRY[c][0], currency: COUNTRY[c][1] })); },
+    owner_region_set({ p }) {
+      const g = need('settings');
+      for (const k in p) if (!['country', 'timezone', 'currency', 'week_start'].includes(k)) fail('bad_input');
+      if (p.country != null && !COUNTRY[p.country]) fail('bad_country');
+      if (p.timezone != null && !ZONES.has(p.timezone)) fail('bad_timezone');
+      if (p.currency != null && !/^[A-Z]{3}$/.test(p.currency)) fail('bad_currency');
+      if (p.week_start != null && !(Number.isInteger(+p.week_start) && +p.week_start >= 0 && +p.week_start <= 6)) fail('bad_input');
+      Object.assign(g, p); if (p.country) g.dial = COUNTRY[p.country][0]; if (p.week_start != null) g.week_start = +p.week_start;
+      (db.audit = db.audit || []).push({ gym_id: g.id, what: 'region', p, at: new Date().toISOString() });
+      return gj(g);
+    },
+    owner_notices_get() {
+      const g = need('settings|members|money'), st = nset(g), preview = {};
+      NKINDS.forEach(k => { preview[k] = { ar: { title: g.name_ar || g.name, body: k }, en: { title: g.name, body: k } }; });
+      return { settings: st, preview, kinds: NKINDS };
+    },
+    owner_notices_set({ p }) {
+      const g = need('settings'), st = nset(g);
+      for (const k in p) {
+        if (!(k in NDEF)) fail('bad_input');
+        if (st[k] && typeof st[k] === 'object') Object.assign(st[k], p[k]); else st[k] = p[k];
+      }
+      for (const r in RANGE) { const [a, b] = r.split('.'), v = st[a][b]; if (!(Number.isInteger(v) && v >= RANGE[r][0] && v <= RANGE[r][1])) fail('bad_input'); }
+      if (!(st.send_from >= 0 && st.send_from <= 23 && st.send_to >= 1 && st.send_to <= 24 && st.send_from < st.send_to)) fail('bad_input');
+      ['winback', 'last'].forEach(k => { st[k].offer = String(st[k].offer || '').replace(/https?:\/\/\S+/g, '').replace(/[<>]/g, '').trim(); if (st[k].offer.length > 120) fail('bad_input'); });
+      g.settings = Object.assign({}, g.settings, { notices: st });
+      return F.owner_notices_get();
+    },
+    owner_notice_test({ p_membership, p_kind }) {
+      const u = me(), m = db.members.find(x => x.id === p_membership) || fail('not_found'), g = db.gyms.find(x => x.id === m.gym_id);
+      need('settings', g.id);
+      if (!NKINDS.includes(p_kind)) fail('bad_input');
+      if (!m.user_id) fail('no_app');
+      db.tests = (db.tests || []).filter(x => Date.now() - x.at < 3600e3);
+      if (db.tests.filter(x => x.by === u.id).length >= 5) fail('rate_limited');
+      db.tests.push({ by: u.id, at: Date.now(), membership_id: m.id, kind: p_kind });
+      return { ok: true, id: uid(), title: g.name, body: p_kind };
+    },
+    owner_notices_report({ p_from, p_to }) {
+      const g = need('members|money'), ms = db.members.filter(m => m.gym_id === g.id && m.status !== 'guest');
+      const kinds = [{ kind: 'renew_soon', queued: 0, sent: 6, opened: 4, renewed: 3, revenue: 1800 }, { kind: 'after', queued: 0, sent: 3, opened: 1, renewed: 1, revenue: 600 }];
+      const tot = kinds.reduce((a, k) => { ['queued', 'sent', 'opened', 'renewed', 'revenue'].forEach(x => { a[x] = (a[x] || 0) + k[x]; }); return a; }, {});
+      const app = ms.filter(m => m.user_id).length;
+      return { from: p_from, to: p_to, kinds, totals: tot, reach: { push: Math.min(1, app), inbox: Math.max(0, app - 1), none: ms.length - app } };
+    },
+  });
   async function rpc(name, args) {
     await wait(60);
     if (!F[name]) fail('unknown');
     try { return JSON.parse(JSON.stringify(F[name](args || {}) ?? null)); } finally { save(); }
   }
   const sess = u => ({ access_token: 'mock', user: { id: u.id, email: u.email, user_metadata: { kind: u.kind, name: u.name, phone: u.phone } } });
-  const digits = p => { let d = String(p || '').replace(/[^\d]/g, ''); if (d.startsWith('00')) d = d.slice(2); if (/^01\d{9}$/.test(d)) d = '2' + d; return d; };
+  const CT = { EG: { code: 'EG', dial: '20', trunk: '0' }, US: { code: 'US', dial: '1', trunk: '1' } };
+  let home = 'EG';
+  const digits = (p, cc) => {
+    const s0 = String(p || '').trim(); let d = s0.replace(/[^\d]/g, ''); const c = CT[cc || home] || CT.EG;
+    if (c.code === 'EG') { if (d.startsWith('00')) d = d.slice(2); if (/^01\d{9}$/.test(d)) d = '2' + d; return d; }
+    if (d.startsWith('00')) return d.slice(2); if (s0.startsWith('+')) return d; if (c.trunk && d.startsWith(c.trunk)) d = d.slice(c.trunk.length); return c.dial + d;
+  };
   window.rf = {
     rpc, RfError, mock: true,
     sb: { auth: {
@@ -409,14 +473,15 @@
       if (db.users.some(u => u.email === email)) fail('account_exists');
       const u = { id: uid(), email, password, name, kind: 'owner' }; db.users.push(u); db.session = sess(u); save(); return { session: db.session, user: db.session.user };
     },
-    validPhone: p => /^\d{10,15}$/.test(digits(p)), validPin: p => /^\d{6}$/.test(String(p || '')), phoneDigits: p => digits(p),
-    memberSignUp: async (ph, pin) => {
-      await wait(60); const p = '+' + digits(ph), email = 'p' + digits(ph) + '@m.refka.tech';
+    validPhone: (p, c) => /^\d{10,15}$/.test(digits(p, c)), validPin: p => /^\d{6}$/.test(String(p || '')), phoneDigits: (p, c) => digits(p, c),
+    setCountries: list => { (list || []).forEach(c => { CT[c.code] = c; }); }, setCountry: c => { if (/^[A-Z]{2}$/.test(c || '')) home = c; }, country: () => home,
+    memberSignUp: async (ph, pin, cc) => {
+      await wait(60); const p = '+' + digits(ph, cc), email = 'p' + digits(ph, cc) + '@m.refka.tech';
       if (db.users.some(u => u.email === email)) fail('account_exists');
       const u = { id: uid(), email, password: String(pin), kind: 'member', phone: p }; db.users.push(u); db.session = sess(u); save(); return { session: db.session, user: db.session.user };
     },
-    memberSignIn: async (ph, pin) => {
-      await wait(60); const email = 'p' + digits(ph) + '@m.refka.tech';
+    memberSignIn: async (ph, pin, cc) => {
+      await wait(60); const email = 'p' + digits(ph, cc) + '@m.refka.tech';
       const u = db.users.find(x => x.email === email && x.password === String(pin)); if (!u) fail('bad_login');
       db.session = sess(u); save(); return { session: db.session, user: db.session.user };
     },

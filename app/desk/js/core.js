@@ -2,7 +2,7 @@
 // The desk works from IndexedDB first. Every action is an op (client uuid + time) applied to the local view at once
 // and sent with desk_sync when the internet is there. The server keeps applied op ids, so sending again is safe.
 import { kv, ops as opStore, results as resStore } from './store.js';
-import { cairoDay } from './codes.js';
+import { gymDay, setZone } from './codes.js';
 import { uuid } from './ui.js';
 
 const rf = window.rf;
@@ -30,7 +30,11 @@ export const onChange = fn => { window.addEventListener('desk-change', fn); retu
 
 // ---------------------------------------------------------------- time (server corrected)
 export const now = () => Date.now() + ((D.snap && D.snap.offset) || 0);
-export const todayCairo = () => cairoDay(now());
+/** The gym's time zone: from the snapshot (desk_snapshot.gym.timezone), else the saved gym, else Egypt's. */
+export const gymTz = () => setZone((D.snap && ((D.snap.gym && D.snap.gym.timezone) || D.snap.timezone)) || (D.gym && D.gym.timezone) || 'Africa/Cairo');
+/** The gym's country (phone numbers typed at the desk follow it). */
+export const gymCountry = () => (D.snap && D.snap.gym && D.snap.gym.country) || (D.gym && D.gym.country) || 'EG';
+export const todayGym = () => { gymTz(); return gymDay(now()); };
 
 // ---------------------------------------------------------------- permissions
 export const can = p => !!(D.desk && (D.desk.is_owner || (D.desk.perms && D.desk.perms[p])));
@@ -41,6 +45,7 @@ export async function loadDesk() {
   D.gym = D.desk ? D.desk.gym : null;
   if (!D.gym) return false;
   D.snap = await kv.get('snap:' + D.gym.id);
+  gymTz();
   D.ops = (await opStore.all()).filter(o => o.gym === D.gym.id);
   // An op that was still inside its undo window when the page closed was not undone: send it.
   const stale = D.ops.filter(o => o.status === 'queued' && o.hold_until > 0);
@@ -81,7 +86,7 @@ export async function refreshSnapshot() {
     // Who is in now (staff). Not in the snapshot itself; kept with it so the staff screen works offline.
     // Extras the snapshot leaves out, fetched in parallel and kept with it for offline use: staff in now, today's
     // check-ins per hour and people in the gym, last visit of active members, members who joined today.
-    const prev = D.snap || {}, today = cairoDay(Date.now() + (s.offset || 0));
+    const prev = D.snap || {}, today = gymDay(Date.now() + (s.offset || 0), (s.gym && s.gym.timezone) || s.timezone || gymTz());
     const [att, home, act, joined] = await Promise.allSettled([
       rf.rpc('attendance_today', { p_gym: D.gym.id }),
       rf.rpc('owner_home', { p_gym: D.gym.id }),
@@ -101,6 +106,8 @@ export async function refreshSnapshot() {
     D.snap = s; D.lastSnapErr = null;
     if (D.desk && (s.perms || s.is_owner != null)) { D.desk.perms = s.perms || D.desk.perms; D.desk.is_owner = !!s.is_owner; }
     if (s.gym) { D.gym = Object.assign({}, D.gym, s.gym); D.desk.gym = D.gym; await kv.set('desk', D.desk); }
+    if (D.gym && D.gym.country && rf.setCountry) rf.setCountry(D.gym.country);   // phones typed here follow the gym
+    gymTz();
     await kv.set('snap:' + D.gym.id, s);
     await prune();
     emit();

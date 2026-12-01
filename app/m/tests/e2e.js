@@ -70,6 +70,8 @@ function makeRun(browser, lang) {
   async function actor(who) {
     const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, locale: lang === 'ar' ? 'ar-EG' : 'en-US' });
     await ctx.route('https://fonts.googleapis.com/**', r => r.fulfill({ contentType: 'text/css', body: '' }));
+    // another server (RF_BASE): the page's API calls to :54321 (app/config.js on localhost) go there too
+    if (BASE !== 'http://localhost:54321') await ctx.route('http://localhost:54321/**', r => r.continue({ url: r.request().url().replace('http://localhost:54321', BASE) }));
     const A = { ctx, who, lang };
     A.open = async () => {
       const page = await ctx.newPage();
@@ -139,6 +141,51 @@ function makeRun(browser, lang) {
     must(!P.problems.length, P.problems.join(' ; '));
   }
   return { actor, learn, known, log };
+}
+
+// v1.3: a stand-in for the browser's push service. Notification permission is granted on request and
+// PushManager.subscribe hands back a fixed subscription, so the real app code (soft ask, subscribe, push_subscribe)
+// runs end to end without a push server. window.__push records what the page did.
+const PUSH_STUB = () => {
+  window.__push = { asked: 0, subscribed: 0, unsubscribed: 0, key: null };
+  // permission and subscription live on the "device" (localStorage), so they survive reloads like the real ones
+  const LS = { get: k => { try { return localStorage.getItem(k); } catch (e) { return null; } }, set: (k, v) => { try { if (v == null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch (e) { /* ignore */ } } };
+  let perm = LS.get('__push_perm') || 'default', sub = null;
+  try {
+    Object.defineProperty(Notification, 'permission', { get: () => perm, configurable: true });
+    Notification.requestPermission = async () => { window.__push.asked++; perm = 'granted'; LS.set('__push_perm', perm); return perm; };
+  } catch (e) { /* no Notification */ }
+  const mk = (key, ep) => ({
+    endpoint: ep || 'https://push.example.test/send/' + Math.random().toString(36).slice(2), options: { applicationServerKey: key },
+    toJSON() { return { endpoint: this.endpoint, keys: { p256dh: 'BPd8zLjmA0aE7oCMd8Zc2gk3pL0kT5yQ0rNcXbZ1eQ5zR2c3', auth: 'k3Fz8nV0qA1bC2dE3fG4hw' } }; },
+    unsubscribe: async () => { window.__push.unsubscribed++; sub = null; LS.set('__push_ep', null); return true; },
+  });
+  if (LS.get('__push_ep')) sub = mk(null, LS.get('__push_ep'));
+  const pm = {
+    getSubscription: async () => sub,
+    subscribe: async o => { window.__push.subscribed++; window.__push.key = o && o.applicationServerKey ? o.applicationServerKey.length : 0; sub = mk(o.applicationServerKey); LS.set('__push_ep', sub.endpoint); return sub; },
+    permissionState: async () => (perm === 'granted' ? 'granted' : 'prompt'),
+  };
+  try { Object.defineProperty(ServiceWorkerRegistration.prototype, 'pushManager', { get: () => pm, configurable: true }); } catch (e) { /* ignore */ }
+};
+// push_config() is null until the push sender ran once; the dev database gets a public key like the real one (65 bytes).
+async function ensureVapid() {
+  const { createECDH } = require('crypto');
+  const e = createECDH('prime256v1'); e.generateKeys();
+  await pool.query(`insert into public.rf_internal (key, value) values ('vapid_public', $1) on conflict (key) do nothing`, [e.getPublicKey().toString('base64url')]);
+}
+const COPY = {
+  en: ['Atlas Gym', 'Mahmoud, your membership ends on Thursday. Renew early and keep the momentum going 💪', 'Renewed ✅ Your membership runs until 30 Dec. Let\'s go!'],
+  ar: ['أطلس جيم', 'حسن، اشتراكك ينتهي يوم الخميس. جدّد قبلها وكمّل على نفس الحماس 💪', 'تم التجديد ✅ اشتراكك ساري لحد 30 ديسمبر. يلا بينا!'],
+};
+// two sent notices in A's inbox, the way the sender leaves them (status sent)
+async function seedNotices(phone, lang) {
+  const r = (await pool.query(`select m.id, m.gym_id, m.user_id from memberships m join gyms g on g.id = m.gym_id where g.slug = 'atlas' and m.phone = $1`, ['+2' + phone])).rows[0];
+  const ins = async (kind, body, mins) => (await pool.query(`insert into public.notices (gym_id, membership_id, user_id, kind, cycle, title, body, lang, status, due_at, sent_at, url)
+    values ($1, $2, $3, $4, $5, $6, $7, $8, 'sent', now() - make_interval(mins => $9), now() - make_interval(mins => $9), '/app/?g=atlas') returning id`,
+    [r.gym_id, r.id, r.user_id, kind, 'e2e-' + Date.now() + kind, COPY[lang][0], body, lang, mins])).rows[0].id;
+  const older = await ins('renewed', COPY[lang][2], 90), newer = await ins('renew_soon', COPY[lang][1], 5);
+  return { older, newer, membership: r.id };
 }
 
 const must = (ok, msg) => { if (!ok) throw new Error(msg); };
@@ -222,7 +269,8 @@ async function runLang(browser, lang) {
     must(await PG.page.locator('#joined-guest').count() === 1, 'unlisted phone should land in the guest waiting state');
     await PG.page.click('main .btn.wide'); await PG.screen('ob');
     must(await PG.page.locator('.dots span').count() === 3, 'onboarding should show 3 progress dots');
-    await PG.page.click('#obskip'); await PG.screen('home');
+    await PG.page.click('#obskip'); await PG.screen('notify');               // v1.3: "Stay in the loop" after the questions
+    await PG.page.click('#consentgo'); await PG.screen('home');
     must((await PG.rpc('me', {})).profile.onboarded === true, 'skipping the questions should still mark them as asked');
     await PG.page.waitForSelector('#memcard .tag.warn');
     must(await PG.page.locator('#qr').count() === 0, 'a guest must not get a QR');
@@ -236,6 +284,8 @@ async function runLang(browser, lang) {
 
     // ---------- 3. a listed phone: matched, membership card, days left, rotating QR
     const a = await mk('A');
+    await a.ctx.addInitScript(PUSH_STUB);
+    await ensureVapid();
     const PA = await a.open();
     await signUpAndJoin(PA, C.listed, C.aName, 'm', 1997, 'pending');
     // F1: a listed phone is not trusted until the desk confirms who he is
@@ -257,6 +307,19 @@ async function runLang(browser, lang) {
     await PA.page.click('#obnext'); await PA.page.waitForFunction(() => document.querySelector('main .err').textContent.trim());
     await PA.check('ob-3-error');
     await PA.page.fill('input[name="height"]', '178'); await PA.page.click('#obnext');
+    // v1.3 consent step: reminders on, offers off by default; push only after "Turn on" (never on the first load)
+    await PA.screen('notify');
+    must(await PA.page.getAttribute('#c-rem', 'aria-checked') === 'true' && await PA.page.getAttribute('#c-off', 'aria-checked') === 'false', 'consent defaults: reminders on, offers off');
+    must(await PA.page.evaluate(() => window.__push.asked) === 0, 'the browser was asked for notifications before the member tapped');
+    await PA.page.waitForSelector('#pushcard[data-state="ask"] #pushgo');
+    await PA.check('consent');
+    await PA.page.click('#c-off');
+    must(await PA.page.getAttribute('#c-off', 'aria-checked') === 'true', 'offers switch did not turn on');
+    await PA.page.click('#pushgo'); await PA.page.waitForSelector('#pushcard[data-state="on"] #pushon', { timeout: 15000 });
+    const pushed = await PA.page.evaluate(() => window.__push);
+    must(pushed.asked === 1 && pushed.subscribed === 1 && pushed.key === 65, 'push subscribe flow: ' + JSON.stringify(pushed));
+    await PA.check('consent-push-on');
+    await PA.page.click('#consentgo');
     await PA.screen('home'); await PA.page.waitForSelector('#pendingcard');
     must(await PA.page.locator('#qr').count() === 0, 'pending member must not get a QR');
     await PA.check('home-pending');
@@ -271,6 +334,32 @@ async function runLang(browser, lang) {
     await PA.page.reload(); await PA.screen('home');
     await PA.page.waitForSelector('#memcard .days'); await PA.page.waitForSelector('#qr svg path');
     await PA.learnAll();
+    // v1.3: the choices made at join are on the server (sent at once, or kept on the phone until the desk confirmed him)
+    await until(async () => { const nf = await PA.rpc('me_notify_get', { p_gym: 'atlas' }); return nf && nf.reminders === true && nf.offers === true && nf.push === true; }, 'consent from the join step on the server');
+    const consentRows = (await pool.query(`select kind, value, source from consent_log where membership_id = $1 order by at`, [msP.id])).rows;
+    must(consentRows.some(r => r.kind === 'offers' && r.value === true && r.source === 'join'), 'consent_log has no join row for offers: ' + JSON.stringify(consentRows));
+    must((await pool.query(`select count(*)::int as n from push_subs ps join memberships m on m.user_id = ps.user_id where m.id = $1`, [msP.id])).rows[0].n >= 1, 'no push subscription on the server');
+    // v1.3: the bell, the inbox, tap = read, and the #n=<id> link of a tapped notification
+    const NT = await seedNotices(C.listed, lang);
+    R.known.add(COPY[lang][0]);
+    await PA.page.reload(); await PA.screen('home');
+    await PA.page.waitForFunction(() => { const d = document.querySelector('#bell .bdot'); return d && d.textContent === '2'; }, null, { timeout: 15000 });
+    await PA.page.click('#bell'); await PA.page.waitForSelector('#inbox .nitem');
+    must(await PA.page.locator('#inbox .nitem.unread').count() === 2, 'two unread notices expected');
+    must((await PA.page.getAttribute('#inbox .nitem >> nth=0', 'data-notice')) === NT.newer, 'inbox is not newest first');
+    must((await PA.page.textContent('#inbox .nitem >> nth=0')).includes(COPY[lang][1].slice(0, 20)), 'notice text missing');
+    await PA.check('inbox');
+    await PA.page.click(`#inbox [data-notice="${NT.older}"]`);
+    await PA.page.waitForFunction(() => { const d = document.querySelector('#bell .bdot'); return d && d.textContent === '1'; });
+    await until(async () => (await pool.query('select read_at from notices where id = $1', [NT.older])).rows[0].read_at, 'notice_read on the server');
+    await PA.page.keyboard.press('Escape');
+    await PA.page.goto(BASE + '/app/?g=atlas#n=' + NT.newer);
+    await PA.page.waitForSelector(`#inbox .nitem.hl[data-notice="${NT.newer}"]`, { timeout: 15000 });
+    await until(async () => (await pool.query('select opened_at from notices where id = $1', [NT.newer])).rows[0].opened_at, 'notice_opened on the server');
+    await PA.page.waitForFunction(() => !document.querySelector('#bell .bdot'));
+    must(!/#n=/.test(await PA.page.evaluate(() => location.hash)), 'the deep link stays in the address');
+    await PA.page.keyboard.press('Escape');
+    log('consent at join, push subscribed (stubbed push service), inbox with unread count, read and deep link');
     const meA = await PA.rpc('me', {}); const msA = meA.memberships.find(m => m.gym.slug === 'atlas');
     must(msA.status === 'active', 'approved membership should be active');
     must((await PA.page.textContent('#memno')).trim() === String(msA.member_no), 'member number on the card does not match');
@@ -539,7 +628,19 @@ async function runLang(browser, lang) {
     must(me2.profile.goal === 'strength' && me2.profile.level === 'advanced' && me2.profile.times.includes('morning') && me2.profile.times.includes('evening') && Number(me2.private.weight_kg) === 80, 'answers not saved from Me: ' + JSON.stringify({ p: me2.profile.goal, l: me2.profile.level, t: me2.profile.times, w: me2.private }));
     await PA.shot('me');
     const other = lang === 'ar' ? 'en' : 'ar';
+    // v1.3 Me -> Notifications: the two choices and this phone's push state
+    await PA.page.click('#li-notify'); await PA.screen('notifications');
+    await PA.page.waitForSelector('#pushcard[data-state="on"]');
+    must(await PA.page.getAttribute('#n-off', 'aria-checked') === 'true', 'offers should show on');
+    await PA.page.click('#n-off'); await PA.toast();
+    await until(async () => (await PA.rpc('me_notify_get', { p_gym: 'atlas' })).offers === false, 'offers off on the server');
+    must(await PA.page.locator('text=Send me a test').count() === 0, 'members must not get a test button');
+    await PA.page.click('#pushoff'); await PA.page.waitForSelector('#pushcard[data-state="ask"] #pushgo');
+    await until(async () => (await PA.rpc('me_notify_get', { p_gym: 'atlas' })).push === false, 'push_unsubscribe on the server');
+    await PA.check('notifications');
+    await PA.page.click('.ah .ib.flip'); await PA.screen('me');
     await PA.page.click('#li-lang'); await PA.screen('me', other);
+    await until(async () => (await pool.query(`select lang from profiles p join auth.users u on u.id = p.user_id where u.email = $1`, ['p2' + C.listed + '@m.refka.tech'])).rows[0].lang === other, 'me_set_lang after the language change');
     await PA.page.reload(); await PA.screen('home', other);                        // remembered
     await PA.tab('me').catch(() => {}); await PA.screen('me', other);
     await PA.page.click('#li-lang'); await PA.screen('me');
@@ -582,10 +683,14 @@ async function runLang(browser, lang) {
     await PB.page.click('#installcard .ib'); await PB.page.waitForSelector('#installcard', { state: 'detached' });
     const ios = await browser.newContext({ viewport: { width: 390, height: 844 }, locale: lang === 'ar' ? 'ar-EG' : 'en-US', userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.5 Mobile/15E148 Safari/604.1' });
     actors.push({ ctx: ios });
+    if (BASE !== 'http://localhost:54321') await ios.route('http://localhost:54321/**', r => r.continue({ url: r.request().url().replace('http://localhost:54321', BASE) }));
     const PI = await ios.newPage();
     await PI.goto(BASE + '/app/?g=atlas');
     await PI.fill('input[name="phone"]', SEED.youssef); await PI.fill('input[name="pin"]', PIN); await PI.click('form button[type="submit"]');
     await PI.waitForSelector('#installcard[data-kind="ios"] .steps li >> nth=2');
+    // v1.3: on an iPhone that has not installed the app, push is impossible: Me -> Notifications shows the Home Screen steps
+    await PI.click('.tabs [data-tab="me"]'); await PI.click('#li-notify');
+    await PI.waitForSelector('#pushcard[data-state="ios-install"] .steps li >> nth=2');
     log('manifest + icons, service worker, offline banner and shell, install helper (Android prompt, iPhone steps)');
 
     // ---------- screenshots

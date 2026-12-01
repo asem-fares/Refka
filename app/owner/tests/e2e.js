@@ -25,7 +25,10 @@ async function kit(browser, lang, L, viewport, extra) {
   const log = m => console.log(`[${lang} ${viewport.width}] ${m}`);
   const ctx = await browser.newContext(Object.assign({ viewport, locale: lang === 'ar' ? 'ar-EG' : 'en-US', permissions: ['clipboard-read', 'clipboard-write'] }, extra || {}));
   const origin = new URL(BASE).origin, foreign = [];
-  await ctx.route('**/*', r => { const u = new URL(r.request().url()); if (u.origin !== origin && !/^(data|blob):/.test(u.protocol)) { foreign.push(u.href); return r.abort(); } return r.fallback(); });
+  const API = 'http://localhost:54321';   // app/config.js on localhost; another server (RF_BASE) gets these calls too
+  await ctx.route('**/*', r => { const u = new URL(r.request().url());
+    if (!MOCK && u.origin === API && origin !== API) return r.continue({ url: u.href.replace(API, origin) });
+    if (u.origin !== origin && !/^(data|blob):/.test(u.protocol)) { foreign.push(u.href); return r.abort(); } return r.fallback(); });
   if (MOCK) await ctx.route('**/app/lib/api.js', r => r.fulfill({ contentType: 'application/javascript', body: fs.readFileSync(path.join(__dirname, 'mock-api.js'), 'utf8') }));
   const page = await ctx.newPage();
   const problems = []; let allowHttp = false; const known = new Set(Object.values(L));
@@ -355,7 +358,9 @@ async function runV11(browser, lang, viewport) {
   await page.waitForSelector('#closes [data-close="short"]');
   must((await page.getAttribute('#closes [data-diff]', 'data-diff')) === '-20', 'day close difference should be -20');
   await check('money-today');
-  await page.click('[data-range="month"]'); await page.waitForSelector('#money-chart svg rect.bar-in'); await check('money-month');
+  // the month so far is one day on the 1st (gym time): no day chart then, only the totals
+  const firstOfMonth = new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Cairo' }).format(new Date()).endsWith('-01');
+  await page.click('[data-range="month"]'); await page.waitForSelector(firstOfMonth ? '[data-range="month"].on, [data-range="month"][aria-checked="true"], #money-totals' : '#money-chart svg rect.bar-in'); await check('money-month');
   await page.click('[data-range="custom"]'); await page.waitForSelector('[data-act="range-apply"]');
   await page.click('[data-act="range-apply"]'); await page.waitForSelector('#money-totals'); await check('money-custom');
   log('money ok');
@@ -717,6 +722,132 @@ async function runV12(browser, lang, viewport) {
   log('PASS');
 }
 
+
+// ---------------------------------------------------------------- v1.3: region and member messages (CONTRACT-v1.3 1.4, 2.8)
+const T13 = {
+  en: { owner: 'Rana Region', gym: 'North Star', gymAr: 'نورث ستار', m1: 'Laila Apps', m2: 'Omar Noapp', offer: '10% off this week' },
+  ar: { owner: 'رنا ريجن', gym: 'Desert Iron', gymAr: 'حديد الصحرا', m1: 'ليلى أبس', m2: 'عمر نو', offer: 'خصم 10% الأسبوع ده' },
+};
+async function runV13(browser, lang) {
+  const L = T13[lang], viewport = { width: 390, height: 844 }, tag = `${lang}${stamp.slice(-6)}`.replace(/[^a-z0-9]/g, '');
+  const K = await kit(browser, lang, L, viewport);
+  const { ctx, page, log, must, rpc, check, screen, known } = K;
+  const n = Number(String(Date.now()).slice(-6)) + (lang === 'ar' ? 500000 : 0);
+  const email = `e2e13-${tag}@owner.test`, slug = `e2e13-${tag}`.slice(0, 30), ph = k => '015' + String((n * 10 + k) % 1e8).padStart(8, '0');
+  known.add(slug); Object.values(L).forEach(x => known.add(x));
+  const open = async hash => { await page.goto('about:blank'); await page.goto(BASE + '/app/owner/' + hash); };
+
+  await page.goto(BASE + '/app/owner/'); await page.waitForSelector('main[data-screen]');
+  const G = await page.evaluate(async ([e, L, slug, p1, p2]) => {
+    const rf = window.rf, iso = k => new Date(Date.now() + k * 864e5).toISOString().slice(0, 10);
+    await rf.ownerSignUp(e, 'owner-pass-13', L.owner);
+    const g = await rf.rpc('owner_create_gym', { p_name: L.gym, p_name_ar: L.gymAr, p_slug: slug });
+    const pk = await rf.rpc('owner_upsert_package', { p: { name: '1 month', name_ar: 'شهر', kind: 'membership', days: 30, months: 1, price: 500, active: true, sort: 30 } });
+    await rf.rpc('owner_update_gym', { p_patch: { pay: { cash: true } } });
+    await rf.rpc('owner_import_members', { p_rows: [{ phone: p1, name: L.m1, gender: 'f', package_id: pk.id, ends: iso(10) }, { phone: p2, name: L.m2, gender: 'm', package_id: pk.id, ends: iso(20) }] });
+    await rf.rpc('owner_go_live');
+    return { id: g.id, slug: g.slug };
+  }, [email, L, slug, ph(1), ph(2)]);
+  ['1 month', 'Atlas Gym'].forEach(x => known.add(x));
+  // the first member joins the app (another phone): in the mock by hand, against the server by really signing up
+  if (MOCK) {
+    await page.evaluate(p => { const db = window.rf._mock.db(); const m = db.members.find(x => x.phone === '+2' + p); m.user_id = 'u-app-' + p; window.rf._mock.save(); }, ph(1));
+  } else {
+    const c2 = await browser.newContext(); const p2 = await c2.newPage();
+    const api = 'http://localhost:54321', o = new URL(BASE).origin;
+    if (o !== api) await c2.route(api + '/**', r => r.continue({ url: r.request().url().replace(api, o) }));
+    await p2.goto(BASE + '/app/?g=' + G.slug); await p2.waitForFunction(() => window.rf);
+    await p2.evaluate(async ([phone, slug, name]) => { await window.rf.memberSignUp(phone, '123456', 'EG'); await window.rf.rpc('member_join', { p_slug: slug, p_name: name, p_gender: 'f', p_birth_year: 1995 }); }, [ph(1), G.slug, L.m1]);
+    await c2.close();
+  }
+  log('gym ready');
+
+  // ---------- Settings -> Region: the browser zone (UTC here) maps to no country, so Egypt; another country pre-fills the rest
+  await open('#/settings'); await screen('settings');
+  must(await page.isVisible('[data-go="settings/region"]') && await page.isVisible('[data-go="settings/messages"]'), 'settings has no Region or Member messages');
+  await page.click('[data-go="settings/region"]'); await screen('settings-region');
+  must(await page.inputValue('#region-editor select[name="country"]') === 'EG', 'region does not start at the gym country');
+  must(await page.inputValue('#region-editor select[name="timezone"]') === 'Africa/Cairo', 'zone is not Cairo');
+  const other = lang === 'en' ? { c: 'US', tz: 'America/New_York', cur: 'USD', ws: '0', money: '$1,500' } : { c: 'SA', tz: 'Asia/Riyadh', cur: 'SAR', ws: '0', money: 'ر.س' };
+  await page.selectOption('#region-editor select[name="country"]', other.c);
+  must(await page.inputValue('#region-editor select[name="timezone"]') === other.tz, 'country did not pre-fill the zone');
+  must(await page.inputValue('#region-editor select[name="currency"]') === other.cur, 'country did not pre-fill the currency');
+  must(await page.inputValue('#region-editor select[name="week_start"]') === other.ws, 'country did not pre-fill the week start');
+  must((await page.textContent('[data-sample="money"]')).includes(other.money), 'money sample: ' + await page.textContent('[data-sample="money"]'));
+  await check('region-picked');
+  await page.click('[data-act="save"]'); await page.waitForSelector('main .okmsg:not(:empty)', { timeout: 10000 });
+  let g = (await rpc('owner_get_gym')).gym;
+  must(g.country === other.c && g.timezone === other.tz && g.currency === other.cur && Number(g.week_start) === Number(other.ws), 'region not saved: ' + JSON.stringify([g.country, g.timezone, g.currency, g.week_start]));
+  await open('#/settings'); await screen('settings');
+  // a money figure now uses the new currency (packages in Settings)
+  await open('#/settings/packages'); await screen('settings-packages');
+  const lab = await page.textContent('main [data-k="price"] >> xpath=ancestor::*[contains(@class,"field")][1] >> label').catch(() => '');
+  if (lab) must(!/EGP|جنيه/.test(lab), 'price label still in pounds: ' + lab);
+  // back to Egypt so the phones of this test stay Egyptian
+  await rpc('owner_region_set', { p: { country: 'EG', timezone: 'Africa/Cairo', currency: 'EGP', week_start: 6 } });
+  log('region ok');
+
+  // ---------- Settings -> Member messages
+  await open('#/settings/messages'); await page.waitForSelector('main[data-screen="settings-messages"] .nm-kind'); await screen('settings-messages');
+  const body = async (k, lg) => page.textContent(`.npv[data-preview="${k}"][data-lang="${lg}"] .npv-body`);
+  // previews follow the console language first, then the other one on demand; both use the gym's own name
+  const other2 = lang === 'en' ? 'ar' : 'en';
+  must((await body('renew_soon', lang)).includes(lang === 'en' ? 'your membership ends on' : 'اشتراكك ينتهي يوم'), 'renew_soon preview: ' + await body('renew_soon', lang));
+  must((await body('after', lang)).includes(lang === 'en' ? L.gym : L.gymAr), 'gym name missing in the preview');
+  await page.click(`#nm-prev-lang [data-pv="${other2}"]`);
+  must((await body('ends_today', other2)).includes(other2 === 'en' ? 'Today is the last day of your membership' : 'اليوم آخر يوم في اشتراكك'), 'preview in the other language: ' + await body('ends_today', other2));
+  await page.click('#nm-prev-lang [data-pv="ar"]');
+  must((await body('visits_low', 'ar')).includes('فاضل لك حصتين'), 'Arabic count of two sessions: ' + await body('visits_low', 'ar'));
+  await page.click('#nm-prev-lang [data-pv="en"]');
+  must((await body('visits_low', 'en')).startsWith('2 sessions left'), 'English sessions: ' + await body('visits_low', 'en'));
+  if (!MOCK) {   // the live previews say exactly what the server renders (for the kinds with no date in them)
+    const srv = await rpc('owner_notices_get');
+    for (const k of ['ends_today', 'after', 'winback', 'freeze_end', 'miss_you']) {
+      for (const lg of ['en', 'ar']) {
+        await page.click(`#nm-prev-lang [data-pv="${lg}"]`);
+        const mine = (await body(k, lg)).trim(), theirs = String(srv.preview[k][lg].body || '').trim();
+        must(mine === theirs, `preview ${k}/${lg} differs from the server:\n  page:   ${mine}\n  server: ${theirs}`);
+      }
+    }
+    await page.click(`#nm-prev-lang [data-pv="${lang}"]`);
+  } else await page.click(`#nm-prev-lang [data-pv="${lang}"]`);
+  // switch one off, change a timing, write an offer: the save bar appears, saving keeps it after a reload
+  await page.click('.nm-kind[data-kind="miss_you"] [data-toggle="miss_you"]');
+  must(await page.isVisible('#nm-savebar'), 'no save bar after a change');
+  await page.click('.nm-kind[data-kind="renew_soon"] [data-step="1"]'); await page.click('.nm-kind[data-kind="renew_soon"] [data-step="1"]');
+  must((await page.textContent('.nm-kind[data-kind="renew_soon"] .nm-when')).includes(lang === 'en' ? '5 days' : '5 أيام'), 'timing text did not follow');
+  await page.fill('.nm-kind[data-kind="winback"] textarea[name="offer-winback"]', L.offer);
+  must((await body('winback', lang)).includes('🎁 ' + L.offer), 'offer not in the preview');
+  must((await page.textContent('.nm-kind[data-kind="winback"]')).includes(lang === 'en' ? 'Sent only to members who accepted offers' : 'بيتبعت بس للأعضاء اللي وافقوا على العروض'), 'offer note missing');
+  await check('messages-edited');
+  await page.click('[data-act="nm-save"]'); await page.waitForSelector('#nm-savebar[hidden]', { state: 'attached', timeout: 10000 });
+  const st = (await rpc('owner_notices_get')).settings;
+  must(st.miss_you.on === false && st.renew_soon.days === 5 && st.winback.offer === L.offer, 'messages not saved: ' + JSON.stringify([st.miss_you, st.renew_soon, st.winback]));
+  await open('#/settings/messages'); await page.waitForSelector('.nm-kind[data-kind="miss_you"]');
+  must(await page.getAttribute('[data-toggle="miss_you"]', 'aria-checked') === 'false', 'miss_you is on again after a reload');
+  must(await page.inputValue('textarea[name="offer-winback"]') === L.offer, 'offer text lost after a reload');
+  // the report card and app reach
+  await page.waitForSelector('#nm-report', { timeout: 10000 });
+  must(await page.isVisible('#nm-reach'), 'no app reach on the report');
+  // a test to the member with the app (the other one is not offered)
+  await page.fill('input[name="nm-test-q"]', L.m1.split(' ')[0]);
+  await page.waitForSelector('#nm-test-list [data-member]', { timeout: 10000 });
+  await page.click('#nm-test-list [data-member]');
+  await page.selectOption('select[name="nm-test-kind"]', 'renew_soon');
+  await page.click('[data-act="nm-test-send"]'); await page.waitForSelector('#nm-test .okmsg:not(:empty)', { timeout: 10000 });
+  await page.fill('input[name="nm-test-q"]', L.m2.split(' ')[0]);
+  await page.waitForSelector('#nm-test-none', { timeout: 10000 });
+  await check('messages-test-sent');
+  log('member messages ok');
+
+  // ---------- the dashboard tile
+  await open('#/home'); await screen('home');
+  await page.waitForSelector('#home-reminders .nm-tile', { timeout: 10000 });
+  must(/\d/.test(await page.textContent('#home-reminders [data-stat="renewed_after"]')), 'tile has no number');
+  log('PASS');
+  await ctx.close();
+}
+
 (async () => {
   const browser = await chromium.launch();
   let failed = false;
@@ -727,8 +858,9 @@ async function runV12(browser, lang, viewport) {
       if (!only || only === 'v11') try { await runV11(browser, lang, vp); } catch (e) { failed = true; console.error(`[${lang} ${vp.width}] v1.1 FAIL: ${e.message.split('\n')[0]}`); if (process.env.RF_DEBUG) console.error(e.stack); }
       if (!only || only === 'v12') try { await runV12(browser, lang, vp); } catch (e) { failed = true; console.error(`[${lang} ${vp.width}] v1.2 FAIL: ${e.message.split('\n')[0]}`); if (process.env.RF_DEBUG) console.error(e.stack); }
     }
+    if (!only || only === 'v13') try { await runV13(browser, lang); } catch (e) { failed = true; console.error(`[${lang}] v1.3 FAIL: ${e.message.split('\n')[0]}`); if (process.env.RF_DEBUG) console.error(e.stack); }
   }
   await browser.close();
-  console.log(failed ? 'E2E FAILED' : `E2E PASSED (en + ar; v1 at 390x844, v1.1 and v1.2 at 390x844 and 1366x768; ${MOCK ? 'in-page mock' : BASE})`);
+  console.log(failed ? 'E2E FAILED' : `E2E PASSED (en + ar; v1 at 390x844, v1.1 and v1.2 at 390x844 and 1366x768, v1.3 region and member messages; ${MOCK ? 'in-page mock' : BASE})`);
   process.exit(failed ? 1 : 0);
 })();

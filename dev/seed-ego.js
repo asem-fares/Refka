@@ -154,8 +154,8 @@ async function seedEgo(pool, user, users, as, memberUser) {
     from staff s
     join gyms g on g.id = s.gym_id and g.slug = 'ego'
     cross join generate_series(1, 6) n
-    cross join lateral (select (rf_today() - n) as d) dd
-    cross join lateral rf_shift_window(s.shift, dd.d) w
+    cross join lateral (select (rf_today(g.id) - n) as d) dd
+    cross join lateral rf_shift_window(s.shift, dd.d, g.timezone) w
     cross join (values ('in'), ('out')) k(kind)
     where w.w_start is not null and (abs(hashtext(s.id::text || n::text)) % 7) <> 0`);
   const secret = (await pool.query(`select qr_secret from gyms where slug = 'ego'`)).rows[0].qr_secret;
@@ -229,6 +229,33 @@ async function seedEgo(pool, user, users, as, memberUser) {
   await as('ego_kareem', 'pt_attend_trainer', { p_pt_sub_id: ptOf('Kareem Fawzy').result.pt_sub_id });
   // the owner gives a discount (reception has no discount permission)
   await as('ego_owner', 'desk_sync', { p_gym: 'ego', p_ops: [op('renew', { membership_id: no(3), package_id: v2.month_half, amount: 750, discount: 100, method: 'cash' }, 10)] });
+  // ---- v1.3: Assem joined the app, accepted reminders and offers, his membership ends in 3 days; a renewal history
+  // (usually a few days late) and notices in his inbox: an old receipt and today's renew_soon
+  await memberUser('ego_assem', '01200000050');
+  await as('ego_owner', 'owner_import_members', { p_gym: 'ego', p_rows: [{ phone: '01200000050', name: 'Assem Sabry', gender: 'm',
+    package_id: v2.month, starts: days(-27), ends: days(3) }] });
+  const ja = await as('ego_assem', 'member_join', { p_slug: 'ego', p_name: 'Assem Sabry', p_gender: 'm', p_birth_year: 1997,
+    p_notify_reminders: true, p_notify_offers: true });
+  await as('ego_mariam', 'owner_decide_pending', { p_membership_id: ja.membership.id, p_ok: true });
+  await as('ego_assem', 'me_set_lang', { p_lang: 'ar' });
+  await as('ego_owner', 'owner_notices_set', { p_gym: 'ego', p: { winback: { offer: 'خصم 15% لو جددت الأسبوع ده' } } });
+  const aid = ja.membership.id;
+  await pool.query(`insert into renewals (gym_id, membership_id, prev_ends, new_starts, new_ends, late_days, amount, at)
+    select m.gym_id, m.id, (current_date - x.back)::date, (current_date - x.back + x.late + 1)::date, (current_date - x.back + x.late + 31)::date,
+           x.late, 600, now() - make_interval(days => x.back - x.late - 1)
+    from memberships m, (values (120, 2), (90, 4), (60, -1), (30, 3)) x(back, late) where m.id = $1`, [aid]);
+  await pool.query(`select rf_notice_put(m, g, 'renewed', 'seed-' || (current_date - 27)::text, jsonb_build_object('date', current_date + 3),
+      now() - interval '27 days', false, false, 'sent') from memberships m join gyms g on g.id = m.gym_id where m.id = $1`, [aid]);
+  const tc = await pool.connect();
+  try {
+    await tc.query(`select set_config('rf.now', ((rf_today(g.id)::timestamp + interval '17 hours 50 minutes') at time zone g.timezone)::text, false)
+                    from gyms g where g.slug = 'ego'`);
+    await tc.query('select rf_notify_tick()');
+  } finally { await tc.query(`select set_config('rf.now', '', false)`); tc.release(); }
+  await pool.query(`update notices set status = 'sent', sent_at = least(due_at, now()), due_at = least(due_at, now())
+                    where membership_id = $1 and status = 'queued'`, [aid]);
+  out.assem = { phone: '01200000050', id: aid };
+
   out.v12 = { cards: 'EGO-1001 .. EGO-1008 (members #1-#8), EGO-2001 / EGO-2002 (card only, no phone)', frozen: '#7 for 7 days',
     balances: '#4 owes 500, EGO-2001 owes 500 (imported), #5 owes 800 on PT', pt: 'Kareem: #1 (8 sessions), #6 (4 sessions); Islam: #5 (12 sessions, installments)' };
   return out;
@@ -246,6 +273,7 @@ function printEgo(o) {
   console.log('Expired, not joined: ' + o.expired.map(x => x[0] + ' ' + x[2]).join(', ') + '  (#16 and #17 were expired and renewed at the desk today)');
   console.log('Guests (PIN ' + PIN + '): ' + o.guests.map(x => x[0] + ' ' + x[1]).join(', '));
   console.log('Listed, not joined yet: 01200000022 .. 01200000040; added at the desk: 01200000041');
+  if (o.assem) console.log('v1.3: Assem Sabry ' + o.assem.phone + ' (PIN ' + PIN + ') ends in 3 days, reminders and offers on, renewal history, notices in his inbox');
   if (o.v12) {
     console.log('v1.2: cards ' + o.v12.cards);
     console.log('      frozen ' + o.v12.frozen + '; balances ' + o.v12.balances);

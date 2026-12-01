@@ -2,7 +2,8 @@
 //   /app/clock/?g=<slug>&t=<token>
 // Sign in once (phone + PIN, the session is remembered), share location, then staff_clock toggles in/out.
 import { t, errCode, errText, applyLang, lang, setLang, ftime } from '../m/i18n.js';
-import { h, fill, icon, btn, field, act, applyGym, gymLogo, note } from '../m/ui.js';
+import { h, fill, icon, btn, field, act, applyGym, gymLogo, note, phoneInput } from '../m/ui.js';
+import { country, dialText, phoneExample, timeIn } from '../lib/region.js';
 
 const rf = window.rf;
 const R = () => document.getElementById('root');
@@ -10,6 +11,9 @@ const q = new URLSearchParams(location.search);
 const C = { slug: (q.get('g') || '').trim().toLowerCase(), token: (q.get('t') || '').trim(), gym: null, step: 'boot', phone: '' };
 const L2 = (en, ar) => (lang() === 'ar' ? (ar || en) : (en || ar)) || '';
 const gymName = () => (C.gym ? L2(C.gym.name, C.gym.name_ar) : '');
+const cc = () => country(C.gym && C.gym.country).code;
+// Times are the gym's clock (its time zone), whatever zone this phone is set to.
+const gymTime = at => (C.gym && C.gym.timezone ? timeIn(Date.parse(at) || Date.now(), C.gym.timezone) : ftime(at));
 
 function page(name, ...kids) {
   const langb = h('button', { type: 'button', class: 'langb', lang: lang() === 'ar' ? 'en' : 'ar', onclick: () => { setLang(lang() === 'ar' ? 'en' : 'ar'); paint(); } }, icon('globe', 16), t('otherLang'));
@@ -40,7 +44,7 @@ function paint() {
 }
 
 function authScreen() {
-  const phone = h('input', { class: 'in num', type: 'tel', inputmode: 'tel', autocomplete: 'tel', name: 'phone', placeholder: '01012345678', maxlength: '20', value: C.phone || '' });
+  const phoneBox = phoneInput({ name: 'phone', value: C.phone || '' }, dialText(cc()), phoneExample(cc())), phone = phoneBox.input;
   const pin = h('input', { class: 'in num', type: 'password', inputmode: 'numeric', autocomplete: 'current-password', name: 'pin', maxlength: '6', pattern: '[0-9]*' });
   const pin2 = h('input', { class: 'in num', type: 'password', inputmode: 'numeric', autocomplete: 'new-password', name: 'pin2', maxlength: '6', pattern: '[0-9]*' });
   for (const el of [pin, pin2]) el.addEventListener('input', () => { const v = el.value.replace(/[^\d]/g, '').slice(0, 6); if (v !== el.value) el.value = v; });
@@ -58,18 +62,18 @@ function authScreen() {
   phone.addEventListener('input', () => { if (mode === 'offer') setMode('in'); });
   const form = h('form', { class: 'col errhost', novalidate: true, onsubmit: ev => {
     ev.preventDefault(); err.textContent = '';
-    if (!rf.validPhone(phone.value)) { err.textContent = t('e_phone'); phone.focus(); return; }
+    if (!rf.validPhone(phone.value, cc())) { err.textContent = t('e_phone', { ex: phoneExample(cc()) }); phone.focus(); return; }
     if (!rf.validPin(pin.value)) { err.textContent = t('e_pin'); pin.focus(); return; }
     if (mode === 'up' && pin2.value !== pin.value) { err.textContent = t('e_pin2'); pin2.focus(); return; }
     C.phone = phone.value;
     act(go, async () => {
       try {
-        if (mode === 'up') { const d = await rf.memberSignUp(phone.value, pin.value); if (!d || !d.session) await rf.memberSignIn(phone.value, pin.value); }
-        else await rf.memberSignIn(phone.value, pin.value);
+        if (mode === 'up') { const d = await rf.memberSignUp(phone.value, pin.value, cc()); if (!d || !d.session) await rf.memberSignIn(phone.value, pin.value, cc()); }
+        else await rf.memberSignIn(phone.value, pin.value, cc());
       } catch (x) { if (x && x.code === 'bad_login' && mode !== 'up') { setMode('offer'); return; } throw x; }
       await afterAuth();
     });
-  } }, field(t('phoneL'), phone), field(t('pinL'), pin), extra, err, go);
+  } }, field(t('phoneL'), phoneBox), field(t('pinL'), pin), extra, err, go);
   page('ck-auth', h('div', { class: 'col' }, h('h1', { class: 'big' }, t('ckAuthH')), h('p', { class: 'mu' }, t('ckAuthP', { g: gymName() }))), form,
     note(t('ckRemember'), 'lock'));
 }
@@ -90,7 +94,7 @@ function doneScreen() {
   const lines = [h('p', { class: 'mu' }, gymName())];
   if (late) lines.push(h('span', { class: 'tag warn late', id: 'cklate' }, t('ckLate', { n: late })));
   if (newDev) lines.push(note(t('ckNewDevice'), 'info'));
-  result(out ? 'out' : 'ok', out ? 'out' : 'check', out ? t('ckOut') : t('ckIn'), ftime(r.at || new Date()), lines, [h('div', { id: 'ckflags', 'data-flags': flags.join(' ') + (newDev ? ' new_device' : '') }), note(out ? t('ckOutNext') : t('ckInNext'), 'clock')]);
+  result(out ? 'out' : 'ok', out ? 'out' : 'check', out ? t('ckOut') : t('ckIn'), gymTime(r.at || new Date().toISOString()), lines, [h('div', { id: 'ckflags', 'data-flags': flags.join(' ') + (newDev ? ' new_device' : '') }), note(out ? t('ckOutNext') : t('ckInNext'), 'clock')]);
 }
 
 const ERRS = {
@@ -161,6 +165,7 @@ async function start() {
     C.gym = await rf.rpc('gym_public', { p_slug: C.slug });
     if (!C.gym) { C.step = 'nogym'; return paint(); }
     applyGym(C.gym.brand);
+    if (C.gym.country) rf.setCountry(C.gym.country);
     if (!C.token) { C.step = 'notoken'; return paint(); }
     if (await rf.session()) return afterAuth();
     C.step = 'auth'; paint();

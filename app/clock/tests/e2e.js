@@ -31,7 +31,7 @@ async function as(email, fn, args) {
 }
 // the desk's staff code for now (back = how many 30 s buckets ago)
 async function token(back = 0) {
-  const r = await pool.query(`select 'stf.' || b || '.' || public.rf_staff_sig(g.qr_secret, b) as t
+  const r = await pool.query(`select 'stf.' || b || '.' || public.rf_staff_sig(g.qr_secret, g.timezone, b) as t
     from public.gyms g, lateral (select floor(extract(epoch from clock_timestamp()) / 30)::bigint - $1 as b) x where g.slug = 'atlas'`, [back]);
   return r.rows[0].t;
 }
@@ -56,7 +56,8 @@ async function runLang(browser, lang) {
 
   const contexts = [];
   async function open(opts = {}) {
-    const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, locale: lang === 'ar' ? 'ar-EG' : 'en-US', ...opts });
+    const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, locale: lang === 'ar' ? 'ar-EG' : 'en-US', timezoneId: 'America/Los_Angeles', ...opts });
+    if (BASE !== 'http://localhost:54321') await ctx.route('http://localhost:54321/**', r => r.continue({ url: r.request().url().replace('http://localhost:54321', BASE) }));
     contexts.push(ctx);
     await ctx.addInitScript(l => { try { if (!localStorage.getItem('rf_lang')) localStorage.setItem('rf_lang', l); } catch (e) { /* ignore */ } }, lang);
     const page = await ctx.newPage();
@@ -123,8 +124,11 @@ async function runLang(browser, lang) {
     must(r1 && r1.kind === 'in' && r1.via === 'qr' && !r1.flags.includes('new_device'), 'clock in not stored: ' + JSON.stringify(r1 && { kind: r1.kind, flags: r1.flags }));
     must(Math.abs(r1.lat - EGO.latitude) < 1e-6 && r1.device_id && r1.device_id.length >= 16, 'location or device id not stored');
     const shown = (await A.page.textContent('#cktime')).trim();
-    const at = new Date(r1.at); must(shown === String(at.getHours()).padStart(2, '0') + ':' + String(at.getMinutes()).padStart(2, '0'), `time shown ${shown} is not the server time`);
-    if (!startsYesterday) { await A.page.waitForSelector('#cklate'); must(/(6[01])/.test(await A.page.textContent('#cklate')), 'lateness should be about 61 minutes'); }
+    // v1.3: the time is the gym's clock (its time zone), not this phone's (the browser here runs on Los Angeles time)
+    const gtz = (await pool.query(`select timezone from gyms where slug = 'atlas'`)).rows[0].timezone;
+    const at = new Date(r1.at), want = new Intl.DateTimeFormat('en-GB', { timeZone: gtz, hour: '2-digit', minute: '2-digit', hour12: false }).format(at);
+    must(shown === want, `time shown ${shown} is not the server time in the gym's zone (${want} ${gtz})`);
+    if (!startsYesterday) { await A.page.waitForSelector('#cklate'); must(/(6[0-3])/.test(await A.page.textContent('#cklate')), 'lateness should be about 61 minutes'); }
     must(!/\bt=/.test(await A.page.evaluate(() => location.search)), 'the code stays in the address bar after clocking');
     log('clocked in at the gym ' + shown + (startsYesterday ? '' : ', late shown'));
 

@@ -1,7 +1,9 @@
 // Editors shared by the setup wizard and Settings. Each returns { el, save }.
 // save() checks the form, calls the RPC, and throws a friendly error when something is wrong.
 import { t, lang } from './i18n.js';
-import { h, fill, field, toggle, friendly, errText, sheet, confirmSheet, run, toast, today, addMonths, fmtDate, money, latinDigits, nameOf, initial, debounce, icon } from './ui.js';
+import { h, fill, field, toggle, friendly, errText, sheet, confirmSheet, run, toast, today, addMonths, fmtDate, money, latinDigits, nameOf, initial, debounce, icon, gymCountry, showPhone, phoneBox, currencySign, phoneEx } from './ui.js';
+import * as R from '../../lib/region.js';
+const { e164 } = R;
 import { S, rpc, loadGym, setGym, brandOf, payOf, linkPrefix, activePackages } from './state.js';
 
 const rf = window.rf;
@@ -84,6 +86,72 @@ export function gymEditor() {
     }
   }
   return { el: h('div', { class: 'list' }, kids), save };
+}
+
+// ---------------------------------------------------------------- region (CONTRACT-v1.3 1.4)
+/** Country, time zone, currency and week start. A new gym starts from the browser's zone (else Egypt). Returns {el, save, value}. */
+export function regionEditor() {
+  const g = S.gym || {};
+  const L = lang();
+  const start = g.country && R.hasCountry(g.country)
+    ? { country: g.country, timezone: g.timezone || R.country(g.country).tz, currency: g.currency || R.country(g.country).currency, week_start: g.week_start != null ? Number(g.week_start) : Number(R.country(g.country).week_start) }
+    : R.regionDefaults(R.guessCountry());
+  const v = Object.assign({}, start);
+  const country = h('select', { class: 'input', name: 'country', 'data-k': 'country' },
+    R.countriesSorted(L).map(c => h('option', { value: c.code }, R.countryName(c, L))));
+  const tz = h('select', { class: 'input ltr', dir: 'ltr', name: 'timezone', 'data-k': 'timezone' });
+  const cur = h('select', { class: 'input', name: 'currency', 'data-k': 'currency' });
+  const week = h('select', { class: 'input', name: 'week_start', 'data-k': 'week_start' },
+    [6, 0, 1, 2, 3, 4, 5].map(d => h('option', { value: String(d) }, R.weekdayName(d, L))));
+  const sample = h('div', { class: 'notice region-sample', id: 'region-sample', 'aria-live': 'polite' });
+  const zoneText = z => R.zoneLabel(z) + '  (' + R.zoneOffset(z) + ')';
+  function paintTz() {
+    const sug = R.zonesFor(v.country);
+    if (v.timezone && !sug.includes(v.timezone)) sug.push(v.timezone);
+    const all = R.allZones().filter(z => !sug.includes(z));
+    fill(tz, h('optgroup', { label: t('rg_tz_sug') }, sug.map(z => h('option', { value: z }, zoneText(z)))),
+      h('optgroup', { label: t('rg_tz_all') }, all.map(z => h('option', { value: z }, z.replace(/_/g, ' ')))));
+    tz.value = v.timezone;
+  }
+  function paintCur() {
+    const list = R.currencies(); if (!list.includes(v.currency)) list.push(v.currency);
+    const own = R.country(v.country).currency;
+    const sorted = [own, ...list.filter(c => c !== own).sort((a, b) => R.currencyName(a, L).localeCompare(R.currencyName(b, L), L))];
+    fill(cur, sorted.map(c => h('option', { value: c }, L === 'ar' ? R.currencyName(c, L) : R.currencyName(c, L) + ' (' + c + ')')));
+    cur.value = v.currency;
+  }
+  function paintSample() {
+    const c = R.country(v.country), local = R.phoneExample(v.country);
+    const intl = R.dialText(v.country) + ' ' + (c.trunk && c.trunk !== c.dial && local.startsWith(c.trunk) ? local.slice(c.trunk.length) : local);
+    fill(sample,
+      h('div', null, t('rg_s_money'), ' ', h('b', { 'data-sample': 'money' }, R.money(1500, v.currency, L))),
+      h('div', null, t('rg_s_phone'), ' ', h('b', { class: 'ltr', dir: 'ltr', 'data-sample': 'phone' }, local), ' · ', h('b', { class: 'ltr', dir: 'ltr' }, intl)),
+      h('div', { class: 'mini' }, t('rg_now', { t: R.timeIn(Date.now(), v.timezone) })));
+  }
+  country.value = v.country; week.value = String(v.week_start);
+  paintTz(); paintCur(); paintSample();
+  country.addEventListener('change', () => {
+    Object.assign(v, R.regionDefaults(country.value));       // pre-fills the other three; he can still change them
+    week.value = String(v.week_start); paintTz(); paintCur(); paintSample();
+  });
+  tz.addEventListener('change', () => { v.timezone = tz.value; paintSample(); });
+  cur.addEventListener('change', () => { v.currency = cur.value; paintSample(); });
+  week.addEventListener('change', () => { v.week_start = Number(week.value); });
+  const fC = field(t('rg_country'), country, { hint: S.gym && S.gym.status === 'live' ? t('rg_country_h') : null }), fT = field(t('rg_tz'), tz, { hint: t('rg_tz_h') });
+  const el = h('div', { class: 'list', id: 'region-editor' }, fC, fT,
+    h('div', { class: 'grid2' }, field(t('rg_cur'), cur), field(t('rg_week'), week)),
+    sample);
+  const changed = () => !S.gym || ['country', 'timezone', 'currency'].some(k => S.gym[k] !== v[k]) || Number(S.gym.week_start) !== v.week_start;
+  async function save(force) {
+    if (!R.validZone(v.timezone)) { fT.setErr(t('e_tz')); throw friendly(t('e_fix')); }
+    if (!force && !changed()) return S.gym;
+    const r = await rpc('owner_region_set', { p: { country: v.country, timezone: v.timezone, currency: v.currency, week_start: v.week_start } });
+    if (r && typeof r === 'object' && r.id) setGym(r);
+    else { S.gym = Object.assign({}, S.gym, { country: v.country, timezone: v.timezone, currency: v.currency, week_start: v.week_start }); setGym({}); }
+    if (window.rf && window.rf.setCountry) window.rf.setCountry(v.country);
+    return S.gym;
+  }
+  return { el, save, value: () => Object.assign({}, v) };
 }
 
 // ---------------------------------------------------------------- brand
@@ -201,8 +269,13 @@ export function payEditor() {
 // ---------------------------------------------------------------- members import
 const GENDER = { m: 'm', male: 'm', man: 'm', boy: 'm', 'ذكر': 'm', 'راجل': 'm', 'ولد': 'm', 'رجل': 'm', f: 'f', female: 'f', woman: 'f', girl: 'f', 'أنثى': 'f', 'انثى': 'f', 'ست': 'f', 'بنت': 'f', 'سيدة': 'f' };
 
-/** Egyptian mobile to +2010..., other numbers to +digits. Returns null when it does not look like a phone. */
+/** A typed or pasted phone to '+<digits>' for the gym's country (CONTRACT-v1.3 1.3), or null when it does not look like
+ *  a phone. Egypt keeps its stricter v1 check (mobile 01x only, and the Excel case where the first zero was eaten). */
 export function normPhone(v) {
+  if (gymCountry() !== 'EG') {
+    const s = latinDigits(v).trim();
+    return /^(\+|00)?[\d\s().-]{7,20}$/.test(s) ? e164(s, gymCountry()) : null;
+  }
   let d = latinDigits(v).replace(/[^\d]/g, '');
   if (d.startsWith('00')) d = d.slice(2);
   if (/^1[0125]\d{8}$/.test(d)) d = '20' + d;           // Excel ate the first zero
@@ -301,7 +374,7 @@ export function importer({ onDone } = {}) {
       r.phone = normPhone(r.phoneRaw); r.err = r.srv || null;
       if (!r.name || r.name.trim().length < 2) r.err = t('e_row_name');
       else if (r.name.trim().length > 60) r.err = t('e_row_long');
-      else if (!r.phone) r.err = r.phoneRaw ? t('e_row_phone') : t('e_row_nophone');
+      else if (!r.phone) r.err = r.phoneRaw ? t('e_row_phone', { ex: phoneEx() }) : t('e_row_nophone');
       else if (seen.has(r.phone)) r.err = t('e_row_dup');
       if (r.phone && !seen.has(r.phone)) seen.set(r.phone, r);
     });
@@ -319,7 +392,7 @@ export function importer({ onDone } = {}) {
       const bits = [pk ? nameOf(pk) : null, ends ? t('ends_on', { d: fmtDate(ends) }) : null, r.gender ? t(r.gender === 'm' ? 'g_m' : 'g_f') : null].filter(Boolean).join(' · ');
       return h('div', { class: 'irow' + (r.err ? ' bad' : '') },
         h('div', { class: 'tx' }, h('b', null, r.name || t('imp_noname')),
-          h('small', { class: 'ltr' }, r.phone ? r.phone.replace(/^\+20/, '0') : r.phoneRaw || ''),
+          h('small', { class: 'ltr' }, r.phone ? showPhone(r.phone) : r.phoneRaw || ''),
           bits ? h('small', null, bits) : null,
           r.err ? h('span', { class: 'err' }, r.err) : null),
         h('button', { type: 'button', class: 'btn ghost sm', onclick: () => editRow(r) }, r.err ? t('fix') : t('edit')),
@@ -330,7 +403,7 @@ export function importer({ onDone } = {}) {
     const isNew = !r; const d = r || { name: '', phoneRaw: '', gender: null, package_id: null, ends: null };
     sheet(close => {
       const nm = h('input', { class: 'input', dir: 'auto', maxlength: 60, value: d.name, autocomplete: 'off' });
-      const ph = h('input', { class: 'input ltr', dir: 'ltr', inputmode: 'tel', maxlength: 20, value: d.phone ? d.phone.replace(/^\+20/, '0') : d.phoneRaw, placeholder: '01012345678', autocomplete: 'off' });
+      const pb = phoneBox({ value: d.phone ? showPhone(d.phone) : d.phoneRaw }), ph = pb.input;
       const pk = h('select', { class: 'input' }); pkgOptions(pk, d.package_id, t('imp_none'));
       const en = h('input', { class: 'input', type: 'date', value: d.ends || '' });
       let g = d.gender;
@@ -339,11 +412,11 @@ export function importer({ onDone } = {}) {
         h('button', { type: 'button', class: g === v ? 'on' : '', onclick: () => { g = v; segPaint(); } }, l)));
       segPaint();
       pk.addEventListener('change', () => { const p = S.packages.find(x => x.id === pk.value); if (p && !en.value) en.value = addMonths(today(), p.months); });
-      const fN = field(t('m_name'), nm), fP = field(t('m_phone'), ph);
+      const fN = field(t('m_name'), nm), fP = field(t('m_phone'), ph, { wrap: pb.wrap });
       const ok = () => {
         let bad = false;
         if (nm.value.trim().length < 2) { fN.setErr(t('e_row_name')); bad = true; }
-        if (!normPhone(ph.value)) { fP.setErr(t('e_row_phone')); bad = true; }
+        if (!normPhone(ph.value)) { fP.setErr(t('e_row_phone', { ex: phoneEx() })); bad = true; }
         if (bad) return;
         Object.assign(d, { name: nm.value.trim(), phoneRaw: ph.value.trim(), gender: g, package_id: pk.value || null, ends: en.value || null, srv: null });
         if (isNew) rows.push(d);

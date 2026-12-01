@@ -1,9 +1,14 @@
 // Entry: gym lookup, phone + PIN (sign in, or sign up when there is no account), join the gym.
 import { t, errText, errCode, applyLang } from './i18n.js';
-import { h, fill, icon, btn, tag, field, chips, act, applyGym, gymLogo, loading, onAuthLost } from './ui.js';
+import { h, fill, icon, btn, tag, field, chips, act, applyGym, gymLogo, loading, onAuthLost, phoneInput } from './ui.js';
 import { S, rf, root, hooks, render, gymName, langButton, setTitle, signOutToEntry, firstTab } from './core.js';
 import { onboarding } from './onboard.js';
 import { pendingCard } from './home.js';
+import { consentStep, onEnterApp, takeHashNotice } from './notify.js';
+import { country, dialText, phoneExample } from '../lib/region.js';
+
+// The gym's country decides how a local phone number is read (CONTRACT-v1.3 1.3).
+export const gymCountry = () => country(S.gym && S.gym.country).code;
 
 const top = () => h('div', { class: 'top' }, langButton());
 const powered = () => h('div', { class: 'pw' }, t('powered'));
@@ -22,7 +27,8 @@ hooks.entry = function () {
   if (e.step === 'join') return joinScreen(e);
   if (e.step === 'joined') return joinedScreen(e);
   if (e.step === 'pending') return pendingScreen(e);
-  if (e.step === 'ob') return onboarding(e, page, enterApp);
+  if (e.step === 'ob') return onboarding(e, page, () => { S.entry = { step: 'notify' }; render(); });
+  if (e.step === 'notify') return consentStep(e, page, enterApp);
   if (e.step === 'deleted') return message('check', t('delDoneH'), t('delDoneP'), btn(t('delDoneGo'), () => { S.entry = { step: 'auth' }; render(); }, 'sec'));
 };
 
@@ -45,6 +51,7 @@ export async function boot() {
   onAuthLost(() => signOutToEntry(t('signedOutT')));
   hooks.authLost = () => signOutToEntry(t('signedOutT'));
   S.mode = 'entry'; S.entry = { step: 'boot' }; render();
+  const nid = takeHashNotice(); if (nid) S.openNotice = nid;    // opened from a notification: show it once inside
   S.slug = pickSlug();
   if (!S.slug) { S.entry = { step: 'nogym' }; return render(); }
   try {
@@ -52,6 +59,7 @@ export async function boot() {
     if (!gym) { try { localStorage.removeItem(SLUG_KEY); } catch (x) { /* ignore */ } S.entry = { step: 'badgym' }; return render(); }
     try { localStorage.setItem(SLUG_KEY, S.slug); } catch (x) { /* ignore */ }
     S.gym = gym; applyGym(gym.brand); setTitle();
+    if (gym.country) rf.setCountry(gym.country);
     const sess = await rf.session();
     if (sess) return await afterAuth();
     S.entry = { step: 'auth' }; render();
@@ -79,14 +87,15 @@ export async function loadStaff() {
     return (rows || []).find(r => r && !r.is_owner && r.staff_id && r.gym && (r.gym.id === S.gym.id || r.gym.slug === S.gym.slug)) || null;
   } catch (e) { return null; }
 }
-export function enterApp() { S.mode = 'app'; S.tab = firstTab(); S.stack = []; S.entry = null; render(); }
+export function enterApp() { S.mode = 'app'; S.tab = firstTab(); S.stack = []; S.entry = null; render(); onEnterApp(); }
 
 function hero() {
   return h('section', { class: 'hero' }, gymLogo(S.gym, 'big'), h('h1', { class: 'big' }, t('joinH', { g: gymName() })), h('p', null, t('joinP')));
 }
 
 function authScreen(e) {
-  const phone = h('input', { class: 'in num', type: 'tel', inputmode: 'tel', autocomplete: 'tel', name: 'phone', placeholder: '01012345678', maxlength: '20', value: e.phone || '' });
+  const cc = gymCountry();
+  const phoneBox = phoneInput({ name: 'phone', value: e.phone || '' }, dialText(cc), phoneExample(cc)), phone = phoneBox.input;
   const pin = h('input', { class: 'in num', type: 'password', inputmode: 'numeric', autocomplete: 'current-password', name: 'pin', maxlength: '6', pattern: '[0-9]*', value: '' });
   const pin2 = h('input', { class: 'in num', type: 'password', inputmode: 'numeric', autocomplete: 'new-password', name: 'pin2', maxlength: '6', pattern: '[0-9]*' });
   const digitsOnly = el => el.addEventListener('input', () => { const v = el.value.replace(/[^\d]/g, '').slice(0, 6); if (v !== el.value) el.value = v; });
@@ -98,7 +107,7 @@ function authScreen(e) {
 
   function check() {
     err.textContent = '';
-    if (!rf.validPhone(phone.value)) { err.textContent = t('e_phone'); phone.focus(); return false; }
+    if (!rf.validPhone(phone.value, cc)) { err.textContent = t('e_phone', { ex: phoneExample(cc) }); phone.focus(); return false; }
     if (!rf.validPin(pin.value)) { err.textContent = t('e_pin'); pin.focus(); return false; }
     if (mode === 'up' && pin2.value !== pin.value) { err.textContent = t('e_pin2'); pin2.focus(); return false; }
     return true;
@@ -125,10 +134,10 @@ function authScreen(e) {
     e.phone = phone.value;
     try {
       if (mode === 'up') {
-        const d = await rf.memberSignUp(phone.value, pin.value);
-        if (!d || !d.session) await rf.memberSignIn(phone.value, pin.value);
+        const d = await rf.memberSignUp(phone.value, pin.value, cc);
+        if (!d || !d.session) await rf.memberSignIn(phone.value, pin.value, cc);
       } else {
-        await rf.memberSignIn(phone.value, pin.value);
+        await rf.memberSignIn(phone.value, pin.value, cc);
       }
     } catch (x) {
       if (x && x.code === 'bad_login' && mode !== 'up') { setMode('offer'); return; }
@@ -137,7 +146,7 @@ function authScreen(e) {
     await afterAuth();
   }
   const form = h('form', { class: 'col errhost', novalidate: true, onsubmit: ev => { ev.preventDefault(); act(go, submit); } },
-    field(t('phoneL'), phone), field(t('pinL'), pin, t('pinHint')), extra, err, go);
+    field(t('phoneL'), phoneBox), field(t('pinL'), pin, t('pinHint')), extra, err, go);
   page(hero(), form, h('div', { class: 'note' }, icon('lock', 14), h('span', null, t('joinSafe'))));
 }
 
@@ -186,9 +195,10 @@ function joinedScreen(e) {
     btn(t('openApp'), afterJoin, 'wide')));
 }
 // New members answer a few questions first (skippable). Someone who already answered them at another gym goes straight in.
+// Then the "Stay in the loop" choices for this gym (asked once per membership, never on a plain app open).
 function afterJoin() {
   if (S.profile && !S.profile.onboarded) { S.entry = { step: 'ob', i: 0 }; return render(); }
-  enterApp();
+  S.entry = { step: 'notify' }; render();
 }
 function pendingScreen() {
   page(h('div', { class: 'col', id: 'joined-pending', style: { 'margin-top': '4vh' } },

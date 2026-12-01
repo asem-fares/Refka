@@ -405,3 +405,10 @@ textarea.input{min-height:90px;resize:vertical}
   .nm-top{flex-direction:column}
 }
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation-duration:.01s!important}}
+
+/* v1.3: phone with the gym's dial code */
+.phonebox{display:flex;align-items:stretch;border:2px solid var(--line);border-radius:12px;background:var(--surface);overflow:hidden;direction:ltr}
+.phonebox .dial{display:flex;align-items:center;padding:0 10px 0 14px;color:var(--muted);font-weight:700;font-variant-numeric:tabular-nums;border-right:1px solid var(--line);white-space:nowrap}
+.phonebox.intl .dial{opacity:.35;text-decoration:line-through}
+.phonebox .input{border:0!important;border-radius:0;background:transparent;box-shadow:none!important;text-align:left;flex:1;min-width:0}
+.phonebox:focus-within{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft, rgba(13,107,110,.15))}

@@ -701,6 +701,8 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     'trainer_link_request', 'trainer_link_invite', 'trainer_link_respond', 'trainer_clients', 'delete_my_account',
     // v1.2
     'owner_export_members', 'owner_report', 'desk_member', 'pt_attend_trainer', 'pt_report', 'trainer_my_stats'];
+  const V13_FNS = ['owner_region_set', 'push_subscribe', 'push_unsubscribe', 'notices_list', 'notice_read', 'notice_opened',
+    'me_notify_get', 'me_notify_set', 'me_set_lang', 'owner_notices_get', 'owner_notices_set', 'owner_notice_test', 'owner_notices_report'];
   console.log('\n# v1.1 setup: Echo gym, F17');
   const nowSec = async () => Number((await one(`select extract(epoch from clock_timestamp()) as e`)).e);
   const cairoDayV = sec => new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Cairo', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(sec * 1000));
@@ -2000,7 +2002,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   check('subs rows: package, method, by, member number', rSubs.rows.every(r => 'package' in r && 'method' in r && 'by' in r && 'member_no' in r));
   check('subs: the card holder\'s first sale is new, later ones renewals', rSubs.rows.filter(r => r.membership_id === cardMid).some(r => r.kind === 'new') && rSubs.rows.filter(r => r.membership_id === cardMid).some(r => r.kind === 'renewal'));
   const rPay = await ok('report payments', orep('payments'));
-  const dbIn = Number((await one(`select coalesce(sum(amount),0) s from money where gym_id = $1 and dir = 'in' and at >= rf_day_start()`, [gE.id])).s);
+  const dbIn = Number((await one(`select coalesce(sum(amount),0) s from money where gym_id = $1 and dir = 'in' and at >= rf_day_start($1, rf_today($1))`, [gE.id])).s);
   check('payments total = money in today', rPay && rPay.totals.amount === dbIn && rPay.totals.count === rPay.rows.length, [rPay && rPay.totals, dbIn]);
   await sql(`update installments set due_date = rf_today() - 2 where id = $1`, [inst2]);
   const rIns = await ok('report installments (last 3 days .. next 7)', orep('installments', 'oE', await day(-3), await day(7)));
@@ -2074,6 +2076,10 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   check('member photos only in desk_member and the member\'s own member_home', photoLeak.length === 0, photoLeak);
   check('audit: v1.2 desk ops are recorded', (await sql(`select distinct action from audit_log where action in ('desk_freeze','desk_unfreeze','desk_pay_installment','desk_refund','desk_pt_sell','desk_pt_attend','desk_guest_visit','desk_sell_single','desk_set_photo','desk_set_card','desk_use_extra','pt_attend')`)).length === 12);
 
+  // ================================================================== 10c. v1.3 (supabase/tests/v13.js)
+  const T13 = { pool, sql, one, as, anon, mkUser, mkMember, U, PH, check, rejects, ok, asRole, C, secrets: [], afterReapply: [], deploy: null };
+  await require('./v13')(T13);
+
   // ================================================================== 11. access control
   console.log('\n# access control');
   const AUTH_FNS = ['owner_create_gym', 'owner_get_gym', 'owner_update_gym', 'owner_upsert_package', 'owner_delete_package',
@@ -2081,18 +2087,22 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     'owner_decide_post', 'owner_resolve_report', 'owner_scan', 'owner_checkin', 'me', 'member_join', 'update_profile',
     'member_home', 'member_renew', 'people', 'request_send', 'request_respond', 'request_cancel', 'requests_list',
     'refkas_list', 'refka_end', 'chat_list', 'chat_send', 'block_user', 'report', 'feed', 'post_create', 'post_respect', 'post_delete',
-    ...V11_FNS];
+    ...V11_FNS, ...V13_FNS];
+  const PUBLIC_FNS = ['gym_public', 'countries_list', 'push_config'];
+  const SERVICE_FNS = ['rf_push_claim', 'rf_push_done', 'rf_push_init'];
   const fns = await sql(`select p.proname, p.oid::regprocedure::text as sig, p.prosecdef, p.proconfig, p.provolatile, p.prosrc,
-      has_function_privilege('anon', p.oid, 'execute') as anon, has_function_privilege('authenticated', p.oid, 'execute') as auth
+      has_function_privilege('anon', p.oid, 'execute') as anon, has_function_privilege('authenticated', p.oid, 'execute') as auth,
+      has_function_privilege('service_role', p.oid, 'execute') as svc
     from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname = 'public'`);
-  for (const name of ['gym_public', ...AUTH_FNS]) check(`contract RPC ${name} exists once`, fns.filter(f => f.proname === name).length === 1);
+  for (const name of [...PUBLIC_FNS, ...AUTH_FNS]) check(`contract RPC ${name} exists once`, fns.filter(f => f.proname === name).length === 1);
   for (const f of fns) {
-    const wantAnon = f.proname === 'gym_public', wantAuth = wantAnon || AUTH_FNS.includes(f.proname);
+    const wantAnon = PUBLIC_FNS.includes(f.proname), wantAuth = wantAnon || AUTH_FNS.includes(f.proname);
     check(`${f.sig}: anon execute ${wantAnon ? 'granted' : 'denied'}`, f.anon === wantAnon);
     check(`${f.sig}: authenticated execute ${wantAuth ? 'granted' : 'denied'}`, f.auth === wantAuth);
     check(`${f.sig}: security definer with search_path public, extensions, pg_temp`, f.prosecdef && (f.proconfig || []).includes('search_path=public, extensions, pg_temp'), f.proconfig);
     if (f.provolatile !== 'v') check(`${f.sig}: stable/immutable function does not write`, !/\b(insert\s+into|update\s+\w+\s+set|delete\s+from)\b/i.test(f.prosrc));
     check(`${f.sig}: no dynamic SQL`, !/\bexecute\b/i.test(f.prosrc));
+    if (SERVICE_FNS.includes(f.proname)) check(`${f.sig}: service_role execute granted`, f.svc === true);
   }
   await rejects('anon: me -> permission denied', anon('me'), '42501');
   await rejects('anon: owner_home -> permission denied', anon('owner_home'), '42501');
@@ -2106,7 +2116,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   const tables = await sql(`select c.relname, c.relrowsecurity,
       (select a.attname from pg_attribute a where a.attrelid = c.oid and a.attnum > 0 and not a.attisdropped order by a.attnum limit 1) as col
     from pg_class c join pg_namespace n on n.oid = c.relnamespace where n.nspname = 'public' and c.relkind in ('r', 'p', 'v', 'm') order by 1`);
-  check('27 public tables (14 of v1 + 9 of v1.1 + 4 of v1.2)', tables.length === 27, tables.map(t => t.relname));
+  check('33 public tables (14 of v1 + 9 of v1.1 + 4 of v1.2 + 6 of v1.3)', tables.length === 33, tables.map(t => t.relname));
   for (const t of tables) {
     check(`${t.relname}: RLS enabled`, t.relrowsecurity === true);
     for (const role of ['anon', 'authenticated']) {
@@ -2140,6 +2150,8 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   check(`no member-facing output (${memberOut.length} calls) contains another user's phone`, leaks.length === 0, leaks.slice(0, 5));
   leaks = outputs.filter(o => o.out.includes(secretA) || o.out.includes(secretB)).map(o => o.fn);
   check(`no output (${outputs.length} calls) contains a gym qr_secret`, leaks.length === 0, leaks);
+  leaks = outputs.filter(o => T13.secrets.some(x => x && o.out.includes(x))).map(o => o.fn);
+  check(`no output contains the cron token or the VAPID private key`, T13.secrets.length === 2 && leaks.length === 0, leaks);
   leaks = memberOut.filter(o => /"birth_year"/.test(o.out) && !['me', 'update_profile'].includes(o.fn)).map(o => o.fn);
   check('birth_year only in own profile outputs', leaks.length === 0, leaks);
   leaks = memberOut.filter(o => o.out.includes('bravo secret chat') && !['b1', 'b2'].includes(o.key));
@@ -2159,6 +2171,14 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   check('re-apply kept the data', Number((await one(`select count(*) as n from public.posts`)).n) === before);
   check('re-apply kept anon locked out', (await sql(`select has_table_privilege('anon', 'public.profiles', 'select') as x`))[0].x === false);
   check('gym_public still works after re-apply', (await anon('gym_public', { p_slug: 'alpha' })).id === gA.id);
+  check('re-apply keeps exactly one rf_phone, member_join and rf_member_match', (await one(`select count(*) filter (where proname = 'rf_phone') a,
+      count(*) filter (where proname = 'member_join') b, count(*) filter (where proname = 'rf_member_match') c
+      from pg_proc where pronamespace = 'public'::regnamespace`)).a === '1');
+  const cairoAfter = (await sql(`select proname from pg_proc where pronamespace = 'public'::regnamespace and prosrc like '%Africa/Cairo%'`)).map(r => r.proname);
+  check('after re-apply no function body holds a fixed zone', cairoAfter.length === 0, cairoAfter);
+  T13.deploy = deploy;
+  for (const f of T13.afterReapply) await f();
+  await require('./push-sender')(T13);
 
   await pool.end();
   console.log(`\n${total - failed}/${total} passed, ${failed} failed`);

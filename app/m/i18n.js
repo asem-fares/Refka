@@ -1,4 +1,5 @@
 // Strings (English + Egyptian Arabic), error text and small formatters. No DOM here.
+import { money as fmtMoney } from '../lib/region.js';
 export const T = {
   en: {
     back: 'Back', retry: 'Try again', loading: 'Loading…', cancel: 'Cancel', save: 'Save', close: 'Close', copy: 'Copy', copied: 'Copied', copyFail: 'Could not copy. Press and hold the text to copy it.',
@@ -16,7 +17,7 @@ export const T = {
     joinH: 'Join {g} on your phone', joinP: 'Your membership, your check-in QR and the people you train with, in the gym\'s own app.',
     joinSafe: 'Your number is never shown to other members.',
     phoneL: 'Mobile number', pinL: 'PIN (6 digits)', pinHint: 'First time here? Choose 6 digits you will remember.', pin2L: 'Type the PIN again',
-    go: 'Continue', e_phone: 'Enter your mobile number, for example 01012345678.', e_pin: 'The PIN is 6 digits.', e_pin2: 'The two PINs are not the same.',
+    go: 'Continue', e_phone: 'Enter your mobile number, for example {ex}.', e_pin: 'The PIN is 6 digits.', e_pin2: 'The two PINs are not the same.',
     noAccH: 'No account with this number and PIN', noAccP: 'If you already have an account, check the PIN and try again. First time here? Create your account with this number.',
     createAcc: 'Create my account', newAccH: 'Create your account', newAccP: 'Type your PIN once more so we know it is right.', changeNum: 'Use another number',
     aboutH: 'About you', aboutP: 'So {g} knows who you are. Other members see your name, never your number.',
@@ -154,6 +155,21 @@ export const T = {
     ckLocFailH: 'Could not find your location', ckLocFailP: 'Step closer to a window or turn on precise location, then try again.',
     ckNotStaffH: 'Not on the team list', ckNotStaffP: 'This number is not on the team list of {g}. Ask the manager to add it, or sign in with another number.',
     ckSoonH: 'You just clocked', ckSoonP: 'Wait 2 minutes before clocking again.', ckOtherNum: 'Use another number', ckFailH: 'Could not clock',
+    // v1.3 member notices: inbox, consent, notifications
+    nInbox: 'Messages', nInboxN: 'Messages, {n} new', nInboxH: 'Messages from {g}', nEmptyH: 'Nothing here yet', nEmptyP: 'Reminders about your membership from {g} will show here.',
+    nOlder: 'Show older', nNew: 'New', nFrom: 'From {g}',
+    cH: 'Stay in the loop', cP: '{g} can send you a few useful messages in this app. You choose which ones, and you can change it any time in Me.',
+    cRem: 'Reminders about my membership and payments', cRemH: 'Before it ends and when a payment is due. Never more than a few a week.',
+    cOff: 'Offers and news from {g}', cOffH: 'Only when {g} has something worth sharing.',
+    pH: 'Get them as notifications', pP: 'They show on this phone even when the app is closed. Only what you chose above.',
+    pOn: 'Turn on', pIsOn: 'Notifications are on for this phone.', pOffBtn: 'Turn off on this phone', pDone: 'Notifications are on.', pOffDone: 'Notifications are off on this phone.',
+    pDenied: 'Notifications are blocked for this app in your phone settings. Your messages still wait for you in the bell at the top.',
+    pNone: 'This browser cannot show notifications. Your messages wait for you in the bell at the top.',
+    pFail: 'Notifications could not be turned on. Try again later.',
+    pIosH: 'On iPhone, add the app to your Home Screen first', pIos3: 'Open {g} from your Home Screen and turn notifications on',
+    pIosP: 'Until then, your messages wait for you in the bell at the top.', pAndH: 'Install the app for the best notifications',
+    meNotif: 'Notifications', meNotifSub: 'Reminders, offers and this phone', nfWhat: 'What {g} may send you', nfPhone: 'This phone',
+    nfRenewedNote: 'A receipt when you renew always comes, so you know it went through.',
   },
   ar: {
     back: 'رجوع', retry: 'جرّب تاني', loading: 'بنحمّل…', cancel: 'إلغاء', save: 'احفظ', close: 'اقفل', copy: 'انسخ', copied: 'اتنسخ', copyFail: 'معرفناش ننسخ. دوس على الكلام كتير عشان تنسخه.',
@@ -170,7 +186,7 @@ export const T = {
     joinH: 'ادخل {g} من موبايلك', joinP: 'اشتراكك، وكود الدخول، والناس اللي بتتمرن معاهم، في تطبيق الجيم نفسه.',
     joinSafe: 'رقمك عمره ما بيظهر لأعضاء تانيين.',
     phoneL: 'رقم الموبايل', pinL: 'الرقم السري (6 أرقام)', pinHint: 'أول مرة؟ اختار 6 أرقام تفتكرهم.', pin2L: 'اكتب الرقم السري تاني',
-    go: 'كمّل', e_phone: 'اكتب رقم موبايلك، مثلًا 01012345678.', e_pin: 'الرقم السري 6 أرقام.', e_pin2: 'الرقمين السريين مش زي بعض.',
+    go: 'كمّل', e_phone: 'اكتب رقم موبايلك، مثلًا {ex}.', e_pin: 'الرقم السري 6 أرقام.', e_pin2: 'الرقمين السريين مش زي بعض.',
     noAccH: 'مفيش حساب بالرقم ده والرقم السري ده', noAccP: 'لو عندك حساب، راجع الرقم السري وجرّب تاني. أول مرة؟ اعمل حسابك بالرقم ده.',
     createAcc: 'اعمل حسابي', newAccH: 'اعمل حسابك', newAccP: 'اكتب الرقم السري مرة كمان عشان نتأكد إنه صح.', changeNum: 'استخدم رقم تاني',
     aboutH: 'عنك', aboutP: 'عشان {g} تعرفك. الأعضاء بيشوفوا اسمك بس، ورقمك لأ.',
@@ -297,6 +313,20 @@ export const T = {
     ckLocFailH: 'معرفناش نحدد مكانك', ckLocFailP: 'قرّب من شباك أو شغّل الموقع الدقيق، وجرّب تاني.',
     ckNotStaffH: 'مش في قايمة الفريق', ckNotStaffP: 'الرقم ده مش في قايمة فريق {g}. اطلب من المدير يضيفه، أو ادخل برقم تاني.',
     ckSoonH: 'لسه مسجّل حالًا', ckSoonP: 'استنى دقيقتين قبل ما تسجّل تاني.', ckOtherNum: 'استخدم رقم تاني', ckFailH: 'معرفناش نسجّل',
+    nInbox: 'الرسايل', nInboxN: 'الرسايل، {n} جديد', nInboxH: 'رسايل من {g}', nEmptyH: 'لسه مفيش حاجة هنا', nEmptyP: 'تذكيرات اشتراكك من {g} هتظهر هنا.',
+    nOlder: 'اعرض الأقدم', nNew: 'جديد', nFrom: 'من {g}',
+    cH: 'خليك على اطلاع', cP: '{g} ممكن تبعتلك كام رسالة مفيدة في التطبيق ده. إنت اللي بتختار، وتقدر تغيّر ده في أي وقت من صفحة أنا.',
+    cRem: 'تذكيرات عن اشتراكي ومدفوعاتي', cRemH: 'قبل ما يخلص ولما يبقى في قسط مستحق. مش أكتر من كام رسالة في الأسبوع.',
+    cOff: 'عروض وأخبار من {g}', cOffH: 'بس لما {g} يبقى عندها حاجة تستاهل.',
+    pH: 'خليها توصلك كإشعارات', pP: 'هتظهر على الموبايل حتى لو التطبيق مقفول. بس اللي اخترته فوق.',
+    pOn: 'شغّلها', pIsOn: 'الإشعارات شغالة على الموبايل ده.', pOffBtn: 'اقفلها على الموبايل ده', pDone: 'الإشعارات اشتغلت.', pOffDone: 'الإشعارات اتقفلت على الموبايل ده.',
+    pDenied: 'الإشعارات مقفولة للتطبيق ده من إعدادات الموبايل. رسايلك هتفضل مستنياك في الجرس اللي فوق.',
+    pNone: 'المتصفح ده مش بيعرض إشعارات. رسايلك هتستناك في الجرس اللي فوق.',
+    pFail: 'معرفناش نشغّل الإشعارات. جرّب تاني بعدين.',
+    pIosH: 'على الآيفون، ضيف التطبيق للشاشة الرئيسية الأول', pIos3: 'افتح {g} من الشاشة الرئيسية وشغّل الإشعارات',
+    pIosP: 'لحد ما تعمل كده، رسايلك هتستناك في الجرس اللي فوق.', pAndH: 'نزّل التطبيق عشان الإشعارات توصلك أحسن',
+    meNotif: 'الإشعارات', meNotifSub: 'التذكيرات والعروض والموبايل ده', nfWhat: 'اللي {g} ممكن تبعتهولك', nfPhone: 'الموبايل ده',
+    nfRenewedNote: 'إيصال التجديد بيوصلك دايمًا، عشان تتأكد إنه اتسجل.',
   },
 };
 
@@ -424,12 +454,7 @@ export function ago(d) {
   if (s < 7 * 86400) return t('agoD', { n: Math.floor(s / 86400) });
   return fdate(x);
 }
-export function money(n, cur3) {
-  const v = Number(n || 0).toLocaleString('en-US');
-  const c = cur3 || 'EGP';
-  if (cur === 'ar') return v + ' ' + (c === 'EGP' ? 'ج.م' : c);
-  return c + ' ' + v;
-}
+export function money(n, cur3) { return fmtMoney(n, cur3 || 'EGP', cur); }
 export function months(n) {
   n = Number(n) || 0;
   if (cur === 'ar') return n === 1 ? 'شهر' : n === 2 ? 'شهرين' : n <= 10 ? n + ' شهور' : n + ' شهر';

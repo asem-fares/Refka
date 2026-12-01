@@ -1,6 +1,7 @@
 // Refka owner console entry: session, routing, sign up / sign in (owner by email, staff by phone + PIN), password reset.
 import { t, lang, applyLang } from './i18n.js';
-import { h, fill, run, field, friendly, logoMark, latinDigits, toast, icon } from './ui.js';
+import { h, fill, run, field, friendly, logoMark, latinDigits, toast, icon, phoneBox } from './ui.js';
+import { guessCountry, phoneExample } from '../../lib/region.js';
 import { S, loadGym, loadStaff, canManage, can, deskLink, mem } from './state.js';
 import { go, render, route, setRenderer } from './nav.js';
 import { frame, langButton, tabAllowed } from './shell.js';
@@ -10,6 +11,7 @@ import { membersScreen, addMembersScreen, importScreen } from './members.js';
 import { reportsScreen } from './reports.js';
 import { moneyScreen } from './money.js';
 import { staffScreen, staffEditScreen } from './staff.js';
+import { messagesScreen, regionScreen } from './messages.js';
 
 const rf = window.rf;
 const app = () => document.getElementById('app');
@@ -34,11 +36,13 @@ function authScreen(mode) {
   const name = h('input', { class: 'input', dir: 'auto', autocomplete: 'name', maxlength: 60, name: 'name' });
   const email = h('input', { class: 'input ltr', dir: 'ltr', type: 'email', inputmode: 'email', autocomplete: 'email', autocapitalize: 'none', spellcheck: 'false', maxlength: 120, name: 'email', placeholder: 'name@gmail.com' });
   const { pw, wrap } = pwInput('password', up ? 'new-password' : 'current-password');
-  const phone = h('input', { class: 'input ltr', dir: 'ltr', type: 'tel', inputmode: 'tel', autocomplete: 'tel', maxlength: 20, name: 'phone', placeholder: '01012345678' });
+  // No gym yet at sign in: the country this device used last, else the one its time zone is in.
+  const cc = (() => { try { if (localStorage.getItem('rf_country')) return rf.country(); } catch (e) { /* private mode */ } return guessCountry(); })();
+  const pb = phoneBox({ name: 'phone', autocomplete: 'tel' }, cc), phone = pb.input;
   const pin = h('input', { class: 'input ltr', dir: 'ltr', type: 'password', inputmode: 'numeric', autocomplete: 'current-password', maxlength: 6, name: 'pin', placeholder: '••••••' });
   const fN = field(t('au_name'), name), fE = field(t('au_email'), email);
   const fP = field(t('au_pw'), pw, { wrap, hint: up ? t('au_pw_h') : null });
-  const fPh = field(t('au_phone'), phone), fPin = field(t('au_pin'), pin, { hint: t('au_pin_h') });
+  const fPh = field(t('au_phone'), phone, { wrap: pb.wrap }), fPin = field(t('au_pin'), pin, { hint: t('au_pin_h') });
   const err = h('div', { class: 'err', role: 'alert' }), info = h('div', { class: 'notice ok', hidden: true, role: 'status' });
   const btn = h('button', { type: 'submit', class: 'btn primary full', 'data-act': 'auth' }, t(up ? 'au_up_btn' : 'au_in_btn'));
   const form = h('form', { class: 'list', novalidate: true }, up ? fN : null, staff ? [fPh, fPin] : [fE, fP], err, info, btn);
@@ -48,10 +52,10 @@ function authScreen(mode) {
       let bad = false;
       if (staff) {
         const p = latinDigits(phone.value), k = latinDigits(pin.value).trim();
-        if (!rf.validPhone || !rf.validPhone(p)) { fPh.setErr(t('e_phone')); bad = true; }
+        if (!rf.validPhone(p, cc)) { fPh.setErr(t('e_phone', { ex: phoneExample(cc) })); bad = true; }
         if (!/^\d{6}$/.test(k)) { fPin.setErr(t('e_pin')); bad = true; }
         if (bad) throw friendly(t('e_fix'));
-        const d = await rf.memberSignIn(p, k).catch(e => { throw e && e.code === 'bad_login' ? friendly(t('err_bad_pin')) : e; });
+        const d = await rf.memberSignIn(p, k, cc).catch(e => { throw e && e.code === 'bad_login' ? friendly(t('err_bad_pin')) : e; });
         return d && d.session ? d.session : await rf.session();
       }
       const em = email.value.trim().toLowerCase();
@@ -185,7 +189,9 @@ function view() {
     case 'scan': return scanScreen();
     case 'settings':
       if (b === 'desk') return deskScreen();
+      if (b === 'messages') return can('settings') || can('members') || can('money') ? messagesScreen() : noPermScreen();
       if (b && !can('settings')) return noPermScreen();
+      if (b === 'region') return regionScreen();
       if (b === 'location') return locationScreen();
       return b ? settingsEdit(b) : settingsScreen();
     case 'home': return homeScreen();
