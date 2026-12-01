@@ -25,7 +25,10 @@ async function kit(browser, lang, L, viewport, extra) {
   const log = m => console.log(`[${lang} ${viewport.width}] ${m}`);
   const ctx = await browser.newContext(Object.assign({ viewport, locale: lang === 'ar' ? 'ar-EG' : 'en-US', permissions: ['clipboard-read', 'clipboard-write'] }, extra || {}));
   const origin = new URL(BASE).origin, foreign = [];
-  await ctx.route('**/*', r => { const u = new URL(r.request().url()); if (u.origin !== origin && !/^(data|blob):/.test(u.protocol)) { foreign.push(u.href); return r.abort(); } return r.fallback(); });
+  const API = 'http://localhost:54321';   // app/config.js on localhost; another server (RF_BASE) gets these calls too
+  await ctx.route('**/*', r => { const u = new URL(r.request().url());
+    if (!MOCK && u.origin === API && origin !== API) return r.continue({ url: u.href.replace(API, origin) });
+    if (u.origin !== origin && !/^(data|blob):/.test(u.protocol)) { foreign.push(u.href); return r.abort(); } return r.fallback(); });
   if (MOCK) await ctx.route('**/app/lib/api.js', r => r.fulfill({ contentType: 'application/javascript', body: fs.readFileSync(path.join(__dirname, 'mock-api.js'), 'utf8') }));
   const page = await ctx.newPage();
   const problems = []; let allowHttp = false; const known = new Set(Object.values(L));
@@ -749,6 +752,8 @@ async function runV13(browser, lang) {
     await page.evaluate(p => { const db = window.rf._mock.db(); const m = db.members.find(x => x.phone === '+2' + p); m.user_id = 'u-app-' + p; window.rf._mock.save(); }, ph(1));
   } else {
     const c2 = await browser.newContext(); const p2 = await c2.newPage();
+    const api = 'http://localhost:54321', o = new URL(BASE).origin;
+    if (o !== api) await c2.route(api + '/**', r => r.continue({ url: r.request().url().replace(api, o) }));
     await p2.goto(BASE + '/app/?g=' + G.slug); await p2.waitForFunction(() => window.rf);
     await p2.evaluate(async ([phone, slug, name]) => { await window.rf.memberSignUp(phone, '123456', 'EG'); await window.rf.rpc('member_join', { p_slug: slug, p_name: name, p_gender: 'f', p_birth_year: 1995 }); }, [ph(1), G.slug, L.m1]);
     await c2.close();
