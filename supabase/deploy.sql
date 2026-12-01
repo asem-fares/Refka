@@ -7832,7 +7832,7 @@ begin
            'phone', m.phone, 'gender', m.gender, 'package', p.name, 'category', p.category, 'starts', m.starts, 'ends', m.ends,
            'status', rf_mstate(m, v_day), 'joined', m.user_id is not null, 'visits_left', m.visits_left,
            'balance_due', m.balance_due,
-           'last_checkin', (select max(c.at) from checkins c where c.gym_id = m.gym_id and c.membership_id = m.id))
+           'last_checkin', m.last_checkin_at)
            order by m.member_no), '[]'::jsonb)
   into v_rows
   from memberships m left join packages p on p.id = m.package_id
@@ -8148,8 +8148,7 @@ begin
   v_limit := coalesce((f ->> 'limit')::int, 300);
   v_offset := coalesce((f ->> 'offset')::int, 0);
   with base as (
-    select m as mr, m.id, m.name, m.ends, m.member_no, m.status, m.gender, m.balance_due,
-           (select max(c.at) from checkins c where c.gym_id = m.gym_id and c.membership_id = m.id) as last_at
+    select m as mr, m.id, m.name, m.ends, m.member_no, m.status, m.gender, m.balance_due, m.last_checkin_at as last_at
     from memberships m
     where m.gym_id = g.id and rf_member_q(m, v_q, v_digits, v_no) and rf_member_match(m, f, v_day, g.timezone)
   ), hit as (
@@ -8267,14 +8266,16 @@ begin
              'renewal', count(*) filter (where x.k = 'renewal'), 'amount', coalesce(sum(x.amount), 0),
              'discount', coalesce(sum(x.discount), 0))
     into v_rows, v_tot from (
+      with firsts as (
+        select distinct on (o.membership_id) o.id from money o
+        where o.gym_id = g.id and o.category = 'membership' and o.payment_id is not null and o.membership_id is not null
+        order by o.membership_id, o.at, o.id)
       select mo.at, mo.amount, mo.discount,
-             case when not exists (select 1 from money o where o.membership_id = mo.membership_id and o.category = 'membership'
-                                   and o.payment_id is not null and (o.at, o.id) < (mo.at, mo.id)) then 'new' else 'renewal' end as k,
+             case when mo.id in (select id from firsts) then 'new' else 'renewal' end as k,
              jsonb_build_object('at', mo.at, 'membership_id', m.id, 'member_no', m.member_no, 'name', m.name, 'phone', m.phone,
                'package', (select p.name from payments pay join packages p on p.id = pay.package_id where pay.id = mo.payment_id),
                'amount', mo.amount, 'discount', mo.discount, 'method', mo.method,
-               'kind', case when not exists (select 1 from money o where o.membership_id = mo.membership_id and o.category = 'membership'
-                                   and o.payment_id is not null and (o.at, o.id) < (mo.at, mo.id)) then 'new' else 'renewal' end,
+               'kind', case when mo.id in (select id from firsts) then 'new' else 'renewal' end,
                'by', coalesce((select s.name from staff s where s.id = mo.staff_id), 'owner')) as j
       from money mo join memberships m on m.id = mo.membership_id
       where mo.gym_id = g.id and mo.dir = 'in' and mo.category = 'membership' and mo.payment_id is not null
@@ -8336,13 +8337,13 @@ begin
     -- active (not expired, not frozen) members whose last check-in is 14+ days ago, or who never came
     select coalesce(jsonb_agg(x.j order by x.last_at nulls first, x.name), '[]'::jsonb), jsonb_build_object('count', count(*))
     into v_rows, v_tot from (
-      select m.name, l.last_at, jsonb_build_object('membership_id', m.id, 'member_no', m.member_no, 'name', m.name,
+      select m.name, m.last_checkin_at as last_at, jsonb_build_object('membership_id', m.id, 'member_no', m.member_no, 'name', m.name,
                'phone', m.phone, 'package', (select p.name from packages p where p.id = m.package_id), 'ends', m.ends,
-               'last_checkin', l.last_at, 'days_since', case when l.last_at is null then null else v_day - rf_local_day(g.timezone, l.last_at) end) as j
+               'last_checkin', m.last_checkin_at, 'days_since', case when m.last_checkin_at is null then null
+                 else v_day - rf_local_day(g.timezone, m.last_checkin_at) end) as j
       from memberships m
-      cross join lateral (select max(c.at) last_at from checkins c where c.gym_id = m.gym_id and c.membership_id = m.id) l
       where m.gym_id = g.id and m.status in ('listed', 'active') and rf_mstate(m, v_day) = 'active'
-        and (l.last_at is null or rf_local_day(g.timezone, l.last_at) <= v_day - 14)) x;
+        and (m.last_checkin_at is null or m.last_checkin_at < rf_tz_start(g.timezone, v_day - 13))) x;
     return jsonb_build_object('kind', p_kind, 'from', null, 'to', null, 'rows', v_rows, 'totals', v_tot);
 
   else -- guests
@@ -9238,10 +9239,11 @@ begin
   if not coalesce(p_offer, false) then v_p := v_p - 'offer'; end if;
   v_body := rf_notice_render(p_kind, v_lang, v_p);
   insert into notices (id, gym_id, membership_id, user_id, kind, cycle, params, title, body, lang, offer, url, status,
-                       due_at, test, note)
+                       due_at, test, note, sent_at)
   values (v_id, g.id, m.id, m.user_id, p_kind, p_cycle, v_p, rf_notice_title(g, v_lang), v_body, v_lang,
           coalesce(p_offer, false) and coalesce(v_p ->> 'offer', '') <> '',
-          '/app/?g=' || g.slug || '#n=' || v_id, p_status, p_due, coalesce(p_test, false), p_note)
+          '/app/?g=' || g.slug || '#n=' || v_id, p_status, p_due, coalesce(p_test, false), p_note,
+          case when p_status in ('sent', 'failed') then p_due end)
   on conflict (membership_id, kind, cycle) do nothing;
   if not found then return null; end if;
   return v_id;
@@ -9345,7 +9347,7 @@ begin
 
   -- 2. candidates due in (now - 24 h, now + 15 min], newest rules first per member
   for r in
-    with gc as (
+    with gc as materialized (
       select g.id as gid, g.timezone as tz, rf_notice_cfg(g.settings) as c, (v_now at time zone g.timezone)::date as today
       from gyms g where g.status = 'live'
     ), gon as (
@@ -10513,6 +10515,98 @@ begin
   from memberships m
   where m.gym_id = g.id and m.status in ('listed', 'active') and (m.ends is null or m.ends >= v_day);
   return jsonb_build_object('from', p_from, 'to', p_to, 'kinds', v_kinds, 'totals', v_tot, 'reach', v_reach);
+end $$;
+
+-- ==================================================================== 0020_v13_perf.sql
+-- Refka v1.3, part 3: performance pass (measured with dev/seed-scale.js + dev/bench.js, results in supabase/PERF.md).
+-- Indexes for every foreign key used in joins or cascades that had none, partial indexes for the hot filters, and
+-- rewrites of the per-row lookups that dominated the slow calls. Re-runnable.
+
+-- ---------------------------------------------------------------- foreign keys without an index
+create index if not exists money_membership_ix on public.money(membership_id, at) where membership_id is not null;
+create index if not exists money_staff_ix on public.money(staff_id) where staff_id is not null;
+create index if not exists money_pt_sub_ix on public.money(pt_sub_id) where pt_sub_id is not null;
+create index if not exists money_installment_ix on public.money(installment_id) where installment_id is not null;
+create index if not exists payments_membership_ix on public.payments(membership_id, created_at);
+create index if not exists payments_package_ix on public.payments(package_id);
+create index if not exists payments_decided_by_ix on public.payments(decided_by) where decided_by is not null;
+create index if not exists memberships_package_ix on public.memberships(package_id) where package_id is not null;
+create index if not exists pt_subs_package_ix on public.pt_subs(package_id);
+create index if not exists installments_pt_sub_ix on public.installments(pt_sub_id) where pt_sub_id is not null;
+create index if not exists installments_paid_money_ix on public.installments(paid_money_id) where paid_money_id is not null;
+create index if not exists guest_visits_membership_ix on public.guest_visits(membership_id, at);
+create index if not exists gym_staff_user_ix on public.gym_staff(user_id);
+create index if not exists post_respects_user_ix on public.post_respects(user_id);
+create index if not exists reports_by_user_ix on public.reports(by_user, at);
+create index if not exists reports_about_user_ix on public.reports(about_user) where about_user is not null;
+create index if not exists reports_about_post_ix on public.reports(about_post) where about_post is not null;
+create index if not exists workouts_gym_ix on public.workouts(gym_id);
+create index if not exists workouts_by_staff_ix on public.workouts(by_staff_id) where by_staff_id is not null;
+create index if not exists workouts_logged_by_ix on public.workouts(logged_by_user) where logged_by_user is not null;
+create index if not exists trainer_links_gym_ix on public.trainer_links(gym_id);
+create index if not exists day_closes_staff_ix on public.day_closes(staff_id) where staff_id is not null;
+create index if not exists consent_log_user_ix on public.consent_log(user_id) where user_id is not null;
+
+-- ---------------------------------------------------------------- hot filters
+-- "last visit" sort / inactive report / miss_you read memberships.last_checkin_at (kept by a trigger since 0017)
+create index if not exists memberships_gym_last_ix on public.memberships(gym_id, last_checkin_at);
+-- the notice engine scans joined, active memberships only
+create index if not exists memberships_app_active_ix on public.memberships(gym_id) where user_id is not null and status = 'active';
+
+-- ---------------------------------------------------------------- rewrites
+-- member row: last check-in from the membership instead of a max() over check-ins per row
+create or replace function public.rf_member_row(m public.memberships, p_day date) returns jsonb
+language sql stable security definer set search_path = public, extensions, pg_temp as $$
+  select jsonb_build_object('id', m.id, 'member_no', m.member_no, 'card_code', m.card_code, 'name', m.name, 'phone', m.phone,
+    'gender', m.gender, 'birth_year', m.birth_year, 'status', m.status, 'state', public.rf_mstate(m, p_day),
+    'package', public.rf_pkg_brief(m.package_id), 'starts', m.starts, 'ends', m.ends, 'joined', m.user_id is not null,
+    'visits_left', m.visits_left, 'guest_passes_left', m.guest_passes_left, 'extras_left', m.extras_left,
+    'balance_due', m.balance_due, 'frozen_from', m.frozen_from, 'frozen_until', m.frozen_until,
+    'freeze_days_left', m.freeze_days_left, 'has_photo', m.photo is not null, 'notes', m.notes,
+    'claimed_name', case when m.status = 'pending' then (select p.name from public.profiles p where p.user_id = m.user_id) end,
+    'last_checkin', m.last_checkin_at)
+$$;
+
+-- THE visibility rule (same result as 0006): the gym's day, zone and settings are read once, and the active / social
+-- checks use the profiles already loaded instead of calling rf_active / rf_social (four extra lookups per pair).
+create or replace function public.can_see(viewer uuid, target uuid, gym uuid, p_known boolean default false)
+returns boolean
+language plpgsql stable security definer set search_path = public, extensions, pg_temp as $$
+declare
+  pv profiles; pt profiles; mv memberships; mt memberships;
+  v_settings jsonb; v_tz text; v_day date; v_year int;
+begin
+  if viewer is null or target is null or gym is null then return false; end if;
+  if viewer = target then return true; end if;
+  if exists (select 1 from blocks b
+             where (b.blocker = viewer and b.blocked = target) or (b.blocker = target and b.blocked = viewer)) then
+    return false;
+  end if;
+  select * into pv from profiles where user_id = viewer;
+  if not found then return false; end if;
+  select * into pt from profiles where user_id = target;
+  if not found then return false; end if;
+  if pt.vis = 'none' and not coalesce(p_known, false) then return false; end if;
+  select settings, timezone into v_settings, v_tz from gyms where id = gym;
+  if not found then return false; end if;
+  v_day := (now() at time zone v_tz)::date;
+  v_year := extract(year from v_day)::int;
+  select * into mv from memberships where gym_id = gym and user_id = viewer;
+  if not found or mv.status <> 'active' or (mv.ends is not null and mv.ends < v_day - 7) or mv.gender is null
+     or coalesce(mv.birth_year, pv.birth_year) is null or v_year - coalesce(mv.birth_year, pv.birth_year) < 18 then
+    return false;
+  end if;
+  select * into mt from memberships where gym_id = gym and user_id = target;
+  if not found or mt.status <> 'active' or (mt.ends is not null and mt.ends < v_day - 7) or mt.gender is null
+     or coalesce(mt.birth_year, pt.birth_year) is null or v_year - coalesce(mt.birth_year, pt.birth_year) < 18 then
+    return false;
+  end if;
+  if mv.gender = mt.gender then return true; end if;
+  if not coalesce((v_settings ->> 'cross') = 'true', false) then return false; end if;
+  if coalesce(p_known, false) then
+    return pv.vis <> 'gender' and pt.vis <> 'gender';
+  end if;
+  return pv.vis = 'all' and pt.vis = 'all';
 end $$;
 
 -- ==================================================================== 0021_v13_cron_grants.sql

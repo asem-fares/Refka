@@ -161,10 +161,11 @@ begin
   if not coalesce(p_offer, false) then v_p := v_p - 'offer'; end if;
   v_body := rf_notice_render(p_kind, v_lang, v_p);
   insert into notices (id, gym_id, membership_id, user_id, kind, cycle, params, title, body, lang, offer, url, status,
-                       due_at, test, note)
+                       due_at, test, note, sent_at)
   values (v_id, g.id, m.id, m.user_id, p_kind, p_cycle, v_p, rf_notice_title(g, v_lang), v_body, v_lang,
           coalesce(p_offer, false) and coalesce(v_p ->> 'offer', '') <> '',
-          '/app/?g=' || g.slug || '#n=' || v_id, p_status, p_due, coalesce(p_test, false), p_note)
+          '/app/?g=' || g.slug || '#n=' || v_id, p_status, p_due, coalesce(p_test, false), p_note,
+          case when p_status in ('sent', 'failed') then p_due end)
   on conflict (membership_id, kind, cycle) do nothing;
   if not found then return null; end if;
   return v_id;
@@ -268,7 +269,7 @@ begin
 
   -- 2. candidates due in (now - 24 h, now + 15 min], newest rules first per member
   for r in
-    with gc as (
+    with gc as materialized (
       select g.id as gid, g.timezone as tz, rf_notice_cfg(g.settings) as c, (v_now at time zone g.timezone)::date as today
       from gyms g where g.status = 'live'
     ), gon as (

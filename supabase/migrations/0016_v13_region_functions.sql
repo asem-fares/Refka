@@ -493,7 +493,7 @@ begin
            'phone', m.phone, 'gender', m.gender, 'package', p.name, 'category', p.category, 'starts', m.starts, 'ends', m.ends,
            'status', rf_mstate(m, v_day), 'joined', m.user_id is not null, 'visits_left', m.visits_left,
            'balance_due', m.balance_due,
-           'last_checkin', (select max(c.at) from checkins c where c.gym_id = m.gym_id and c.membership_id = m.id))
+           'last_checkin', m.last_checkin_at)
            order by m.member_no), '[]'::jsonb)
   into v_rows
   from memberships m left join packages p on p.id = m.package_id
@@ -809,8 +809,7 @@ begin
   v_limit := coalesce((f ->> 'limit')::int, 300);
   v_offset := coalesce((f ->> 'offset')::int, 0);
   with base as (
-    select m as mr, m.id, m.name, m.ends, m.member_no, m.status, m.gender, m.balance_due,
-           (select max(c.at) from checkins c where c.gym_id = m.gym_id and c.membership_id = m.id) as last_at
+    select m as mr, m.id, m.name, m.ends, m.member_no, m.status, m.gender, m.balance_due, m.last_checkin_at as last_at
     from memberships m
     where m.gym_id = g.id and rf_member_q(m, v_q, v_digits, v_no) and rf_member_match(m, f, v_day, g.timezone)
   ), hit as (
@@ -928,14 +927,16 @@ begin
              'renewal', count(*) filter (where x.k = 'renewal'), 'amount', coalesce(sum(x.amount), 0),
              'discount', coalesce(sum(x.discount), 0))
     into v_rows, v_tot from (
+      with firsts as (
+        select distinct on (o.membership_id) o.id from money o
+        where o.gym_id = g.id and o.category = 'membership' and o.payment_id is not null and o.membership_id is not null
+        order by o.membership_id, o.at, o.id)
       select mo.at, mo.amount, mo.discount,
-             case when not exists (select 1 from money o where o.membership_id = mo.membership_id and o.category = 'membership'
-                                   and o.payment_id is not null and (o.at, o.id) < (mo.at, mo.id)) then 'new' else 'renewal' end as k,
+             case when mo.id in (select id from firsts) then 'new' else 'renewal' end as k,
              jsonb_build_object('at', mo.at, 'membership_id', m.id, 'member_no', m.member_no, 'name', m.name, 'phone', m.phone,
                'package', (select p.name from payments pay join packages p on p.id = pay.package_id where pay.id = mo.payment_id),
                'amount', mo.amount, 'discount', mo.discount, 'method', mo.method,
-               'kind', case when not exists (select 1 from money o where o.membership_id = mo.membership_id and o.category = 'membership'
-                                   and o.payment_id is not null and (o.at, o.id) < (mo.at, mo.id)) then 'new' else 'renewal' end,
+               'kind', case when mo.id in (select id from firsts) then 'new' else 'renewal' end,
                'by', coalesce((select s.name from staff s where s.id = mo.staff_id), 'owner')) as j
       from money mo join memberships m on m.id = mo.membership_id
       where mo.gym_id = g.id and mo.dir = 'in' and mo.category = 'membership' and mo.payment_id is not null
@@ -997,13 +998,13 @@ begin
     -- active (not expired, not frozen) members whose last check-in is 14+ days ago, or who never came
     select coalesce(jsonb_agg(x.j order by x.last_at nulls first, x.name), '[]'::jsonb), jsonb_build_object('count', count(*))
     into v_rows, v_tot from (
-      select m.name, l.last_at, jsonb_build_object('membership_id', m.id, 'member_no', m.member_no, 'name', m.name,
+      select m.name, m.last_checkin_at as last_at, jsonb_build_object('membership_id', m.id, 'member_no', m.member_no, 'name', m.name,
                'phone', m.phone, 'package', (select p.name from packages p where p.id = m.package_id), 'ends', m.ends,
-               'last_checkin', l.last_at, 'days_since', case when l.last_at is null then null else v_day - rf_local_day(g.timezone, l.last_at) end) as j
+               'last_checkin', m.last_checkin_at, 'days_since', case when m.last_checkin_at is null then null
+                 else v_day - rf_local_day(g.timezone, m.last_checkin_at) end) as j
       from memberships m
-      cross join lateral (select max(c.at) last_at from checkins c where c.gym_id = m.gym_id and c.membership_id = m.id) l
       where m.gym_id = g.id and m.status in ('listed', 'active') and rf_mstate(m, v_day) = 'active'
-        and (l.last_at is null or rf_local_day(g.timezone, l.last_at) <= v_day - 14)) x;
+        and (m.last_checkin_at is null or m.last_checkin_at < rf_tz_start(g.timezone, v_day - 13))) x;
     return jsonb_build_object('kind', p_kind, 'from', null, 'to', null, 'rows', v_rows, 'totals', v_tot);
 
   else -- guests
