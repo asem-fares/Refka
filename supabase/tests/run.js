@@ -2178,6 +2178,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   check('after re-apply no function body holds a fixed zone', cairoAfter.length === 0, cairoAfter);
   T13.deploy = deploy;
   for (const f of T13.afterReapply) await f();
+  await require('./push-sender')(T13);
 
   await pool.end();
   console.log(`\n${total - failed}/${total} passed, ${failed} failed`);
