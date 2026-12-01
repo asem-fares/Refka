@@ -358,7 +358,9 @@ async function runV11(browser, lang, viewport) {
   await page.waitForSelector('#closes [data-close="short"]');
   must((await page.getAttribute('#closes [data-diff]', 'data-diff')) === '-20', 'day close difference should be -20');
   await check('money-today');
-  await page.click('[data-range="month"]'); await page.waitForSelector('#money-chart svg rect.bar-in'); await check('money-month');
+  // the month so far is one day on the 1st (gym time): no day chart then, only the totals
+  const firstOfMonth = new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Cairo' }).format(new Date()).endsWith('-01');
+  await page.click('[data-range="month"]'); await page.waitForSelector(firstOfMonth ? '[data-range="month"].on, [data-range="month"][aria-checked="true"], #money-totals' : '#money-chart svg rect.bar-in'); await check('money-month');
   await page.click('[data-range="custom"]'); await page.waitForSelector('[data-act="range-apply"]');
   await page.click('[data-act="range-apply"]'); await page.waitForSelector('#money-totals'); await check('money-custom');
   log('money ok');

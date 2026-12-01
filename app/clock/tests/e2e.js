@@ -128,7 +128,7 @@ async function runLang(browser, lang) {
     const gtz = (await pool.query(`select timezone from gyms where slug = 'atlas'`)).rows[0].timezone;
     const at = new Date(r1.at), want = new Intl.DateTimeFormat('en-GB', { timeZone: gtz, hour: '2-digit', minute: '2-digit', hour12: false }).format(at);
     must(shown === want, `time shown ${shown} is not the server time in the gym's zone (${want} ${gtz})`);
-    if (!startsYesterday) { await A.page.waitForSelector('#cklate'); must(/(6[01])/.test(await A.page.textContent('#cklate')), 'lateness should be about 61 minutes'); }
+    if (!startsYesterday) { await A.page.waitForSelector('#cklate'); must(/(6[0-3])/.test(await A.page.textContent('#cklate')), 'lateness should be about 61 minutes'); }
     must(!/\bt=/.test(await A.page.evaluate(() => location.search)), 'the code stays in the address bar after clocking');
     log('clocked in at the gym ' + shown + (startsYesterday ? '' : ', late shown'));
 

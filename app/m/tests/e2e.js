@@ -148,19 +148,22 @@ function makeRun(browser, lang) {
 // runs end to end without a push server. window.__push records what the page did.
 const PUSH_STUB = () => {
   window.__push = { asked: 0, subscribed: 0, unsubscribed: 0, key: null };
-  let perm = 'default', sub = null;
+  // permission and subscription live on the "device" (localStorage), so they survive reloads like the real ones
+  const LS = { get: k => { try { return localStorage.getItem(k); } catch (e) { return null; } }, set: (k, v) => { try { if (v == null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch (e) { /* ignore */ } } };
+  let perm = LS.get('__push_perm') || 'default', sub = null;
   try {
     Object.defineProperty(Notification, 'permission', { get: () => perm, configurable: true });
-    Notification.requestPermission = async () => { window.__push.asked++; perm = 'granted'; return perm; };
+    Notification.requestPermission = async () => { window.__push.asked++; perm = 'granted'; LS.set('__push_perm', perm); return perm; };
   } catch (e) { /* no Notification */ }
-  const mk = key => ({
-    endpoint: 'https://push.example.test/send/' + Math.random().toString(36).slice(2), options: { applicationServerKey: key },
+  const mk = (key, ep) => ({
+    endpoint: ep || 'https://push.example.test/send/' + Math.random().toString(36).slice(2), options: { applicationServerKey: key },
     toJSON() { return { endpoint: this.endpoint, keys: { p256dh: 'BPd8zLjmA0aE7oCMd8Zc2gk3pL0kT5yQ0rNcXbZ1eQ5zR2c3', auth: 'k3Fz8nV0qA1bC2dE3fG4hw' } }; },
-    unsubscribe: async () => { window.__push.unsubscribed++; sub = null; return true; },
+    unsubscribe: async () => { window.__push.unsubscribed++; sub = null; LS.set('__push_ep', null); return true; },
   });
+  if (LS.get('__push_ep')) sub = mk(null, LS.get('__push_ep'));
   const pm = {
     getSubscription: async () => sub,
-    subscribe: async o => { window.__push.subscribed++; window.__push.key = o && o.applicationServerKey ? o.applicationServerKey.length : 0; sub = mk(o.applicationServerKey); return sub; },
+    subscribe: async o => { window.__push.subscribed++; window.__push.key = o && o.applicationServerKey ? o.applicationServerKey.length : 0; sub = mk(o.applicationServerKey); LS.set('__push_ep', sub.endpoint); return sub; },
     permissionState: async () => (perm === 'granted' ? 'granted' : 'prompt'),
   };
   try { Object.defineProperty(ServiceWorkerRegistration.prototype, 'pushManager', { get: () => pm, configurable: true }); } catch (e) { /* ignore */ }

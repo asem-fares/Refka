@@ -599,7 +599,7 @@ async function runNY(browser) {
     const nyNow = Date.now(), fmt = t => new Intl.DateTimeFormat('en-GB', { hour: 'numeric', minute: '2-digit', timeZone: 'America/New_York' }).format(new Date(t));
     must([fmt(nyNow), fmt(nyNow - 60000), fmt(nyNow - 120000)].some(x => head.includes(x)), `repeat check-in time is not New York's: "${head}" (now ${fmt(nyNow)})`);
     const tokyo = new Intl.DateTimeFormat('en-GB', { hour: 'numeric', minute: '2-digit', timeZone: 'Asia/Tokyo' }).format(new Date(nyNow));
-    must(!head.includes(tokyo), 'repeat check-in shows the computer clock (Tokyo)');
+    must(tokyo === fmt(nyNow) || !new RegExp('(^|[^0-9])' + tokyo + '($|[^0-9])').test(head), 'repeat check-in shows the computer clock (Tokyo)');
     log('6 digit code accepted with the New York key; repeat check-in at ' + head.replace(/.*at /, '') + ' New York time');
     // a member not in the app is marked so reception can suggest it
     await page.fill('#scan', String(F.m.X.no)); await page.press('#scan', 'Enter');
