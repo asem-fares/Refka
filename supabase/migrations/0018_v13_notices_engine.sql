@@ -114,6 +114,8 @@ begin
   if p_lang = 'ar' and p_kind = 'visits_low' then
     v_n := coalesce((p ->> 'n')::int, 0);
     t := replace(t, '{n} حصص', case when v_n = 1 then 'حصة واحدة' when v_n = 2 then 'حصتين' else v_n::text || ' حصص' end);
+  elsif p_kind = 'visits_low' and coalesce(p ->> 'n', '') = '1' then
+    t := replace(t, '{n} sessions', '1 session');
   end if;
   t := replace(t, '{name}', coalesce(p ->> 'name', ''));
   t := replace(t, '{gym}', coalesce(case when p_lang = 'ar' then coalesce(nullif(p ->> 'gym_ar', ''), p ->> 'gym') else p ->> 'gym' end, ''));
@@ -412,9 +414,12 @@ begin
     if coalesce(p_token, '') !~ '^[A-Za-z0-9_-]{32,128}$' then raise exception 'bad_input'; end if;
     insert into rf_internal (key, value) values ('cron_token', p_token) on conflict (key) do nothing;
   end if;
-  if coalesce(p_vapid_public, '') ~ '^[A-Za-z0-9_-]{40,200}$' and coalesce(p_vapid_private, '') ~ '^[A-Za-z0-9_-]{20,200}$' then
-    insert into rf_internal (key, value) values ('vapid_public', p_vapid_public) on conflict (key) do nothing;
-    insert into rf_internal (key, value) values ('vapid_private', p_vapid_private) on conflict (key) do nothing;
+  -- a key pair is stored only as a pair: a public key without its private key (e.g. written by a test) is replaced
+  if coalesce(p_vapid_public, '') ~ '^[A-Za-z0-9_-]{40,200}$' and coalesce(p_vapid_private, '') ~ '^[A-Za-z0-9_-]{20,200}$'
+     and not exists (select 1 from rf_internal where key = 'vapid_private') then
+    insert into rf_internal (key, value) values ('vapid_public', p_vapid_public)
+    on conflict (key) do update set value = excluded.value;
+    insert into rf_internal (key, value) values ('vapid_private', p_vapid_private);
   end if;
   return jsonb_build_object('ok', true, 'vapid_public', (select value from rf_internal where key = 'vapid_public'));
 end $$;

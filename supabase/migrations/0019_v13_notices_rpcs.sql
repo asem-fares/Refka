@@ -158,7 +158,7 @@ language sql stable security definer set search_path = public, extensions, pg_te
                    'body', public.rf_notice_render(k, 'en', x.p || jsonb_build_object('name', 'Ahmed')))))
   from unnest(public.rf_notice_kinds()) k,
        lateral (select jsonb_build_object('gym', g.name, 'gym_ar', g.name_ar, 'currency', g.currency,
-                  'day', public.rf_today(g.id) + 3, 'date', public.rf_today(g.id) + 30, 'n', 2, 'amount', 500,
+                  'day', public.rf_today(g.id) + coalesce((c -> 'renew_soon' ->> 'days')::int, 3), 'date', public.rf_today(g.id) + 30, 'n', 2, 'amount', 500,
                   'offer', case when k in ('winback', 'last') then c -> k ->> 'offer' end) as p) x
 $$;
 
@@ -169,11 +169,12 @@ language sql stable security definer set search_path = public, extensions, pg_te
     'kinds', to_jsonb(public.rf_notice_kinds()), 'offer_max', 120)
 $$;
 
+-- readable with perm settings, members or money (the page shows the report too); changing needs settings
 create or replace function public.owner_notices_get(p_gym text default null) returns jsonb
 language plpgsql stable security definer set search_path = public, extensions, pg_temp as $$
 declare g gyms;
 begin
-  g := rf_gym_for(p_gym, 'settings');
+  g := rf_gym_for(p_gym, 'settings,members,money');
   return rf_notices_out(g);
 end $$;
 

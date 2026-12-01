@@ -112,12 +112,17 @@ end $$;
 create or replace function public.rf_checkin_last_trg() returns trigger
 language plpgsql security definer set search_path = public, extensions, pg_temp as $$
 begin
-  update memberships set last_checkin_at = new.at
-  where id = new.membership_id and (last_checkin_at is null or last_checkin_at < new.at);
+  if tg_op = 'INSERT' then
+    update memberships set last_checkin_at = new.at
+    where id = new.membership_id and (last_checkin_at is null or last_checkin_at < new.at);
+  else
+    update memberships set last_checkin_at = (select max(c.at) from checkins c where c.membership_id = old.membership_id)
+    where id = old.membership_id and last_checkin_at is not distinct from old.at;
+  end if;
   return null;
 end $$;
 drop trigger if exists rf_checkin_last on public.checkins;
-create trigger rf_checkin_last after insert on public.checkins for each row execute function public.rf_checkin_last_trg();
+create trigger rf_checkin_last after insert or delete on public.checkins for each row execute function public.rf_checkin_last_trg();
 
 update public.memberships m set last_checkin_at = x.at
 from (select membership_id, max(at) as at from public.checkins group by 1) x

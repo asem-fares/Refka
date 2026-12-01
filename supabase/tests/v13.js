@@ -418,6 +418,7 @@ module.exports = async function v13(T) {
   check('visits_low Arabic: "حصتين" for 2', (await nt1(nT, 'visits_low')).body === 'فاضل لك حصتين في باقتك. جدّد بدري عشان تضمن مكانك.');
   check('visits_low not at 3 visits', !(await nt1(nT3, 'visits_low')));
   const r1 = (await one(`select rf_notice_render('visits_low', 'ar', '{"n": 1}') a, rf_notice_render('visits_low', 'ar', '{"n": 5}') b`));
+  check('visits_low English: "1 session left" for 1 (F5)', (await one(`select rf_notice_render('visits_low', 'en', '{"n": 1}') a`)).a === '1 session left in your package. Renew early to keep your spot.');
   check('visits_low Arabic: "حصة واحدة" for 1, "{n} حصص" otherwise', r1.a === 'فاضل لك حصة واحدة في باقتك. جدّد بدري عشان تضمن مكانك.' && r1.b === 'فاضل لك 5 حصص في باقتك. جدّد بدري عشان تضمن مكانك.', r1);
   await tick(await at('2031-07-01', '22:30'));
   const nS2 = await mem('nS2', 'Late Night', { ends: '2031-07-31', visits_left: 1 });
@@ -557,6 +558,11 @@ module.exports = async function v13(T) {
   check('owner_notices_set merges per kind', okSet.settings.renew_soon.days === 5 && okSet.settings.renew_soon.on === true && okSet.settings.miss_you.days === 12 && okSet.settings.winback.offer === 'خصم 20% لو جددت النهارده', okSet.settings);
   await as('oN', 'owner_notices_set', { p: { renew_soon: { days: 3 }, miss_you: { days: 8 } } });
   await rejects('owner_notices_get by a member -> not_owner', as('nA', 'owner_notices_get'), 'not_owner');
+  check('owner preview: renew_soon {day} is the weekday renew_soon.days from today', (await one(`select rf_weekday('en', rf_today($1) + 3) d`, [gN.id])).d === og.preview.renew_soon.en.body.split(' ends on ')[1].split('.')[0]);
+  await mkMember('nMoney', '01098880009');
+  await as('oN', 'staff_upsert', { p_gym: 'ntg', p: { name: 'Money Clerk', phone: '01098880009', role_key: 'custom', perms: { money: true } } });
+  check('owner_notices_get readable with perm money (F5)', (await as('nMoney', 'owner_notices_get', { p_gym: 'ntg' })).kinds.length === 10);
+  await rejects('owner_notices_set needs perm settings', as('nMoney', 'owner_notices_set', { p_gym: 'ntg', p: { on: true } }), 'not_allowed');
 
   // push subscriptions and the sender's SQL side
   const sub = i => ({ endpoint: 'https://push.example.test/send/' + i, p256dh: 'B' + 'x'.repeat(86), auth: 'a'.repeat(22), ua: 'test agent' });
@@ -580,6 +586,17 @@ module.exports = async function v13(T) {
   await pool.query(`select rf_push_init($1, $2, $3)`, [tok, vpub, vpriv]);
   await pool.query(`select rf_push_init($1, 'Bother' || repeat('x', 80), 'other' || repeat('y', 40))`, [tok]);
   check('push_config returns the VAPID public key; a second init never replaces it', (await anon('push_config')).vapid_public === vpub);
+  check('a public key alone (written by a test, F8) is replaced by the first full key pair', await (async () => {
+    const c2 = await pool.connect();
+    try {
+      await c2.query('begin');
+      await c2.query(`delete from rf_internal where key = 'vapid_private'`);
+      await c2.query(`update rf_internal set value = 'Btest' || repeat('z', 60) where key = 'vapid_public'`);
+      await c2.query(`select rf_push_init($1, 'Bpair' || repeat('q', 60), 'priv' || repeat('r', 30))`, [tok]);
+      const r = (await c2.query(`select value from rf_internal where key = 'vapid_public'`)).rows[0].value;
+      return r.startsWith('Bpair');
+    } finally { await c2.query('rollback'); c2.release(); }
+  })());
   await pool.query(`update notices set status = 'sent', sent_at = now() where status = 'queued' and due_at < now() - interval '1 day'`);
   const nZ = await mem('nZ', 'Zed Push', { ends: '2031-12-31' });
   await as('nZ', 'push_subscribe', { p: sub(20) }); await as('nZ', 'push_subscribe', { p: sub(21) }); await as('nZ', 'push_subscribe', { p: sub(22) });

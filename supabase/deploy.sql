@@ -9064,12 +9064,17 @@ end $$;
 create or replace function public.rf_checkin_last_trg() returns trigger
 language plpgsql security definer set search_path = public, extensions, pg_temp as $$
 begin
-  update memberships set last_checkin_at = new.at
-  where id = new.membership_id and (last_checkin_at is null or last_checkin_at < new.at);
+  if tg_op = 'INSERT' then
+    update memberships set last_checkin_at = new.at
+    where id = new.membership_id and (last_checkin_at is null or last_checkin_at < new.at);
+  else
+    update memberships set last_checkin_at = (select max(c.at) from checkins c where c.membership_id = old.membership_id)
+    where id = old.membership_id and last_checkin_at is not distinct from old.at;
+  end if;
   return null;
 end $$;
 drop trigger if exists rf_checkin_last on public.checkins;
-create trigger rf_checkin_last after insert on public.checkins for each row execute function public.rf_checkin_last_trg();
+create trigger rf_checkin_last after insert or delete on public.checkins for each row execute function public.rf_checkin_last_trg();
 
 update public.memberships m set last_checkin_at = x.at
 from (select membership_id, max(at) as at from public.checkins group by 1) x
@@ -9192,6 +9197,8 @@ begin
   if p_lang = 'ar' and p_kind = 'visits_low' then
     v_n := coalesce((p ->> 'n')::int, 0);
     t := replace(t, '{n} حصص', case when v_n = 1 then 'حصة واحدة' when v_n = 2 then 'حصتين' else v_n::text || ' حصص' end);
+  elsif p_kind = 'visits_low' and coalesce(p ->> 'n', '') = '1' then
+    t := replace(t, '{n} sessions', '1 session');
   end if;
   t := replace(t, '{name}', coalesce(p ->> 'name', ''));
   t := replace(t, '{gym}', coalesce(case when p_lang = 'ar' then coalesce(nullif(p ->> 'gym_ar', ''), p ->> 'gym') else p ->> 'gym' end, ''));
@@ -9490,9 +9497,12 @@ begin
     if coalesce(p_token, '') !~ '^[A-Za-z0-9_-]{32,128}$' then raise exception 'bad_input'; end if;
     insert into rf_internal (key, value) values ('cron_token', p_token) on conflict (key) do nothing;
   end if;
-  if coalesce(p_vapid_public, '') ~ '^[A-Za-z0-9_-]{40,200}$' and coalesce(p_vapid_private, '') ~ '^[A-Za-z0-9_-]{20,200}$' then
-    insert into rf_internal (key, value) values ('vapid_public', p_vapid_public) on conflict (key) do nothing;
-    insert into rf_internal (key, value) values ('vapid_private', p_vapid_private) on conflict (key) do nothing;
+  -- a key pair is stored only as a pair: a public key without its private key (e.g. written by a test) is replaced
+  if coalesce(p_vapid_public, '') ~ '^[A-Za-z0-9_-]{40,200}$' and coalesce(p_vapid_private, '') ~ '^[A-Za-z0-9_-]{20,200}$'
+     and not exists (select 1 from rf_internal where key = 'vapid_private') then
+    insert into rf_internal (key, value) values ('vapid_public', p_vapid_public)
+    on conflict (key) do update set value = excluded.value;
+    insert into rf_internal (key, value) values ('vapid_private', p_vapid_private);
   end if;
   return jsonb_build_object('ok', true, 'vapid_public', (select value from rf_internal where key = 'vapid_public'));
 end $$;
@@ -10356,7 +10366,7 @@ language sql stable security definer set search_path = public, extensions, pg_te
                    'body', public.rf_notice_render(k, 'en', x.p || jsonb_build_object('name', 'Ahmed')))))
   from unnest(public.rf_notice_kinds()) k,
        lateral (select jsonb_build_object('gym', g.name, 'gym_ar', g.name_ar, 'currency', g.currency,
-                  'day', public.rf_today(g.id) + 3, 'date', public.rf_today(g.id) + 30, 'n', 2, 'amount', 500,
+                  'day', public.rf_today(g.id) + coalesce((c -> 'renew_soon' ->> 'days')::int, 3), 'date', public.rf_today(g.id) + 30, 'n', 2, 'amount', 500,
                   'offer', case when k in ('winback', 'last') then c -> k ->> 'offer' end) as p) x
 $$;
 
@@ -10367,11 +10377,12 @@ language sql stable security definer set search_path = public, extensions, pg_te
     'kinds', to_jsonb(public.rf_notice_kinds()), 'offer_max', 120)
 $$;
 
+-- readable with perm settings, members or money (the page shows the report too); changing needs settings
 create or replace function public.owner_notices_get(p_gym text default null) returns jsonb
 language plpgsql stable security definer set search_path = public, extensions, pg_temp as $$
 declare g gyms;
 begin
-  g := rf_gym_for(p_gym, 'settings');
+  g := rf_gym_for(p_gym, 'settings,members,money');
   return rf_notices_out(g);
 end $$;
 
