@@ -238,7 +238,7 @@
   faq_q2: "Dumadaan ba sa Refka ang pera ng mga miyembro?",
   faq_a2: "Hindi. Direktang nagbabayad sa inyo ang mga miyembro, sa sarili ninyong account: cash, card o mga lokal na paraan gaya ng InstaPay o Vodafone Cash sa Egypt. Itinatala ng Refka ang bawat bayad at nagpapadala sa mga miyembro ng paalala na may link para bayaran kayo, pero hindi kailanman humahawak sa pera ng inyong mga miyembro.",
   faq_q3: "Kailangan ba ng internet sa front desk?",
-  faq_a3: "Oo. Gumagana ang front desk sa web browser at kailangan ng internet. Sapat na ang mobile data.",
+  faq_a3: "Hindi. Tuloy ang front desk kapag nawala ang internet: ang mga check-in, renewal at bayad ay naka-save sa computer at kusang nagsi-sync pagbalik ng koneksyon. Sapat na ang mobile data.",
   faq_q4: "Kanino ang data ng gym at ng mga miyembro?",
   faq_a4: "Sa inyo. Ginagamit lang ng Refka ang inyong data para patakbuhin ang serbisyo, hindi ito ibinebenta, at puwede ninyo itong i-export anumang oras.",
   faq_q5: "Ano ang mangyayari kapag tumigil akong magbayad?",
@@ -332,5 +332,16 @@
   nav_main: "Pangunahing nabigasyon",
   nav_foot: "Footer",
   menu: "Menu",
-  lang_sel: "Pumili ng wika"
+  lang_sel: "Pumili ng wika",
+  gl_eye: "Ginawa para sa bawat bansa",
+  gl_h2: "Isang platform.<br>Mga gym sa kahit anong bansa.",
+  gl_sub: "Ang Refka ay isang internasyonal na sistema. Bawat gym ay tumatakbo sa sarili nitong wika, pera, time zone at format ng numero, at direktang nagbabayad ang mga miyembro sa gym.",
+  gl1: "bansang handa na: ang pera mo, ang time zone mo, ang mga numero ng telepono ng bansa mo",
+  gl2: "wika sa aming website. Ang mga app mo ay nasa Arabic at English, may darating pa",
+  gl3: "suporta sa WhatsApp, sa bawat time zone",
+  gl4: "sa pera ng mga miyembro mo ang dumadaan sa Refka. Ikaw ang binabayaran nila, gamit ang mga lokal na paraan ng pagbabayad",
+  gl_off: "Tuloy ang front desk kapag nawala ang internet, at kusa itong nagsi-sync pagbalik nito.",
+  gl_lab: "Bawat feature ay sinusubok sa totoong gym kasama ang aming mga founding gym bago makarating sa lahat.",
+  faq_q8: "Available ba ang Refka sa bansa ko?",
+  faq_a8: "Oo. Gumagana ang Refka sa kahit anong bansa: piliin ang bansa mo pag-sign up, at susunod dito ang presyo, pera, time zone at mga numero ng telepono. Tinatanggap namin ang mga founding gym bansa por bansa at personal naming sine-set up ang bawat isa kasama ang may-ari."
 };

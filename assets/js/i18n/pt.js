@@ -238,7 +238,7 @@
   faq_q2: "O dinheiro dos meus alunos passa pela Refka?",
   faq_a2: "Não. Seus alunos pagam direto para você, nas suas próprias contas: em dinheiro, no cartão ou por meios locais como InstaPay ou Vodafone Cash no Egito. A Refka registra cada pagamento e envia aos alunos lembretes com um link para pagar você, mas nunca toca no dinheiro dos seus alunos.",
   faq_q3: "Preciso de internet na recepção?",
-  faq_a3: "Sim. A recepção funciona no navegador e precisa de internet. Dados móveis são suficientes.",
+  faq_a3: "Não. A recepção continua funcionando quando a internet cai: entradas, renovações e pagamentos ficam salvos no computador e sincronizam sozinhos quando a conexão volta. Dados móveis bastam.",
   faq_q4: "De quem são os dados da minha academia e dos meus alunos?",
   faq_a4: "Seus. A Refka usa seus dados só para prestar o serviço, nunca os vende, e você pode exportá-los quando quiser.",
   faq_q5: "O que acontece se eu parar de pagar?",
@@ -332,5 +332,16 @@
   nav_main: "Navegação principal",
   nav_foot: "Rodapé",
   menu: "Menu",
-  lang_sel: "Escolher idioma"
+  lang_sel: "Escolher idioma",
+  gl_eye: "Feito para todos os países",
+  gl_h2: "Uma plataforma.<br>Academias em qualquer país.",
+  gl_sub: "A Refka é um sistema internacional. Cada academia funciona no seu idioma, moeda, fuso horário e formato de telefone, e os alunos pagam diretamente à academia.",
+  gl1: "países prontos: sua moeda, seu fuso horário, os telefones do seu país",
+  gl2: "idiomas no nosso site. Seus apps em árabe e inglês, e mais a caminho",
+  gl3: "suporte no WhatsApp, em qualquer fuso horário",
+  gl4: "do dinheiro dos seus alunos passa pela Refka. Eles pagam a você, com os meios de pagamento locais",
+  gl_off: "A recepção continua funcionando quando a internet cai e sincroniza sozinha quando ela volta.",
+  gl_lab: "Cada recurso é testado em academias reais com nossas academias fundadoras antes de chegar a todos.",
+  faq_q8: "A Refka está disponível no meu país?",
+  faq_a8: "Sim. A Refka funciona em qualquer país: escolha o seu no cadastro e preços, moeda, fuso horário e telefones acompanham. Recebemos academias fundadoras país por país e configuramos cada uma pessoalmente com o dono."
 };

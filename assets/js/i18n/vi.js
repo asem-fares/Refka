@@ -238,7 +238,7 @@
   faq_q2: "Tiền của hội viên có đi qua Refka không?",
   faq_a2: "Không. Hội viên trả trực tiếp cho quý vị, vào tài khoản của chính quý vị: tiền mặt, thẻ hoặc cách thanh toán địa phương như InstaPay, Vodafone Cash ở Ai Cập. Refka ghi nhận từng khoản và gửi hội viên nhắc nhở kèm link thanh toán cho quý vị, nhưng không bao giờ chạm vào tiền của hội viên.",
   faq_q3: "Quầy lễ tân có cần internet không?",
-  faq_a3: "Có. Quầy lễ tân chạy trên trình duyệt và cần kết nối internet. Dữ liệu di động là đủ.",
+  faq_a3: "Không. Quầy lễ tân vẫn hoạt động khi mất internet: check-in, gia hạn và thanh toán được lưu trên máy tính và tự đồng bộ khi có kết nối trở lại. Dữ liệu di động là đủ.",
   faq_q4: "Dữ liệu phòng tập và hội viên thuộc về ai?",
   faq_a4: "Thuộc về quý vị. Refka chỉ dùng dữ liệu để vận hành dịch vụ, không bao giờ bán, và quý vị có thể xuất dữ liệu bất cứ lúc nào.",
   faq_q5: "Nếu tôi ngừng thanh toán thì sao?",
@@ -332,5 +332,16 @@
   nav_main: "Điều hướng chính",
   nav_foot: "Chân trang",
   menu: "Menu",
-  lang_sel: "Chọn ngôn ngữ"
+  lang_sel: "Chọn ngôn ngữ",
+  gl_eye: "Xây dựng cho mọi quốc gia",
+  gl_h2: "Một nền tảng.<br>Phòng gym ở bất kỳ quốc gia nào.",
+  gl_sub: "Refka là một hệ thống quốc tế. Mỗi phòng gym chạy bằng ngôn ngữ, tiền tệ, múi giờ và định dạng số điện thoại riêng, và hội viên trả tiền trực tiếp cho phòng gym.",
+  gl1: "quốc gia sẵn sàng: tiền tệ, múi giờ và số điện thoại của nước bạn",
+  gl2: "ngôn ngữ trên website. Ứng dụng của bạn bằng tiếng Ả Rập và tiếng Anh, sắp có thêm",
+  gl3: "hỗ trợ trên WhatsApp, ở mọi múi giờ",
+  gl4: "tiền của hội viên đi qua Refka. Họ trả cho bạn, bằng các phương thức thanh toán địa phương",
+  gl_off: "Quầy lễ tân vẫn hoạt động khi mất internet và tự đồng bộ khi có mạng trở lại.",
+  gl_lab: "Mỗi tính năng được thử nghiệm tại phòng gym thật cùng các phòng gym sáng lập trước khi đến với mọi người.",
+  faq_q8: "Refka có ở quốc gia của tôi không?",
+  faq_a8: "Có. Refka hoạt động ở mọi quốc gia: chọn quốc gia khi đăng ký, giá, tiền tệ, múi giờ và số điện thoại sẽ theo đó. Chúng tôi đón các phòng gym sáng lập theo từng quốc gia và tự thiết lập cho từng phòng cùng chủ phòng."
 };

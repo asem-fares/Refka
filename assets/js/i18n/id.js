@@ -238,7 +238,7 @@
   faq_q2: "Apakah uang member lewat Refka?",
   faq_a2: "Tidak. Member membayar langsung ke Anda, ke rekening Anda sendiri: tunai, kartu, atau metode lokal seperti InstaPay dan Vodafone Cash di Mesir. Refka mencatat setiap pembayaran dan mengirim pengingat ke member dengan link untuk membayar Anda, tetapi tidak pernah menyentuh uang member Anda.",
   faq_q3: "Apakah resepsionis perlu internet?",
-  faq_a3: "Ya. Resepsionis berjalan di browser dan butuh koneksi internet. Data seluler sudah cukup.",
+  faq_a3: "Tidak. Meja depan tetap berjalan saat internet mati: check-in, perpanjangan, dan pembayaran disimpan di komputer dan tersinkron sendiri saat koneksi kembali. Data seluler sudah cukup.",
   faq_q4: "Milik siapa data gym dan member saya?",
   faq_a4: "Milik Anda. Refka memakai data Anda hanya untuk menjalankan layanan, tidak pernah menjualnya, dan Anda bisa mengekspornya kapan saja.",
   faq_q5: "Apa yang terjadi jika saya berhenti membayar?",
@@ -332,5 +332,16 @@
   nav_main: "Navigasi utama",
   nav_foot: "Footer",
   menu: "Menu",
-  lang_sel: "Pilih bahasa"
+  lang_sel: "Pilih bahasa",
+  gl_eye: "Dibuat untuk setiap negara",
+  gl_h2: "Satu platform.<br>Gym di negara mana pun.",
+  gl_sub: "Refka adalah satu sistem internasional. Setiap gym berjalan dengan bahasa, mata uang, zona waktu, dan format nomor teleponnya sendiri, dan anggotanya membayar langsung ke gym.",
+  gl1: "negara siap: mata uang Anda, zona waktu Anda, nomor telepon negara Anda",
+  gl2: "bahasa di situs kami. Aplikasi Anda dalam bahasa Arab dan Inggris, lebih banyak segera hadir",
+  gl3: "dukungan di WhatsApp, di setiap zona waktu",
+  gl4: "uang anggota Anda melewati Refka. Mereka membayar Anda, dengan metode pembayaran lokal",
+  gl_off: "Meja depan tetap berjalan saat internet mati, dan menyinkronkan sendiri saat kembali.",
+  gl_lab: "Setiap fitur diuji di gym nyata bersama gym pendiri kami sebelum sampai ke semua orang.",
+  faq_q8: "Apakah Refka tersedia di negara saya?",
+  faq_a8: "Ya. Refka berjalan di negara mana pun: pilih negara Anda saat mendaftar, lalu harga, mata uang, zona waktu, dan nomor telepon mengikutinya. Kami menyambut gym pendiri negara demi negara dan menyiapkan masing-masing secara pribadi bersama pemiliknya."
 };

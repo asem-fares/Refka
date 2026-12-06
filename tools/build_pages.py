@@ -58,7 +58,7 @@ def faq_ld(s, T):
         if d.get('@type') != 'FAQPage':
             return m.group(0)
         d['mainEntity'] = [{"@type": "Question", "name": T['faq_q%d' % n],
-                            "acceptedAnswer": {"@type": "Answer", "text": T['faq_a%d' % n]}} for n in range(1, 8)]
+                            "acceptedAnswer": {"@type": "Answer", "text": T['faq_a%d' % n]}} for n in range(1, 9)]
         return '<script type="application/ld+json">\n' + json.dumps(d, ensure_ascii=False, indent=2) + '\n</script>'
     return re.sub(r'<script type="application/ld\+json">(.*?)</script>', rep, s, flags=re.S)
 
