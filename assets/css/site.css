@@ -463,15 +463,15 @@ footer .f-links a { font-size: var(--fs-md); color: var(--t-footer); text-decora
 .duo-tag.gold { border-color: var(--a-line-40); }
 .duo-tag.gold .dot { background: var(--a); box-shadow: 0 0 0 3px var(--a-tint-10); }
 .duo-a { grid-column: 1 / span 2; grid-row: 1; }
-.duo-a img { object-position: center 30%; }
+.duo-a img { object-position: center 35%; }
 .duo-b { grid-column: 3; grid-row: 1 / span 2; }
-.duo-b img { object-position: center 45%; }
+.duo-b img { object-position: 55% center; }
 .duo-c { grid-column: 4; grid-row: 1; }
-.duo-c img { object-position: 30% 25%; }
+.duo-c img { object-position: center 30%; }
 .duo-d { grid-column: 1 / span 2; grid-row: 2; }
-.duo-d img { object-position: center 30%; }
+.duo-d img { object-position: center 40%; }
 .duo-e { grid-column: 4; grid-row: 2; }
-.duo-e img { object-position: 45% center; }
+.duo-e img { object-position: 60% 35%; }
 
 /* how it works */
 .steps { display: grid; grid-template-columns: repeat(3, 1fr); margin-top: var(--sp-48); border: 1.5px solid var(--bd); border-radius: var(--r-card); overflow: hidden; background: var(--card); }
