@@ -238,7 +238,7 @@
   faq_q2: "Adakah wang ahli melalui Refka?",
   faq_a2: "Tidak. Ahli membayar terus kepada anda, ke akaun anda sendiri: tunai, kad atau kaedah tempatan seperti InstaPay dan Vodafone Cash di Mesir. Refka merekod setiap bayaran dan menghantar peringatan kepada ahli dengan pautan untuk membayar anda, tetapi tidak pernah menyentuh wang ahli anda.",
   faq_q3: "Perlukah internet di kaunter?",
-  faq_a3: "Ya. Kaunter berfungsi dalam pelayar web dan memerlukan internet. Data mudah alih sudah memadai.",
+  faq_a3: "Tidak. Kaunter hadapan terus berfungsi apabila internet terputus: daftar masuk, pembaharuan dan bayaran disimpan pada komputer dan menyegerak sendiri apabila sambungan kembali. Data mudah alih sudah memadai.",
   faq_q4: "Siapa pemilik data gim dan ahli saya?",
   faq_a4: "Anda. Refka menggunakan data anda hanya untuk menjalankan perkhidmatan, tidak pernah menjualnya, dan anda boleh mengeksportnya pada bila-bila masa.",
   faq_q5: "Apa berlaku jika saya berhenti membayar?",
@@ -332,5 +332,16 @@
   nav_main: "Navigasi utama",
   nav_foot: "Pengaki",
   menu: "Menu",
-  lang_sel: "Pilih bahasa"
+  lang_sel: "Pilih bahasa",
+  gl_eye: "Dibina untuk setiap negara",
+  gl_h2: "Satu platform.<br>Gim di mana-mana negara.",
+  gl_sub: "Refka ialah satu sistem antarabangsa. Setiap gim berjalan dalam bahasa, mata wang, zon waktu dan format nombor telefonnya sendiri, dan ahli membayar terus kepada gim.",
+  gl1: "negara sedia: mata wang anda, zon waktu anda, nombor telefon negara anda",
+  gl2: "bahasa di laman web kami. Aplikasi anda dalam bahasa Arab dan Inggeris, lebih banyak akan datang",
+  gl3: "sokongan di WhatsApp, dalam setiap zon waktu",
+  gl4: "wang ahli anda melalui Refka. Mereka membayar anda, dengan kaedah pembayaran tempatan",
+  gl_off: "Kaunter hadapan terus berfungsi apabila internet terputus, dan menyegerak sendiri apabila ia kembali.",
+  gl_lab: "Setiap ciri diuji di gim sebenar bersama gim pengasas kami sebelum sampai kepada semua.",
+  faq_q8: "Adakah Refka tersedia di negara saya?",
+  faq_a8: "Ya. Refka berfungsi di mana-mana negara: pilih negara anda semasa mendaftar, dan harga, mata wang, zon waktu serta nombor telefon akan mengikutinya. Kami mengalu-alukan gim pengasas negara demi negara dan menyediakan setiap satu secara peribadi bersama pemiliknya."
 };

@@ -238,7 +238,7 @@
   faq_q2: "L'argent de mes adhérents passe-t-il par Refka ?",
   faq_a2: "Non. Vos adhérents vous paient directement, sur vos propres comptes : en espèces, par carte ou par des moyens locaux comme InstaPay ou Vodafone Cash en Égypte. Refka enregistre chaque paiement et envoie aux adhérents des rappels avec un lien pour vous payer, mais ne touche jamais l'argent de vos adhérents.",
   faq_q3: "Ai-je besoin d'internet à l'accueil ?",
-  faq_a3: "Oui. L'accueil fonctionne dans un navigateur et nécessite une connexion internet. Une connexion mobile suffit.",
+  faq_a3: "Non. L'accueil continue de fonctionner quand internet coupe : entrées, renouvellements et paiements sont enregistrés sur l'ordinateur et se synchronisent tout seuls au retour de la connexion. Une connexion mobile suffit.",
   faq_q4: "À qui appartiennent les données de ma salle et de mes adhérents ?",
   faq_a4: "À vous. Refka n'utilise vos données que pour faire fonctionner le service, ne les vend jamais, et vous pouvez les exporter à tout moment.",
   faq_q5: "Que se passe-t-il si j'arrête de payer ?",
@@ -332,5 +332,16 @@
   nav_main: "Navigation principale",
   nav_foot: "Pied de page",
   menu: "Menu",
-  lang_sel: "Choisir la langue"
+  lang_sel: "Choisir la langue",
+  gl_eye: "Conçu pour chaque pays",
+  gl_h2: "Une plateforme.<br>Des salles dans tous les pays.",
+  gl_sub: "Refka est un système international. Chaque salle fonctionne dans sa langue, sa devise, son fuseau horaire et son format de téléphone, et ses adhérents la paient directement.",
+  gl1: "pays prêts : votre devise, votre fuseau horaire, les numéros de votre pays",
+  gl2: "langues sur notre site. Vos applis en arabe et en anglais, d'autres arrivent",
+  gl3: "support sur WhatsApp, dans tous les fuseaux horaires",
+  gl4: "de l'argent de vos adhérents ne passe par Refka. Ils vous paient, avec vos moyens de paiement locaux",
+  gl_off: "L'accueil continue de fonctionner quand internet coupe, et se synchronise tout seul au retour de la connexion.",
+  gl_lab: "Chaque fonctionnalité est testée en salle avec nos salles fondatrices avant d'arriver chez tous.",
+  faq_q8: "Refka est-il disponible dans mon pays ?",
+  faq_a8: "Oui. Refka fonctionne dans tous les pays : choisissez le vôtre à l'inscription, et les prix, la devise, le fuseau horaire et les numéros suivent. Nous accueillons les salles fondatrices pays par pays et installons chacune personnellement avec son gérant."
 };

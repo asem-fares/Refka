@@ -238,7 +238,7 @@
   faq_q2: "Läuft das Geld meiner Mitglieder über Refka?",
   faq_a2: "Nein. Ihre Mitglieder zahlen direkt an Sie, auf Ihre eigenen Konten: bar, per Karte oder über lokale Wege wie InstaPay oder Vodafone Cash in Ägypten. Refka erfasst jede Zahlung und schickt Mitgliedern Erinnerungen mit einem Link, über den sie an Sie zahlen, berührt das Geld Ihrer Mitglieder aber nie.",
   faq_q3: "Brauche ich am Empfang Internet?",
-  faq_a3: "Ja. Der Empfang läuft im Webbrowser und braucht eine Internetverbindung. Mobile Daten reichen aus.",
+  faq_a3: "Nein. Der Empfang arbeitet weiter, wenn das Internet ausfällt: Check-ins, Verlängerungen und Zahlungen werden auf dem Computer gespeichert und synchronisieren sich von selbst, sobald die Verbindung zurück ist. Mobile Daten reichen aus.",
   faq_q4: "Wem gehören die Daten meines Studios und meiner Mitglieder?",
   faq_a4: "Ihnen. Refka nutzt Ihre Daten nur, um den Dienst für Sie zu betreiben, verkauft sie nie, und Sie können sie jederzeit exportieren.",
   faq_q5: "Was passiert, wenn ich nicht mehr zahle?",
@@ -332,5 +332,16 @@
   nav_main: "Hauptnavigation",
   nav_foot: "Fußzeile",
   menu: "Menü",
-  lang_sel: "Sprache wählen"
+  lang_sel: "Sprache wählen",
+  gl_eye: "Für jedes Land gebaut",
+  gl_h2: "Eine Plattform.<br>Studios in jedem Land.",
+  gl_sub: "Refka ist ein internationales System. Jedes Studio läuft in seiner Sprache, Währung, Zeitzone und seinem Telefonformat, und die Mitglieder zahlen direkt an das Studio.",
+  gl1: "Länder startklar: Ihre Währung, Ihre Zeitzone, die Telefonnummern Ihres Landes",
+  gl2: "Sprachen auf unserer Website. Ihre Apps auf Arabisch und Englisch, weitere folgen",
+  gl3: "Support auf WhatsApp, in jeder Zeitzone",
+  gl4: "des Geldes Ihrer Mitglieder fließt über Refka. Sie zahlen an Sie, mit Ihren lokalen Zahlungsmethoden",
+  gl_off: "Der Empfang arbeitet weiter, wenn das Internet ausfällt, und synchronisiert sich von selbst, sobald es zurück ist.",
+  gl_lab: "Jede Funktion wird mit unseren Gründungsstudios auf echten Trainingsflächen getestet, bevor sie alle erreicht.",
+  faq_q8: "Gibt es Refka in meinem Land?",
+  faq_a8: "Ja. Refka funktioniert in jedem Land: Wählen Sie Ihr Land bei der Anmeldung, und Preise, Währung, Zeitzone und Telefonnummern richten sich danach. Wir nehmen Gründungsstudios Land für Land auf und richten jedes persönlich mit dem Inhaber ein."
 };

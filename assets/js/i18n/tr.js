@@ -238,7 +238,7 @@
   faq_q2: "Üyelerimin parası Refka'dan geçer mi?",
   faq_a2: "Hayır. Üyeleriniz doğrudan size, kendi hesaplarınıza öder: nakit, kartla ya da Mısır'da InstaPay veya Vodafone Cash gibi yerel yöntemlerle. Refka her ödemeyi kaydeder ve üyelere size ödeme yapmaları için bağlantılı hatırlatmalar gönderir, ama üyelerinizin parasına asla dokunmaz.",
   faq_q3: "Resepsiyonda internet gerekir mi?",
-  faq_a3: "Evet. Resepsiyon tarayıcıda çalışır ve internet bağlantısı gerekir. Mobil veri yeterlidir.",
+  faq_a3: "Hayır. İnternet kesildiğinde resepsiyon çalışmaya devam eder: girişler, yenilemeler ve ödemeler bilgisayarda saklanır ve bağlantı gelince kendiliğinden senkronize olur. Mobil veri yeterlidir.",
   faq_q4: "Salonumun ve üyelerimin verileri kime ait?",
   faq_a4: "Size. Refka verilerinizi yalnızca hizmeti sunmak için kullanır, asla satmaz ve istediğiniz zaman dışa aktarabilirsiniz.",
   faq_q5: "Ödemeyi bırakırsam ne olur?",
@@ -332,5 +332,16 @@
   nav_main: "Ana menü",
   nav_foot: "Alt bilgi",
   menu: "Menü",
-  lang_sel: "Dil seçin"
+  lang_sel: "Dil seçin",
+  gl_eye: "Her ülke için tasarlandı",
+  gl_h2: "Tek platform.<br>Her ülkede salonlar.",
+  gl_sub: "Refka tek bir uluslararası sistemdir. Her salon kendi dili, para birimi, saat dilimi ve telefon biçimiyle çalışır; üyeler ödemeyi doğrudan salona yapar.",
+  gl1: "ülke hazır: para biriminiz, saat diliminiz, ülkenizin telefon numaraları",
+  gl2: "dil web sitemizde. Uygulamalarınız Arapça ve İngilizce, yenileri yolda",
+  gl3: "WhatsApp'ta destek, her saat diliminde",
+  gl4: "üyelerinizin parasından hiçbiri Refka'dan geçmez. Size, yerel ödeme yöntemlerinizle öderler",
+  gl_off: "İnternet kesildiğinde resepsiyon çalışmaya devam eder, bağlantı gelince kendiliğinden senkronize olur.",
+  gl_lab: "Her özellik, herkese ulaşmadan önce kurucu salonlarımızla gerçek salonlarda test edilir.",
+  faq_q8: "Refka benim ülkemde kullanılabilir mi?",
+  faq_a8: "Evet. Refka her ülkede çalışır: kayıt olurken ülkenizi seçin; fiyatlar, para birimi, saat dilimi ve telefon numaraları ona göre ayarlanır. Kurucu salonları ülke ülke kabul ediyor ve her birini sahibiyle birlikte bizzat kuruyoruz."
 };

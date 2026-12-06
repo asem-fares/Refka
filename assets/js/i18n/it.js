@@ -238,7 +238,7 @@
   faq_q2: "I soldi dei miei iscritti passano da Refka?",
   faq_a2: "No. I Suoi iscritti pagano direttamente a Lei, sui Suoi conti: in contanti, con carta o con metodi locali come InstaPay o Vodafone Cash in Egitto. Refka registra ogni pagamento e invia agli iscritti promemoria con un link per pagarLa, ma non tocca mai il denaro dei Suoi iscritti.",
   faq_q3: "Mi serve internet alla reception?",
-  faq_a3: "Sì. La reception funziona nel browser e richiede una connessione internet. Bastano i dati mobili.",
+  faq_a3: "No. La reception continua a funzionare quando cade internet: ingressi, rinnovi e pagamenti vengono salvati sul computer e si sincronizzano da soli quando torna la connessione. Basta la rete mobile.",
   faq_q4: "Di chi sono i dati della palestra e degli iscritti?",
   faq_a4: "Suoi. Refka usa i Suoi dati solo per fornirLe il servizio, non li vende mai e Lei può esportarli quando vuole.",
   faq_q5: "Cosa succede se smetto di pagare?",
@@ -332,5 +332,16 @@
   nav_main: "Navigazione principale",
   nav_foot: "Piè di pagina",
   menu: "Menu",
-  lang_sel: "Scegli la lingua"
+  lang_sel: "Scegli la lingua",
+  gl_eye: "Pensato per ogni paese",
+  gl_h2: "Una piattaforma.<br>Palestre in ogni paese.",
+  gl_sub: "Refka è un sistema internazionale. Ogni palestra lavora nella sua lingua, valuta, fuso orario e formato telefonico, e i suoi iscritti pagano direttamente la palestra.",
+  gl1: "paesi pronti: la tua valuta, il tuo fuso orario, i numeri del tuo paese",
+  gl2: "lingue sul nostro sito. Le tue app in arabo e inglese, altre in arrivo",
+  gl3: "assistenza su WhatsApp, in ogni fuso orario",
+  gl4: "dei soldi dei tuoi iscritti passa da Refka. Pagano te, con i metodi di pagamento locali",
+  gl_off: "La reception continua a funzionare quando cade internet e si sincronizza da sola quando torna.",
+  gl_lab: "Ogni funzione viene provata in palestre vere con le nostre palestre fondatrici prima di arrivare a tutti.",
+  faq_q8: "Refka è disponibile nel mio paese?",
+  faq_a8: "Sì. Refka funziona in ogni paese: scegli il tuo all'iscrizione e prezzi, valuta, fuso orario e numeri di telefono si adeguano. Accogliamo le palestre fondatrici paese per paese e configuriamo ognuna di persona con il titolare."
 };

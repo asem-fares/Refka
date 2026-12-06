@@ -238,7 +238,7 @@
   faq_q2: "Je, pesa za wanachama zinapita kwa Refka?",
   faq_a2: "Hapana. Wanachama wanakulipa moja kwa moja, kwenye akaunti zako mwenyewe: kwa taslimu, kadi au njia za ndani kama InstaPay au Vodafone Cash nchini Misri. Refka inarekodi kila malipo na kuwatumia wanachama vikumbusho vyenye kiungo cha kukulipa wewe, lakini haigusi kamwe pesa za wanachama wako.",
   faq_q3: "Je, mapokezi yanahitaji intaneti?",
-  faq_a3: "Ndiyo. Mapokezi yanafanya kazi kwenye kivinjari na yanahitaji intaneti. Data ya simu inatosha.",
+  faq_a3: "Hapana. Mapokezi yanaendelea kufanya kazi intaneti ikikatika: kuingia, kuhuisha na malipo huhifadhiwa kwenye kompyuta na kujisawazisha yenyewe muunganisho ukirudi. Data ya simu inatosha.",
   faq_q4: "Data ya gym na ya wanachama ni ya nani?",
   faq_a4: "Ni yako. Refka inatumia data yako kuendesha huduma tu, haiiuzi kamwe, na unaweza kuihamisha wakati wowote.",
   faq_q5: "Nini kitatokea nikiacha kulipa?",
@@ -332,5 +332,16 @@
   nav_main: "Urambazaji mkuu",
   nav_foot: "Sehemu ya chini",
   menu: "Menyu",
-  lang_sel: "Chagua lugha"
+  lang_sel: "Chagua lugha",
+  gl_eye: "Imejengwa kwa kila nchi",
+  gl_h2: "Jukwaa moja.<br>Gym katika nchi yoyote.",
+  gl_sub: "Refka ni mfumo mmoja wa kimataifa. Kila gym inaendeshwa kwa lugha, sarafu, saa za eneo na muundo wa namba za simu zake, na wanachama wanalipa gym moja kwa moja.",
+  gl1: "nchi ziko tayari: sarafu yako, saa za eneo lako, namba za simu za nchi yako",
+  gl2: "lugha kwenye tovuti yetu. Programu zako kwa Kiarabu na Kiingereza, zaidi zinakuja",
+  gl3: "msaada kwenye WhatsApp, katika kila saa za eneo",
+  gl4: "ya pesa za wanachama wako inapita kupitia Refka. Wanakulipa wewe, kwa njia za malipo za nchini",
+  gl_off: "Mapokezi yanaendelea kufanya kazi intaneti ikikatika, na yanajisawazisha yenyewe ikirudi.",
+  gl_lab: "Kila kipengele kinajaribiwa kwenye gym halisi pamoja na gym zetu waanzilishi kabla ya kumfikia kila mtu.",
+  faq_q8: "Je, Refka inapatikana nchini kwangu?",
+  faq_a8: "Ndiyo. Refka inafanya kazi katika nchi yoyote: chagua nchi yako unapojisajili, na bei, sarafu, saa za eneo na namba za simu zitafuata. Tunakaribisha gym waanzilishi nchi kwa nchi na kuweka kila moja binafsi pamoja na mmiliki wake."
 };

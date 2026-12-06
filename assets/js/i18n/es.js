@@ -238,7 +238,7 @@
   faq_q2: "¿El dinero de mis socios pasa por Refka?",
   faq_a2: "No. Sus socios le pagan directamente a usted, en sus propias cuentas: en efectivo, con tarjeta o con métodos locales como InstaPay o Vodafone Cash en Egipto. Refka registra cada pago y envía a los socios recordatorios con un enlace para pagarle, pero nunca toca el dinero de sus socios.",
   faq_q3: "¿Necesito internet en recepción?",
-  faq_a3: "Sí. La recepción funciona en un navegador y necesita conexión a internet. Basta con datos móviles.",
+  faq_a3: "No. La recepción sigue funcionando cuando se cae internet: entradas, renovaciones y pagos se guardan en el ordenador y se sincronizan solos cuando vuelve la conexión. Basta con datos móviles.",
   faq_q4: "¿De quién son los datos de mi gimnasio y de mis socios?",
   faq_a4: "Suyos. Refka usa sus datos solo para prestarle el servicio, nunca los vende y usted puede exportarlos cuando quiera.",
   faq_q5: "¿Qué pasa si dejo de pagar?",
@@ -332,5 +332,16 @@
   nav_main: "Navegación principal",
   nav_foot: "Pie de página",
   menu: "Menú",
-  lang_sel: "Elegir idioma"
+  lang_sel: "Elegir idioma",
+  gl_eye: "Hecho para cada país",
+  gl_h2: "Una plataforma.<br>Gimnasios en cualquier país.",
+  gl_sub: "Refka es un sistema internacional. Cada gimnasio funciona en su idioma, moneda, zona horaria y formato de teléfono, y sus socios le pagan directamente.",
+  gl1: "países listos: tu moneda, tu zona horaria, los teléfonos de tu país",
+  gl2: "idiomas en nuestra web. Tus apps en árabe e inglés, y más en camino",
+  gl3: "soporte por WhatsApp, en cualquier zona horaria",
+  gl4: "del dinero de tus socios pasa por Refka. Te pagan a ti, con los medios de pago de tu país",
+  gl_off: "La recepción sigue funcionando cuando se cae internet y se sincroniza sola cuando vuelve.",
+  gl_lab: "Cada función se prueba en gimnasios reales con nuestros gimnasios fundadores antes de llegar a todos.",
+  faq_q8: "¿Refka está disponible en mi país?",
+  faq_a8: "Sí. Refka funciona en cualquier país: elige el tuyo al registrarte y los precios, la moneda, la zona horaria y los teléfonos se adaptan. Damos la bienvenida a gimnasios fundadores país por país y configuramos cada uno personalmente con su dueño."
 };

@@ -238,7 +238,7 @@
   faq_q2: "Czy pieniądze klubowiczów przechodzą przez Refka?",
   faq_a2: "Nie. Klubowicze płacą bezpośrednio Tobie, na Twoje własne konta: gotówką, kartą lub lokalnymi metodami, jak InstaPay czy Vodafone Cash w Egipcie. Refka zapisuje każdą płatność i wysyła klubowiczom przypomnienia z linkiem do zapłaty dla Ciebie, ale nigdy nie dotyka pieniędzy Twoich klubowiczów.",
   faq_q3: "Czy na recepcji potrzebny jest internet?",
-  faq_a3: "Tak. Recepcja działa w przeglądarce i potrzebuje internetu. Wystarczy internet mobilny.",
+  faq_a3: "Nie. Recepcja działa dalej, gdy padnie internet: wejścia, przedłużenia i płatności zapisują się na komputerze i same synchronizują po powrocie połączenia. Wystarczy internet mobilny.",
   faq_q4: "Do kogo należą dane klubu i klubowiczów?",
   faq_a4: "Do Ciebie. Refka używa ich tylko do świadczenia usługi, nigdy ich nie sprzedaje, a Ty możesz je wyeksportować w każdej chwili.",
   faq_q5: "Co się stanie, jeśli przestanę płacić?",
@@ -332,5 +332,16 @@
   nav_main: "Nawigacja główna",
   nav_foot: "Stopka",
   menu: "Menu",
-  lang_sel: "Wybierz język"
+  lang_sel: "Wybierz język",
+  gl_eye: "Stworzone dla każdego kraju",
+  gl_h2: "Jedna platforma.<br>Siłownie w każdym kraju.",
+  gl_sub: "Refka to jeden międzynarodowy system. Każda siłownia działa w swoim języku, walucie, strefie czasowej i formacie numerów, a członkowie płacą bezpośrednio siłowni.",
+  gl1: "krajów gotowych: Twoja waluta, Twoja strefa czasowa, numery telefonów Twojego kraju",
+  gl2: "języków na naszej stronie. Twoje aplikacje po arabsku i angielsku, kolejne w drodze",
+  gl3: "wsparcie na WhatsAppie, w każdej strefie czasowej",
+  gl4: "pieniędzy Twoich członków przechodzi przez Refka. Płacą Tobie, lokalnymi metodami płatności",
+  gl_off: "Recepcja działa dalej, gdy padnie internet, i sama się synchronizuje, gdy wróci.",
+  gl_lab: "Każda funkcja jest testowana na prawdziwych siłowniach z naszymi siłowniami założycielskimi, zanim trafi do wszystkich.",
+  faq_q8: "Czy Refka jest dostępna w moim kraju?",
+  faq_a8: "Tak. Refka działa w każdym kraju: wybierz swój przy rejestracji, a ceny, waluta, strefa czasowa i numery telefonów dopasują się. Przyjmujemy siłownie założycielskie kraj po kraju i każdą konfigurujemy osobiście z właścicielem."
 };

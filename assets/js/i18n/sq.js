@@ -238,7 +238,7 @@
   faq_q2: "A kalojnë paratë e anëtarëve përmes Refka?",
   faq_a2: "Jo. Anëtarët ju paguajnë drejtpërdrejt, në llogaritë tuaja: me para në dorë, me kartë ose me mënyra lokale si InstaPay ose Vodafone Cash në Egjipt. Refka regjistron çdo pagesë dhe u dërgon anëtarëve kujtesa me një lidhje për t'ju paguar juve, por nuk i prek kurrë paratë e anëtarëve tuaj.",
   faq_q3: "A më duhet internet në recepsion?",
-  faq_a3: "Po. Recepsioni punon në shfletues dhe ka nevojë për internet. Mjafton interneti i celularit.",
+  faq_a3: "Jo. Recepsioni vazhdon të punojë kur bie interneti: hyrjet, rinovimet dhe pagesat ruhen në kompjuter dhe sinkronizohen vetë kur kthehet lidhja. Mjafton interneti celular.",
   faq_q4: "Kujt i përkasin të dhënat e palestrës dhe të anëtarëve?",
   faq_a4: "Juve. Refka i përdor të dhënat vetëm për t'ju ofruar shërbimin, nuk i shet kurrë dhe mund t'i eksportoni në çdo kohë.",
   faq_q5: "Çfarë ndodh nëse ndaloj së paguari?",
@@ -332,5 +332,16 @@
   nav_main: "Navigimi kryesor",
   nav_foot: "Fundi i faqes",
   menu: "Menyja",
-  lang_sel: "Zgjidhni gjuhën"
+  lang_sel: "Zgjidhni gjuhën",
+  gl_eye: "Ndërtuar për çdo vend",
+  gl_h2: "Një platformë.<br>Palestra në çdo vend.",
+  gl_sub: "Refka është një sistem ndërkombëtar. Çdo palestër punon në gjuhën, monedhën, zonën kohore dhe formatin e telefonit të vet, dhe anëtarët i paguajnë palestrës drejtpërdrejt.",
+  gl1: "vende gati: monedha juaj, zona juaj kohore, numrat e telefonit të vendit tuaj",
+  gl2: "gjuhë në faqen tonë. Aplikacionet tuaja në arabisht dhe anglisht, të tjera po vijnë",
+  gl3: "mbështetje në WhatsApp, në çdo zonë kohore",
+  gl4: "nga paratë e anëtarëve tuaj kalon përmes Refka. Ata ju paguajnë juve, me mënyrat vendore të pagesës",
+  gl_off: "Recepsioni vazhdon të punojë kur bie interneti dhe sinkronizohet vetë kur kthehet.",
+  gl_lab: "Çdo funksion testohet në palestra të vërteta me palestrat tona themeluese para se të arrijë te të gjithë.",
+  faq_q8: "A është Refka e disponueshme në vendin tim?",
+  faq_a8: "Po. Refka punon në çdo vend: zgjidhni vendin tuaj kur regjistroheni, dhe çmimet, monedha, zona kohore dhe numrat e telefonit përshtaten. Mirëpresim palestrat themeluese vend pas vendi dhe e konfigurojmë secilën personalisht me pronarin."
 };
