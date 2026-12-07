@@ -2,9 +2,9 @@
 // without internet (data still needs the internet; the app shows an offline banner).
 // Only the member app's own files are handled. Everything else (the API, /app/owner/, /app/desk/) goes straight
 // to the network untouched, so this worker never changes how the other apps behave.
-const VERSION = 'rf-member-v1.3.1';
+const VERSION = 'rf-member-v1.3.2';
 const SHELL = [
-  './', 'index.html', 'manifest.webmanifest', 'config.js', 'lib/api.js', 'lib/region.js', 'lib/countries.js',
+  './', 'index.html', 'manifest.webmanifest', 'config.js', 'lib/api.js', 'lib/region.js', 'lib/countries.js', 'lib/brand.js',
   'm/app.css', 'm/app.js', 'm/core.js', 'm/ui.js', 'm/i18n.js', 'm/entry.js', 'm/home.js', 'm/social.js', 'm/me.js',
   'm/pwa.js', 'm/notify.js', 'm/onboard.js', 'm/gym.js', 'm/train.js', 'm/staff.js', 'm/exercises.js',
   'clock/', 'clock/index.html', 'clock/clock.js',
@@ -13,7 +13,7 @@ const SHELL = [
   '../assets/css/fonts.css',
 ];
 const BASE = new URL('./', self.location).pathname;               // "/app/"
-const MINE = [/^m\//, /^clock\//, /^vendor\//, /^icons\//, /^lib\/(api|region|countries)\.js$/, /^config\.js$/, /^manifest\.webmanifest$/, /^index\.html$/, /^$/];
+const MINE = [/^m\//, /^clock\//, /^vendor\//, /^icons\//, /^lib\/(api|region|countries|brand)\.js$/, /^config\.js$/, /^manifest\.webmanifest$/, /^index\.html$/, /^$/];
 
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(VERSION).then(c => Promise.all(SHELL.map(u => c.add(new Request(u, { cache: 'reload' })).catch(() => null)))).then(() => self.skipWaiting()));

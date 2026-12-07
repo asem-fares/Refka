@@ -1,6 +1,7 @@
 // Owner console copy. English and Egyptian Arabic, same keys in both. Simple words, no jargon.
 const T = {
   en: {
+    th_label: 'Colours in the members\' app', th_auto: 'Automatic', th_gym: 'My colours', th_refka: 'Refka colours', th_auto_h: 'Your colours when they read well. If your logo or colour is black, white or grey, members see Refka teal and gold with your logo.', th_gym_h: 'Always your colours. Refka still adjusts them so buttons and text stay easy to read.', th_refka_h: 'Calm teal and gold, with your logo and gym name.', th_now_refka: 'Members will see Refka colours', th_now_gym: 'Members will see your colours', logo_cols: 'We took the colours from your logo. Change them below if you like.', logo_mono: 'Your logo is black and white, so Automatic shows Refka colours with it. You can still pick your own colours.',
     pay_bank: 'Bank transfer', pay_bank_h: 'Your IBAN, account number or a payment link.', pay_wallet_h2: 'A mobile wallet number members can send money to.',
     lang_other: 'العربية', back: 'Back', cancel: 'Cancel', save: 'Save', saved: 'Saved.', save_next: 'Save and continue', continue: 'Continue',
     add: 'Add', edit: 'Edit', fix: 'Fix', remove: 'Remove', retry: 'Try again', refresh: 'Refresh', optional: '(optional)', done: 'Done', needed: 'Needed', later: 'Optional',
@@ -345,6 +346,7 @@ const T = {
     day_1: '1 day', day_n: '{n} days', ses_1: '1 session', ses_n: '{n} sessions',
   },
   ar: {
+    th_label: 'ألوان تطبيق الأعضاء', th_auto: 'تلقائي', th_gym: 'ألوان الجيم', th_refka: 'ألوان Refka', th_auto_h: 'ألوانك لو مريحة للعين. لو اللوجو أو اللون أسود أو أبيض أو رمادي، الأعضاء بيشوفوا تركواز ودهبي Refka مع اللوجو بتاعك.', th_gym_h: 'ألوانك دايمًا. Refka بيظبطها بس عشان الزراير والكلام يفضلوا واضحين.', th_refka_h: 'تركواز ودهبي هاديين، مع اللوجو واسم الجيم.', th_now_refka: 'الأعضاء هيشوفوا ألوان Refka', th_now_gym: 'الأعضاء هيشوفوا ألوانك', logo_cols: 'خدنا الألوان من اللوجو بتاعك. غيّرها من تحت لو حابب.', logo_mono: 'اللوجو بتاعك أبيض وأسود، فالتلقائي هيشغّل ألوان Refka معاه. وتقدر تختار ألوانك برضه.',
     pay_bank: 'تحويل بنكي', pay_bank_h: 'رقم حسابك (IBAN) أو لينك دفع.', pay_wallet_h2: 'رقم محفظة موبايل الأعضاء يحوّلوا عليه.',
     lang_other: 'English', back: 'رجوع', cancel: 'إلغاء', save: 'احفظ', saved: 'اتحفظ.', save_next: 'احفظ وكمّل', continue: 'كمّل',
     add: 'ضيف', edit: 'عدّل', fix: 'صلّح', remove: 'شيل', retry: 'جرّب تاني', refresh: 'حدّث', optional: '(اختياري)', done: 'تمام', needed: 'لازم', later: 'اختياري',
