@@ -370,10 +370,12 @@ export function counters() {
   const lim = new Date(now() - 2 * 3600e3).toISOString();
   const inGym = T.in_gym_now != null ? Number(T.in_gym_now) + list.filter(c => c.local && c.at >= lim && c.status !== 'failed' && !reflected(D.ops.find(o => o.op_id === c.op_id) || {})).length
     : new Set(list.filter(c => c.at >= lim).map(c => c.membership_id)).size;
-  let joined = 0; for (const m of members().values()) if (m.created_at && gymDay(Date.parse(m.created_at)) === today) joined++;
   const rows = moneyToday();
+  // a new member is one who joined today and paid today: people pasted or imported from the old system are not
+  const paidToday = new Set(rows.filter(r => r.membership_id && r.dir === 'in').map(r => r.membership_id));
+  let joined = 0; for (const m of members().values()) if (m.created_at && gymDay(Date.parse(m.created_at)) === today && paidToday.has(m.id)) joined++;
   const renewals = (T.renewals != null ? Number(T.renewals) : rows.filter(r => r.category === 'membership' && !r.local && r.dir === 'in').length) + unsent('renew');
-  return { checkins, inGym, joined: Math.max(joined, Number(T.new_members) || 0) + unsentNew(), renewals, cashIn: totalsOf(rows).cash_in };
+  return { checkins, inGym, joined: joined + unsentNew(), renewals, cashIn: totalsOf(rows).cash_in };
 }
 
 // ---------------------------------------------------------------- staff

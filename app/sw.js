@@ -2,7 +2,7 @@
 // without internet (data still needs the internet; the app shows an offline banner).
 // Only the member app's own files are handled. Everything else (the API, /app/owner/, /app/desk/) goes straight
 // to the network untouched, so this worker never changes how the other apps behave.
-const VERSION = 'rf-member-v1.3.3';
+const VERSION = 'rf-member-v1.3.4';
 const SHELL = [
   './', 'index.html', 'manifest.webmanifest', 'config.js', 'lib/api.js', 'lib/region.js', 'lib/countries.js', 'lib/brand.js',
   'm/app.css', 'm/app.js', 'm/core.js', 'm/ui.js', 'm/i18n.js', 'm/entry.js', 'm/home.js', 'm/social.js', 'm/me.js',

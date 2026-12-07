@@ -1,4 +1,5 @@
 // Me tab: profile, privacy, language, sign out.
+import { localPhone } from '../lib/region.js';
 import { t, lang, label, keyOf } from './i18n.js';
 import { h, fill, icon, btn, tag, note, chips, field, act, toast, avatar, confirmSheet, shrinkImage, photoPicker } from './ui.js';
 import { S, rf, screens, push, back, render, setTab, gymName, toggleLang, signOutToEntry, resetState } from './core.js';
@@ -17,7 +18,7 @@ screens.me = () => ({
     const tags = p ? [label('g_', p.goal), label('x_', p.level)].filter(Boolean) : [];
     const card = p
       ? h('section', { class: 'card center', id: 'mecard' }, avatar(p, 84), h('h2', { class: 'big' }, p.name),
-        p.phone ? h('span', { class: 'mu ltr' }, p.phone) : null,
+        p.phone ? h('span', { class: 'mu ltr' }, localPhone(p.phone, (S.gym && S.gym.country) || (rf.country && rf.country()))) : null,
         p.bio ? h('p', { class: 'wrapany', dir: 'auto' }, p.bio) : null,
         tags.length ? h('div', { class: 'tags', style: { 'justify-content': 'center' } }, tags.map(x => tag(x, 'g'))) : null)
       : h('section', { class: 'card center', id: 'mecard' }, avatar({ name: (S.staff && S.staff.name) || '?' }, 84), h('h2', { class: 'big' }, (S.staff && S.staff.name) || t('tabMe')));

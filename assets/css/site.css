@@ -700,9 +700,11 @@ html:not(.cc-eg) .eg-only { display: none; }
 .ph-event .go { font-size: 9px; font-family: var(--font-display); font-weight: 700; background: var(--a); color: var(--on-gold); padding: 4px 9px; border-radius: 5px; white-space: nowrap; }
 
 /* scene dots */
-.ph-dots { display: flex; gap: 5px; justify-content: center; padding: 7px 0 3px }
+.ph-dots { display: flex; gap: 12px; justify-content: center; padding: 7px 0 3px }
 .ph-dots button { width: 7px; height: 7px; border-radius: 50%; border: none; padding: 0; background: var(--bd2); cursor: pointer; transition: background-color var(--dur-base) var(--ease-std), width var(--dur-base) var(--ease-std), border-radius var(--dur-base) var(--ease-std); }
 .ph-dots button.on { background: var(--p); width: 18px; border-radius: 3px }
+.ph-dots button { position: relative; }
+.ph-dots button::after { content: ""; position: absolute; inset: -14px -6px; }   /* a finger-sized tap area around each small dot */
 
 /* 6b. owner app (features): five owner pains, each drives one screen of the owner phone */
 .oa-defs { position: absolute; width: 0; height: 0; overflow: hidden; }

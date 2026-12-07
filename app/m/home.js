@@ -3,6 +3,7 @@ import { t, L, fdate, money, months, errCode, latin, count, lang, localISO } fro
 import { h, fill, icon, btn, tag, note, gate, chips, field, act, load, toast, copyText, qrSvg, gymLogo, applyGym, loading } from './ui.js';
 import { S, rf, screens, hooks, push, back, setTab, refreshTabs, gymName, gid, firstName } from './core.js';
 import { installCard } from './pwa.js';
+import { localPhone } from '../lib/region.js';
 
 export function memState(m) {
   if (m && m.status === 'pending') return 'pending';
@@ -42,7 +43,7 @@ export function pendingCard(big) {
     h('p', null, t('pendP', { g: gymName() })),
     h('div', { class: 'idrows' },
       h('div', null, h('span', { class: 'mu' }, t('nameL')), h('b', null, p.name || '')),
-      p.phone ? h('div', null, h('span', { class: 'mu' }, t('yourNumber')), h('b', { class: 'ltr' }, p.phone)) : null,
+      p.phone ? h('div', null, h('span', { class: 'mu' }, t('yourNumber')), h('b', { class: 'ltr' }, localPhone(p.phone, (S.gym && S.gym.country) || (rf.country && rf.country())))) : null,
       no ? h('div', null, h('span', { class: 'mu' }, t('memNo')), h('b', { class: 'ltr', id: 'pendno' }, no)) : null));
 }
 
