@@ -135,7 +135,7 @@
   f_ai150: "Programmes d'entraînement par IA <span class=\"soon\">Bientôt</span>",
   f_analytics: "Tableau de bord des rapports",
   f_multi: "Plusieurs établissements",
-  popular: "Le plus choisi",
+  popular: "Recommandé",
   f_all_starter: "Tout ce qu'inclut Starter",
   f_aiplans: "Programmes d'entraînement par IA · Bientôt",
   f_partner3: "Réductions partenaires <span class=\"soon\">Bientôt</span>",
@@ -427,4 +427,8 @@
   pm5p: "L'accueil continue d'enregistrer les entrées quand Internet coupe, et se synchronise tout seul dès son retour.",
   pm6t: "De vraies personnes, 24/7",
   pm6p: "Parlez à notre équipe sur WhatsApp à toute heure, dans votre fuseau horaire. Pas de file de tickets.",
+  faq_q9: "J'utilise déjà WhatsApp et Excel, ou un autre logiciel de salle. Pourquoi changer ?",
+  faq_a9: "Parce qu'un tableur ne peut pas relancer un adhérent avant qu'il parte, et qu'un logiciel d'accueil seul ne donne aucune raison aux adhérents de rester. Refka fait les deux sur une seule plateforme : l'accueil, les paiements et l'équipe pour vous, et une appli au nom de votre salle qui garde les adhérents connectés. Notre équipe transfère vos adhérents gratuitement, pour que vous démarriez sans perdre une seule fiche.",
+  faq_q10: "Les données de ma salle sont-elles en sécurité ?",
+  faq_a10: "Oui. Refka fonctionne sur des serveurs cloud sécurisés avec des connexions chiffrées, les données de chaque salle sont strictement séparées, et tout est sauvegardé chaque nuit dans une copie chiffrée distincte. Chaque membre de votre équipe ne voit que ce que son rôle autorise.",
 };

@@ -135,7 +135,7 @@
   f_ai150: "Program latihan AI <span class=\"soon\">Segera hadir</span>",
   f_analytics: "Dasbor laporan",
   f_multi: "Beberapa cabang",
-  popular: "Paling banyak dipilih",
+  popular: "Direkomendasikan",
   f_all_starter: "Semua fitur Starter",
   f_aiplans: "Program latihan AI · Segera hadir",
   f_partner3: "Diskon partner <span class=\"soon\">Segera hadir</span>",
@@ -427,4 +427,8 @@
   pm5p: "Resepsionis tetap mencatat check-in member saat internet putus, dan menyinkronkan sendiri saat koneksi kembali.",
   pm6t: "Orang sungguhan, 24/7",
   pm6p: "Bicara dengan tim kami di WhatsApp kapan saja, di zona waktu Anda. Tanpa antrean tiket.",
+  faq_q9: "Saya sudah memakai WhatsApp dan Excel, atau sistem gym lain. Kenapa harus pindah?",
+  faq_a9: "Karena spreadsheet tidak bisa mengingatkan member sebelum mereka pergi, dan sistem resepsionis saja tidak bisa memberi member alasan untuk bertahan. Refka melakukan keduanya dalam satu platform: resepsionis, pembayaran, dan tim untuk Anda, serta aplikasi dengan nama gym Anda yang menjaga member tetap terhubung. Tim kami memindahkan member Anda secara gratis, jadi Anda mulai tanpa kehilangan satu data pun.",
+  faq_q10: "Apakah data gym saya aman?",
+  faq_a10: "Ya. Refka berjalan di server cloud yang aman dengan koneksi terenkripsi, data setiap gym dipisahkan secara ketat, dan semuanya dicadangkan setiap malam ke salinan terenkripsi yang terpisah. Setiap orang di tim Anda hanya melihat apa yang diizinkan oleh perannya.",
 };

@@ -135,7 +135,7 @@
   f_ai150: "KI-Trainingspläne <span class=\"soon\">Demnächst</span>",
   f_analytics: "Auswertungs-Dashboard",
   f_multi: "Mehrere Standorte",
-  popular: "Am beliebtesten",
+  popular: "Empfohlen",
   f_all_starter: "Alles aus Starter",
   f_aiplans: "KI-Trainingspläne · Demnächst",
   f_partner3: "Partnerrabatte <span class=\"soon\">Demnächst</span>",
@@ -427,4 +427,8 @@
   pm5p: "Der Empfang checkt Mitglieder weiter ein, wenn das Internet ausfällt, und synchronisiert sich von selbst, sobald es zurück ist.",
   pm6t: "Echte Menschen, 24/7",
   pm6p: "Sprechen Sie zu jeder Stunde per WhatsApp mit unserem Team, in Ihrer Zeitzone. Keine Ticket-Warteschlangen.",
+  faq_q9: "Ich nutze schon WhatsApp und Excel oder ein anderes Studiosystem. Warum wechseln?",
+  faq_a9: "Weil eine Tabelle ein Mitglied nicht erinnern kann, bevor es geht, und ein reines Empfangssystem Mitgliedern keinen Grund gibt zu bleiben. Refka macht beides auf einer Plattform: Empfang, Zahlungen und Team für Sie und eine App mit dem Namen Ihres Studios, die Mitglieder verbunden hält. Unser Team überträgt Ihre Mitglieder kostenlos, sodass Sie starten, ohne einen einzigen Datensatz zu verlieren.",
+  faq_q10: "Sind die Daten meines Studios sicher?",
+  faq_a10: "Ja. Refka läuft auf sicheren Cloud-Servern mit verschlüsselten Verbindungen, die Daten jedes Studios werden strikt getrennt gehalten, und alles wird jede Nacht in einer separaten verschlüsselten Kopie gesichert. Jede Person in Ihrem Team sieht nur, was ihre Rolle erlaubt.",
 };

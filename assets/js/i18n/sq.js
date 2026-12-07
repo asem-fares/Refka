@@ -135,7 +135,7 @@
   f_ai150: "Plane stërvitjeje me AI <span class=\"soon\">Së shpejti</span>",
   f_analytics: "Paneli i raporteve",
   f_multi: "Disa degë",
-  popular: "Më e zgjedhura",
+  popular: "E rekomanduar",
   f_all_starter: "Gjithçka nga Starter",
   f_aiplans: "Plane stërvitjeje me AI · Së shpejti",
   f_partner3: "Zbritje nga partnerët <span class=\"soon\">Së shpejti</span>",
@@ -427,4 +427,8 @@
   pm5p: "Recepsioni vazhdon të regjistrojë hyrjet kur bie interneti dhe sinkronizohet vetë kur ai rikthehet.",
   pm6t: "Njerëz të vërtetë, 24/7",
   pm6p: "Flisni me ekipin tonë në WhatsApp në çdo orë, në zonën tuaj kohore. Pa radhë kërkesash.",
+  faq_q9: "Përdor tashmë WhatsApp dhe Excel, ose një sistem tjetër palestre. Pse të ndërroj?",
+  faq_a9: "Sepse një tabelë nuk mund t'i kujtojë një anëtari para se të largohet, dhe vetëm një sistem recepsioni nuk u jep anëtarëve një arsye për të qëndruar. Refka i bën të dyja në një platformë: recepsionin, pagesat dhe ekipin për ju, dhe një aplikacion me emrin e palestrës suaj që i mban anëtarët të lidhur. Ekipi ynë i transferon anëtarët tuaj falas, që të filloni pa humbur asnjë të dhënë.",
+  faq_q10: "A janë të sigurta të dhënat e palestrës sime?",
+  faq_a10: "Po. Refka punon në serverë të sigurt në cloud me lidhje të enkriptuara, të dhënat e çdo palestre mbahen rreptësisht të ndara, dhe çdo natë gjithçka ruhet në një kopje rezervë të veçantë dhe të enkriptuar. Çdo person në ekipin tuaj sheh vetëm atë që i lejon roli i tij.",
 };

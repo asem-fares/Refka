@@ -135,7 +135,7 @@
   f_ai150: "Piani di allenamento con IA <span class=\"soon\">In arrivo</span>",
   f_analytics: "Dashboard dei report",
   f_multi: "Più sedi",
-  popular: "Il più scelto",
+  popular: "Consigliato",
   f_all_starter: "Tutto di Starter",
   f_aiplans: "Piani di allenamento con IA · In arrivo",
   f_partner3: "Sconti dei partner <span class=\"soon\">In arrivo</span>",
@@ -427,4 +427,8 @@
   pm5p: "La reception continua a registrare gli ingressi quando cade internet e si sincronizza da sola quando torna.",
   pm6t: "Persone vere, 24/7",
   pm6p: "Parli con il nostro team su WhatsApp a qualsiasi ora, nel Suo fuso orario. Nessuna coda di ticket.",
+  faq_q9: "Uso già WhatsApp ed Excel, o un altro gestionale per palestre. Perché cambiare?",
+  faq_a9: "Perché un foglio di calcolo non può avvisare un iscritto prima che se ne vada, e un gestionale di reception da solo non dà agli iscritti un motivo per restare. Refka fa entrambe le cose su un'unica piattaforma: reception, pagamenti e team per Lei, e un'app con il nome della Sua palestra che tiene gli iscritti connessi. Il nostro team trasferisce gratis i Suoi iscritti, così Lei parte senza perdere un solo dato.",
+  faq_q10: "I dati della mia palestra sono al sicuro?",
+  faq_a10: "Sì. Refka funziona su server cloud sicuri con connessioni crittografate, i dati di ogni palestra sono tenuti rigorosamente separati e ogni notte tutto viene salvato in una copia crittografata separata. Ogni persona del Suo team vede solo ciò che il suo ruolo consente.",
 };

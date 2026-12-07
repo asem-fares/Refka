@@ -135,7 +135,7 @@
   f_ai150: "Pelan latihan AI <span class=\"soon\">Akan datang</span>",
   f_analytics: "Papan pemuka laporan",
   f_multi: "Beberapa cawangan",
-  popular: "Paling popular",
+  popular: "Disyorkan",
   f_all_starter: "Semua dalam Starter",
   f_aiplans: "Pelan latihan AI · Akan datang",
   f_partner3: "Diskaun rakan kongsi <span class=\"soon\">Akan datang</span>",
@@ -427,4 +427,8 @@
   pm5p: "Kaunter terus mendaftar masuk ahli apabila internet terputus, dan menyegerak sendiri apabila sambungan kembali.",
   pm6t: "Manusia sebenar, 24/7",
   pm6p: "Bercakap dengan pasukan kami di WhatsApp pada bila-bila masa, dalam zon waktu anda. Tiada barisan tiket.",
+  faq_q9: "Saya sudah menggunakan WhatsApp dan Excel, atau sistem gim lain. Kenapa perlu bertukar?",
+  faq_a9: "Kerana hamparan tidak boleh mengingatkan ahli sebelum mereka pergi, dan sistem kaunter sahaja tidak boleh memberi ahli sebab untuk kekal. Refka melakukan kedua-duanya dalam satu platform: kaunter, bayaran dan pasukan untuk anda, serta aplikasi dengan nama gim anda yang memastikan ahli terus berhubung. Pasukan kami memindahkan ahli anda secara percuma, jadi anda bermula tanpa kehilangan satu rekod pun.",
+  faq_q10: "Adakah data gim saya selamat?",
+  faq_a10: "Ya. Refka berjalan pada pelayan awan yang selamat dengan sambungan disulitkan, data setiap gim diasingkan dengan ketat, dan semuanya disandarkan setiap malam ke salinan disulitkan yang berasingan. Setiap orang dalam pasukan anda hanya melihat apa yang dibenarkan oleh peranannya.",
 };
