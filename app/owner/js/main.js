@@ -55,7 +55,7 @@ function authScreen(mode) {
         if (!rf.validPhone(p, cc)) { fPh.setErr(t('e_phone', { ex: phoneExample(cc) })); bad = true; }
         if (!/^\d{6}$/.test(k)) { fPin.setErr(t('e_pin')); bad = true; }
         if (bad) throw friendly(t('e_fix'));
-        const d = await rf.memberSignIn(p, k, cc).catch(e => { throw e && e.code === 'bad_login' ? friendly(t('err_bad_pin')) : e; });
+        const d = await rf.memberSignIn(p, k, cc).catch(e => { throw e && e.code === 'bad_login' ? friendly(t('err_bad_pin_staff')) : e; });
         return d && d.session ? d.session : await rf.session();
       }
       const em = email.value.trim().toLowerCase();

@@ -91,7 +91,7 @@ export function renewSheet(id) {
   let pk = pks.find(p => p.id === m.package_id) || pks[0];
   sheet(close => {
     const pay = payBlock({ price: pk.price });
-    const card = h('input', { class: 'input big ltr', name: 'card_code', maxlength: 32, autocomplete: 'off', value: m.card_code || '', placeholder: t('card_scan_ph') });
+    const card = h('input', { class: 'input big ltr', name: 'card_code', maxlength: 32, autocomplete: 'off', value: m.card_code || '', placeholder: t('card_scan_ph'), 'data-enter': 'next' });
     const fC = field(t('card_code'), card, { optional: true, hint: t('card_h') });
     const preview = h('div', { class: 'notice', id: 'rn-preview' });
     const paintPreview = () => fill(preview, t('rn_preview', { d: fmtDate(endFor(pk, renewFrom(member(id).ends))) }));
@@ -109,7 +109,7 @@ export function renewSheet(id) {
       opDone(t('rn_done', { name: m.name, d: fmtDate(member(id).ends) }), op);
     });
     return [h('h3', null, t('rn_title')), h('p', { class: 'muted' }, m.name + (m.member_no != null ? '  #' + m.member_no : '')),
-      picker, pay.el, fC, preview, ok];
+      h('div', { class: 'sheet-cols' }, h('div', { class: 'list' }, picker), h('div', { class: 'list' }, pay.el, fC, preview, ok))];
   }, { name: 'renew', wide: true });
 }
 
@@ -123,7 +123,7 @@ export function newMemberSheet(onDone) {
     const name = h('input', { class: 'input big', dir: 'auto', name: 'name', maxlength: 60, autocomplete: 'off' });
     const cc = gymCountry(), pb = phoneBox({ name: 'phone' }, cc), phone = pb.input;
     const year = h('input', { class: 'input big ltr', inputmode: 'numeric', name: 'birth_year', maxlength: 4, placeholder: '1998', autocomplete: 'off' });
-    const card = h('input', { class: 'input big ltr', name: 'card_code', maxlength: 32, autocomplete: 'off', placeholder: t('card_scan_ph') });
+    const card = h('input', { class: 'input big ltr', name: 'card_code', maxlength: 32, autocomplete: 'off', placeholder: t('card_scan_ph'), 'data-enter': 'next' });
     const gender = seg([['m', t('g_m')], ['f', t('g_f')]], null, null, 'gender');
     const pay = payBlock({ price: pk ? pk.price : 0 });
     const picker = pks.length ? packagePicker('membership', pk && pk.id, p => { pk = p; pay.setPrice(p.price); }) : h('p', { class: 'err' }, t('no_packages'));
@@ -162,9 +162,9 @@ export function newMemberSheet(onDone) {
       if (onDone && mid) onDone(mid);
     });
     return [h('h3', null, t('mem_new')),
-      h('div', { class: 'nm-top' }, h('div', { class: 'list grow' }, h('div', { class: 'grid2' }, fN, fP), h('div', { class: 'grid2' }, h('div', null, lbl(t('nm_gender'), gender.el), gErr), fY), fC),
-        h('div', { class: 'photo-col' }, ph, phBtn)),
-      picker, pay.el, err, ok];
+      h('div', { class: 'sheet-cols' },
+        h('div', { class: 'list' }, h('div', { class: 'photo-row' }, ph, phBtn), fN, fP, h('div', { class: 'grid2' }, h('div', null, lbl(t('nm_gender'), gender.el), gErr), fY), fC),
+        h('div', { class: 'list' }, picker, pay.el, err, ok))];
   }, { name: 'new-member', wide: true });
 }
 
@@ -256,8 +256,9 @@ export function ptSellSheet(id) {
       const op = await addOp('pt_sell', args);
       opDone(t('pt_done', { name: m.name, p: nameOf(pk) }), op);
     });
-    return [h('h3', null, t('pt_sell')), h('p', { class: 'muted' }, m.name), lbl(t('pt_trainer'), tr.el), trErr, picker, pay.el,
-      canCommission() ? fCm : null, h('p', { class: 'hint' }, t('pt_consent')), ok];
+    return [h('h3', null, t('pt_sell')), h('p', { class: 'muted' }, m.name),
+      h('div', { class: 'sheet-cols' }, h('div', { class: 'list' }, lbl(t('pt_trainer'), tr.el), trErr, picker),
+        h('div', { class: 'list' }, pay.el, canCommission() ? fCm : null, h('p', { class: 'hint' }, t('pt_consent')), ok))];
   }, { name: 'pt-sell', wide: true });
 }
 export async function ptAttend(sub, m) {
@@ -338,7 +339,6 @@ export function cardSheet(id) {
       opDone(t('card_done', { name: m.name }), op);
     };
     ok.addEventListener('click', save);
-    card.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); save(); } });
     return [h('h3', null, t('card_title')), h('p', { class: 'muted' }, m.name), fC, ok];
   }, { name: 'card' });
 }

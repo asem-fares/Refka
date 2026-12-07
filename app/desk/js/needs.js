@@ -1,7 +1,7 @@
 // Needs you: identity claims, guests and member payment requests (from the snapshot; deciding needs internet),
 // plus desk actions the server refused ("Needs a look").
 import { t } from './i18n.js';
-import { h, fill, run, toast, fmtAgo, fmtTime, money, nameOf } from './ui.js';
+import { h, fill, run, toast, fmtAgo, fmtTime, fmtDate, money, nameOf, phoneText } from './ui.js';
 import { D, onChange, failed, dismissOp, refreshSnapshot } from './core.js';
 import { member, packageById } from './model.js';
 import { payBalanceSheet } from './actions.js';
@@ -47,18 +47,18 @@ function needCard(n) {
   let title, body, yes, no;
   if (n.k === 'pending') {
     title = t('nd_claim', { name: n.name || '' });
-    body = [n.member_no != null ? '#' + n.member_no + '  ' : null, n.phone ? h('span', { class: 'ltr' }, n.phone) : null, n.claimed_name ? '  ·  ' + t('nd_claimed_as', { n: n.claimed_name }) : null];
+    body = [n.member_no != null ? '#' + n.member_no + '  ' : null, n.phone ? h('span', { class: 'ltr' }, phoneText(n.phone)) : null, n.claimed_name ? '  ·  ' + t('nd_claimed_as', { n: n.claimed_name }) : null];
     yes = act(true, () => rf.rpc('owner_decide_pending', { p_membership_id: n.id, p_ok: true }));
     no = act(false, () => rf.rpc('owner_decide_pending', { p_membership_id: n.id, p_ok: false }));
   } else if (n.k === 'guest') {
     title = t('nd_guest', { name: n.name || '' });
-    body = [n.phone ? h('span', { class: 'ltr' }, n.phone) : null, n.gender ? '  ·  ' + t('g_' + n.gender) : null];
+    body = [n.phone ? h('span', { class: 'ltr' }, phoneText(n.phone)) : null, n.gender ? '  ·  ' + t('g_' + n.gender) : null];
     yes = act(true, () => rf.rpc('owner_decide_guest', { p_membership_id: n.id, p_ok: true, p_package_id: null, p_ends: null }));
     no = act(false, () => rf.rpc('owner_decide_guest', { p_membership_id: n.id, p_ok: false, p_package_id: null, p_ends: null }));
   } else if (n.k === 'installment_due') {
     const mid = n.membership_id;
     return h('div', { class: 'card row-card', 'data-need': n.k, 'data-id': n.id },
-      h('div', { class: 'tx' }, h('b', null, t('nd_inst', { name: n.name || '' })), h('small', null, money(n.amount_left != null ? n.amount_left : n.amount, cur()), '  ·  ', t('due_on', { d: n.due_date || '' }))),
+      h('div', { class: 'tx' }, h('b', null, t('nd_inst', { name: n.name || '' })), h('small', null, money(n.amount_left != null ? n.amount_left : n.amount, cur()), '  ·  ', t('due_on', { d: n.due_date ? fmtDate(n.due_date) : '' }))),
       mid ? h('button', { type: 'button', class: 'btn warn', 'data-act': 'pay-balance', onclick: () => payBalanceSheet(mid) }, t('qa_pay')) : null);
   } else {
     const pk = n.package && (n.package.name ? n.package : packageById(n.package.id));

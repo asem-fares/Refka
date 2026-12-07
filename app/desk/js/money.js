@@ -10,9 +10,11 @@ const cur = () => (D.gym && D.gym.currency) || 'EGP';
 export const IN_CATS = ['supplements', 'pt', 'day_pass', 'drinks', 'locker', 'other'];
 export const OUT_CATS = ['electricity', 'water', 'cleaning', 'salary_advance', 'maintenance', 'supplies', 'rent', 'other'];
 const catText = c => { const k = 'cat_' + c; const s = t(k); return s === k ? (c || '') : s; };
-let view = 'today';
+let view = 'today', viewOf = null;
 
 export function moneyScreen(main) {
+  // Today or this shift is a choice of the person at the desk: the next one to sign in starts on today again.
+  const who = D.desk && D.desk.user_id; if (viewOf !== who) { view = 'today'; viewOf = who; }
   const summary = h('div', { id: 'money-summary' });
   const list = h('div', { class: 'tablewrap', id: 'money-list' });
   const closeInfo = h('div', { id: 'close-info' });
@@ -87,7 +89,6 @@ function moneySheet(dir) {
       const op = await addOp(dir === 'in' ? 'cash_in' : 'cash_out', args);
       undoBar(t(dir === 'in' ? 'mo_done_in' : 'mo_done_out', { a: money(a, cur()) }), 5000, async () => { if (await undoOp(op.op_id)) toast(t('undone')); }, null);
     });
-    amount.addEventListener('keydown', e => { if (e.key === 'Enter') ok.click(); });
     return [h('h3', null, dir === 'in' ? t('mo_add_in') : t('mo_add_out')), fA,
       h('div', { class: 'field' }, h('span', { class: 'label' }, t('mo_cat')), cat.el),
       method ? h('div', { class: 'field' }, h('span', { class: 'label' }, t('rn_method')), method.el) : null, fN, ok];
@@ -122,7 +123,7 @@ function closeDaySheet() {
       h('div', { class: 'kv big' }, h('span', null, t('cd_expected')), h('b', { class: 'ltr', id: 'cd-expected' }, money(expected, cur())),
         h('span', null, t('cd_cash_in')), h('b', { class: 'ltr small' }, money(M.shift_in, cur())), h('span', null, t('cd_cash_out')), h('b', { class: 'ltr small' }, money(M.shift_out, cur()))),
       fC, diff, fN, ok];
-  }, { name: 'close-day' });
+  }, { name: 'close-day', noEnter: true });
 }
 
 /** Day / shift close summary card. Print is optional. */

@@ -1,6 +1,6 @@
 // Setup wizard: six steps, each saved on "Save and continue". He can leave and come back; the step is remembered.
 import { t } from './i18n.js';
-import { h, run, fmtDate, money, nameOf, icon } from './ui.js';
+import { h, run, fmtDate, money, nameOf, icon, confirmSheet } from './ui.js';
 import { S, rpc, setGym, loadGym, brandOf, payOf, hasPay, activePackages, mem, linkPrefix } from './state.js';
 import { go } from './nav.js';
 import { frame, langButton } from './shell.js';
@@ -12,10 +12,16 @@ const stepKey = () => 'step_' + (S.gym ? S.gym.id : 'new');
 export const savedStep = () => (S.gym ? Math.min(STEPS, Math.max(2, parseInt(mem.get(stepKey()), 10) || 2)) : 1);
 const remember = n => { if (S.gym) mem.set(stepKey(), String(n)); };
 
+let lastNext = 0;   // when the last step was saved: the second tap of a double tap lands on the next step's button
 function nextBar(label, onNext, extra) {
   const err = h('div', { class: 'err', role: 'alert' });
   const btn = h('button', { type: 'button', class: 'btn primary full', 'data-act': 'next' }, label);
-  btn.addEventListener('click', async () => { const r = await run(btn, err, onNext); if (r.ok && r.data) go(r.data); });
+  // The same spot holds "Save and continue" on every step: the second tap of a double tap must not save the next step too.
+  btn.addEventListener('click', async () => {
+    if (Date.now() - lastNext < 450) return;
+    const r = await run(btn, err, onNext);
+    if (r.ok && r.data) { lastNext = Date.now(); go(r.data); }
+  });
   return h('div', { class: 'list' }, err, btn, extra || null);
 }
 
@@ -51,7 +57,13 @@ export function wizard(n) {
   }
   if (n === 5) {
     const im = importer();
-    const cont = h('button', { type: 'button', class: 'btn primary full', 'data-act': 'next', onclick: () => go(to(6)) }, t('continue'));
+    // Rows he read but did not add yet would be lost by moving on: ask first.
+    const cont = h('button', { type: 'button', class: 'btn primary full', 'data-act': 'next', onclick: async () => {
+      if (Date.now() - lastNext < 450) return;
+      const n = im.pending();
+      if (n && !await confirmSheet(t('wz5_pending_q', { n }), t('wz5_pending_h'), t('wz5_pending_go'))) return;
+      go(to(6));
+    } }, t('continue'));
     // Coming from Smart Manager: the Excel export goes in as is.
     let smBox = null;
     const smBtn = h('button', { type: 'button', class: 'btn ghost full', 'data-act': 'imx-open', 'aria-expanded': 'false', onclick: () => {

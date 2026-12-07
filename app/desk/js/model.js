@@ -260,6 +260,15 @@ export function checkinsToday() {
     if (c.at && gymDay(Date.parse(c.at)) !== day) continue;
     out.push({ membership_id: c.membership_id, at: c.at, status: 'done', via: c.via, expired: !!c.expired });
   }
+  // desk_snapshot has no list of today's check-ins: the last visit of each member (kept with the snapshot) tells who
+  // came in today from other desks, the app or before this sign in. One row per member, at his last check-in.
+  if (D.snap && !D.snap.checkins_today && D.snap.last_visits) {
+    const here = new Set(out.map(c => c.membership_id));
+    for (const [id, at] of Object.entries(D.snap.last_visits)) {
+      if (here.has(id) || !at || gymDay(Date.parse(at)) !== day) continue;
+      out.push({ membership_id: id, at, status: 'done', server: true });
+    }
+  }
   return out.sort((a, b) => (a.at < b.at ? 1 : -1));
 }
 /** A check-in for this member in the last 3 hours (local or from the server)? */
@@ -355,7 +364,7 @@ export const noteNewMember = () => newSince.push(Date.now());
 const unsentNew = () => newSince.filter(t => !D.snap || t > (D.snap.fetched_at || 0)).length;
 export function counters() {
   const today = todayGym(), T = (D.snap && D.snap.totals_today) || {};
-  const list = checkinsToday().filter(c => c.status !== 'failed');
+  const list = checkinsToday().filter(c => c.status !== 'failed' && !c.server);
   const unsent = kind => D.ops.filter(o => o.kind === kind && usable(o) && !reflected(o) && gymDay(Date.parse(o.at)) === today).length;
   const checkins = D.snap && D.snap.checkins_today ? list.length : (Number(T.checkins) || 0) + unsent('checkin');
   const lim = new Date(now() - 2 * 3600e3).toISOString();

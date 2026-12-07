@@ -42,14 +42,16 @@ export function gymEditor() {
     // Live check: the format is checked here; a link used by a live gym is found through gym_public.
     const remote = debounce(async v => {
       if (known[v] === undefined) { try { known[v] = !!(await rf.rpc('gym_public', { p_slug: v })); } catch (e) { return; } }
-      if (slug.value !== v) return;
+      if (slug.value.replace(/-+$/, '') !== v) return;
       if (known[v]) { show('bad', t('err_slug_taken')); suggest(v); } else show('good', t('slug_ok'));
     }, 450);
     const check = () => {
       const v = slug.value; fill(sugg);
       if (!v) return show('', '');
-      if (!slugOk(v)) return show('bad', t('err_slug_bad'));
-      show('', ''); remote(v);
+      // a dash at the end is fine while he is still typing ("ego-"): it is dropped on save
+      const vv = v.replace(/-+$/, '');
+      if (!slugOk(vv)) return show(v !== vv && vv.length < 3 ? '' : 'bad', t('err_slug_bad'));
+      show('', ''); remote(vv);
     };
     slug.addEventListener('input', () => {
       slug.value = latinDigits(slug.value).toLowerCase().replace(/[^a-z0-9-]+/g, '-').replace(/^-+/, '').replace(/-{2,}/g, '-').slice(0, 30);
@@ -170,9 +172,18 @@ function shrinkLogo(file) {
     const url = URL.createObjectURL(file), img = new Image();
     img.onload = () => {
       URL.revokeObjectURL(url);
+      // The whole logo fits in the square (a wide "EGO GYM" word mark is never cut); the empty sides take the colour
+      // of the logo's own corner, so a logo on a yellow card stays on yellow.
       const side = 192, cv = document.createElement('canvas'); cv.width = cv.height = side;
-      const x = cv.getContext('2d'), s = Math.max(side / img.width, side / img.height), w = img.width * s, hh = img.height * s;
-      x.fillStyle = '#fff'; x.fillRect(0, 0, side, side);
+      const x = cv.getContext('2d'), s = Math.min(side / img.width, side / img.height), w = img.width * s, hh = img.height * s;
+      let bg = '#fff';
+      try {
+        const c1 = document.createElement('canvas'); c1.width = c1.height = 1;
+        const g1 = c1.getContext('2d'); g1.drawImage(img, 0, 0, 1, 1, 0, 0, 1, 1);
+        const px = g1.getImageData(0, 0, 1, 1).data;
+        if (px[3] > 200) bg = `rgb(${px[0]},${px[1]},${px[2]})`;
+      } catch (e) { /* white */ }
+      x.fillStyle = bg; x.fillRect(0, 0, side, side);
       x.drawImage(img, (side - w) / 2, (side - hh) / 2, w, hh);
       let out = cv.toDataURL('image/jpeg', 0.82);
       if (out.length > 40000) out = cv.toDataURL('image/jpeg', 0.6);
@@ -186,11 +197,12 @@ function shrinkLogo(file) {
 export function brandEditor() {
   const b = brandOf(S.gym);
   let primary = safeColor(b.primary), accent = safeColor(b.accent), logo = safeLogo(b.logo), theme = themeOf(b);
-  let fromLogo = [], logoNote = '';
+  let fromLogo = [], logoNote = '', fromLogoPicked = false;   // fromLogoPicked: the colours came from the last logo, not from him
+  const DEF = { primary: COLORS[0][1], accent: ACCENTS[0][1] };
   const lz = h('div', { class: 'lz' }), prev = h('div', { class: 'mprev' });
   const logoErr = h('div', { class: 'err', role: 'alert' });
   const file = h('input', { type: 'file', accept: 'image/png,image/jpeg,image/webp', hidden: true });
-  const removeBtn = h('button', { type: 'button', class: 'btn link', onclick: () => { logo = null; fromLogo = []; logoNote = ''; paint(); } }, t('logo_remove'));
+  const removeBtn = h('button', { type: 'button', class: 'btn link', onclick: () => { logo = null; fromLogo = []; logoNote = ''; if (fromLogoPicked) { primary = DEF.primary; accent = DEF.accent; fromLogoPicked = false; } paint(); } }, t('logo_remove'));
   const pickBtn = h('button', { type: 'button', class: 'btn ghost sm', onclick: () => file.click() });
   const noteEl = h('div', { class: 'hint', id: 'logo-colors' });
   file.addEventListener('change', async () => {
@@ -201,12 +213,16 @@ export function brandEditor() {
     // The gym's identity starts from its logo: take its real colours when it has some.
     const lc = await logoColors(logo);
     fromLogo = lc.colors;
-    if (!lc.muted && lc.colors.length) { primary = lc.colors[0].toUpperCase(); if (lc.colors[1]) accent = lc.colors[1].toUpperCase(); logoNote = t('logo_cols'); }
-    else logoNote = t('logo_mono');
+    if (!lc.muted && lc.colors.length) { primary = lc.colors[0].toUpperCase(); if (lc.colors[1]) accent = lc.colors[1].toUpperCase(); logoNote = t('logo_cols'); fromLogoPicked = true; }
+    else {
+      // A black and white logo after a colourful one: the old logo's colours go too, as the note promises.
+      if (fromLogoPicked) { primary = DEF.primary; accent = DEF.accent; fromLogoPicked = false; }
+      logoNote = t('logo_mono');
+    }
     paint();
   });
   const swBtn = (n, hex, get, set) => {
-    const btn = h('button', { type: 'button', class: 'sw', role: 'radio', 'aria-label': n, 'data-c': hex, style: { background: hex }, onclick: () => { set(hex); paint(); } });
+    const btn = h('button', { type: 'button', class: 'sw', role: 'radio', 'aria-label': n, 'data-c': hex, style: { background: hex }, onclick: () => { set(hex); fromLogoPicked = false; paint(); } });
     btn._get = get; return btn;
   };
   const prim = h('div', { class: 'swatches', role: 'radiogroup', 'aria-label': t('color_primary') });
@@ -329,7 +345,8 @@ export function parseDate(v) {
 }
 function matchPackage(cell) {
   const s = latinDigits(cell).trim().toLowerCase(); if (!s) return null;
-  const pk = S.packages;
+  // Two packages can share a name ("شهر" for men and for women): the general one (no category, shown) goes first.
+  const pk = S.packages.slice().sort((a, b) => (a.active === false) - (b.active === false) || !!a.category - !!b.category);
   let p = pk.find(x => (x.name || '').toLowerCase() === s || (x.name_ar || '') === s);
   if (p) return p;
   let months = null;
@@ -339,7 +356,7 @@ function matchPackage(cell) {
   else if (s === 'شهرين') months = 2;
   else if (s === 'سنة' || s === 'سنه' || s === 'year' || s === '1 year') months = 12;
   else if (s === 'نص سنة' || s === 'نص سنه') months = 6;
-  return months ? pk.find(x => (daysOf(x) || 0) === months * 30) || pk.find(x => x.months === months) || null : null;
+  return months ? pk.find(x => (daysOf(x) || 0) === months * 30 && !x.sessions) || pk.find(x => (daysOf(x) || 0) === months * 30) || pk.find(x => x.months === months) || null : null;
 }
 /** Turn pasted text (Excel, Sheets, WhatsApp list) into rows. Columns can come in any order. */
 export function parseMembers(text) {
@@ -419,7 +436,7 @@ export function importer({ onDone } = {}) {
     previewBox.hidden = !rows.length;
     summary.className = 'notice' + (bad ? ' warn' : ' ok');
     summary.textContent = bad ? t('imp_sum_bad', { ok: good, bad }) : t('imp_sum_ok', { ok: good });
-    fill(sendBtn, t('imp_send', { n: good })); sendBtn.disabled = !good;
+    fill(sendBtn, t('imp_send', { n: good })); sendBtn.disabled = !good; sendBtn.hidden = !good;
     fill(listEl, rows.map(r => {
       const pk = S.packages.find(p => p.id === (r.package_id || defPkg.value));
       const ends = r.ends || defEnd.value;
@@ -482,7 +499,7 @@ export function importer({ onDone } = {}) {
     errs.forEach(e => { const row = good[e.row - base]; if (row) { row.srv = t('err_row_' + e.code) === 'err_row_' + e.code ? errText(e) : t('err_row_' + e.code); failed.add(row); } });
     rows = rows.filter(x => x.err || failed.has(x));
     result.hidden = false;
-    result.textContent = t('imp_done', { a: res.added || 0, u: res.updated || 0 }) + (failed.size ? ' ' + t('imp_done_bad', { n: failed.size }) : '');
+    result.textContent = (res.updated ? t('imp_done', { a: res.added || 0, u: res.updated }) : t('imp_done_a', { a: res.added || 0 })) + (failed.size ? ' ' + t('imp_done_bad', { n: failed.size }) : '');
     paint();
     try { await loadGym(); } catch (e) { /* counts refresh is best effort */ }
     result.scrollIntoView({ block: 'center', behavior: 'smooth' });

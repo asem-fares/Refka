@@ -20,6 +20,10 @@ export function autoName(d, l) {
   const base = named[days] || (ar ? `${days} يوم` : `${days} days`);
   return s ? base + (ar ? ` (${s} زيارة)` : ` (${s} visits)`) : base;
 }
+// The Smart Manager import files new packages under the category 'imported': shown in the screen language.
+const IMPORTED = 'imported';
+const catShow = c => (c === IMPORTED ? t('pk_cat_imported') : c || '');
+const catIn = c => { const v = String(c || '').trim(); return v && v === t('pk_cat_imported') ? IMPORTED : v; };
 const monthsOf = days => Math.min(36, Math.max(1, Math.round((days || 30) / 30)));
 export const daysOf = p => (p ? p.days || (p.months ? p.months * 30 : null) : null);
 
@@ -30,8 +34,8 @@ function payload(d) {
   if (d.steam) extras.steam = d.steam;
   d.custom.forEach(c => { const k = c.name.trim(); if (k && c.n) extras[k.slice(0, 30)] = c.n; });
   const o = {
-    name: d.name.trim() || autoName(d, 'en'), name_ar: d.name_ar.trim() || autoName(d, 'ar'),
-    kind: d.kind, category: d.category.trim() || null,
+    name: d.name.trim() || (!d.autoNames && d.name_ar.trim()) || autoName(d, 'en'), name_ar: d.name_ar.trim() || (!d.autoNames && d.name.trim()) || autoName(d, 'ar'),
+    kind: d.kind, category: catIn(d.category) || null,
     days: single ? null : d.days, months: monthsOf(single ? 30 : d.days),
     sessions: single ? null : d.sessions || null,
     guest_passes: single ? 0 : d.guest_passes || 0, freeze_days: d.kind === 'membership' ? d.freeze_days || 0 : 0,
@@ -64,7 +68,7 @@ export function packagesEditor({ suggest = false, showActive = false } = {}) {
   const empty = h('div', { class: 'empty' }, h('b', null, t('pk_empty')), t('pk_empty_h'));
   const dl = h('datalist', { id: 'pk-cats' });
   const paintCats = () => {
-    const seen = new Set(CAT_SUGGEST[lang()].concat(CAT_SUGGEST[lang() === 'ar' ? 'en' : 'ar']).concat(cards.map(c => c.d.category.trim()).filter(Boolean)));
+    const seen = new Set(CAT_SUGGEST[lang()].concat(CAT_SUGGEST[lang() === 'ar' ? 'en' : 'ar']).concat(cards.map(c => catShow(catIn(c.d.category))).filter(Boolean)));
     fill(dl, [...seen].map(v => h('option', { value: v })));
   };
 
@@ -72,13 +76,13 @@ export function packagesEditor({ suggest = false, showActive = false } = {}) {
   function regroup() {
     const byCat = new Map();
     cards.forEach(c => {   // saved packages come sorted from the server; new cards stay where they were added
-      const k = c.d.category.trim();
+      const k = catIn(c.d.category);
       if (!byCat.has(k)) byCat.set(k, []);
       byCat.get(k).push(c);
     });
     const keys = [...byCat.keys()].sort((a, b) => (a === '' ? 1 : b === '' ? -1 : a.localeCompare(b, lang())));
     fill(groupsEl, keys.map(k => h('section', { class: 'pk-group', 'data-cat': k },
-      keys.length > 1 || k ? h('div', { class: 'section-label', dir: 'auto' }, k || t('pk_cat_none')) : null,
+      keys.length > 1 || k ? h('div', { class: 'section-label', dir: 'auto' }, k ? catShow(k) : t('pk_cat_none')) : null,
       h('div', { class: 'list' }, byCat.get(k).map(c => c.card)))));
     empty.hidden = cards.length > 0;
     paintCats();
@@ -92,7 +96,7 @@ export function packagesEditor({ suggest = false, showActive = false } = {}) {
     const inp = (k, v, attrs) => h('input', Object.assign({ class: 'input', inputmode: 'numeric', maxlength: 7, value: v ?? '', 'data-k': k }, attrs || {}));
 
     const kindSeg = h('div', { class: 'seg', role: 'radiogroup', 'aria-label': t('pk_kind') });
-    const cat = h('input', { class: 'input', dir: 'auto', maxlength: 40, list: 'pk-cats', value: d.category, 'data-k': 'category', placeholder: t('pk_cat_ph') });
+    const cat = h('input', { class: 'input', dir: 'auto', maxlength: 40, list: 'pk-cats', value: catShow(d.category), 'data-k': 'category', placeholder: t('pk_cat_ph') });
     const catChips = h('div', { class: 'chips' });
     const days = inp('days', d.days, { maxlength: 4 });
     const dayChips = h('div', { class: 'chips' });
@@ -160,7 +164,7 @@ export function packagesEditor({ suggest = false, showActive = false } = {}) {
       fS.hidden = single; fG.hidden = single; fF.hidden = d.kind !== 'membership'; extrasBox.parentElement.hidden = single;
       const auto = { en: autoName(d, 'en'), ar: autoName(d, 'ar') };
       if (d.autoNames) { nm.placeholder = auto.en; nmAr.placeholder = auto.ar; }
-      title.textContent = (lang() === 'ar' ? nmAr.value || auto.ar : nm.value || auto.en);
+      title.textContent = (lang() === 'ar' ? nmAr.value || nm.value || auto.ar : nm.value || nmAr.value || auto.en);
       const bits = [d.price ? money(d.price) : null, single ? null : t('pk_dn', { n: d.days || '?' }), d.sessions ? t(d.kind === 'pt' ? 'pk_sn' : 'pk_vn', { n: d.sessions }) : null,
         d.guest_passes ? t('pk_gn', { n: d.guest_passes }) : null, d.active ? null : t('pk_hidden')].filter(Boolean);
       sub.textContent = bits.join(' · ');
@@ -183,8 +187,8 @@ export function packagesEditor({ suggest = false, showActive = false } = {}) {
     moreBtn.addEventListener('click', () => { more.hidden = !more.hidden; moreBtn.setAttribute('aria-expanded', String(!more.hidden)); paint(); });
 
     const c = {
-      d, card, err, orig,
-      blank() { return !d.id && d.price == null; },
+      d, card, err, orig, touched: false,
+      blank() { return !d.id && d.price == null && !this.touched; },
       check() {
         let ok = true;
         [fDays, fP, fS, fB, fU].forEach(f => f.setErr(''));
@@ -202,6 +206,9 @@ export function packagesEditor({ suggest = false, showActive = false } = {}) {
       },
       dirty() { return !d.id || JSON.stringify(payload(d)) !== this.orig; },
     };
+    // Changing the kind, category, sessions, names or offer of a suggested card means he wants it: no silent skip.
+    card.addEventListener('input', e => { if (e.target !== price) c.touched = true; });
+    card.addEventListener('click', e => { if (e.target.closest('[data-pkind], [data-cat-pick], [data-act="offer"], [data-act="extra-add"]')) c.touched = true; });
     del.addEventListener('click', async () => {
       if (d.id) {
         if (!await confirmSheet(t('pk_del_q', { n: title.textContent }), t('pk_del_h'), t('pk_delete'), true)) return;

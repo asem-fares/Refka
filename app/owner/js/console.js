@@ -8,6 +8,7 @@ import { frame, setNeedsDot } from './shell.js';
 import { gymEditor, brandEditor, packagesEditor, payEditor, importer, safeLogo } from './parts.js';
 import { A, amt, amtIn, amtOut } from './api11.js';
 import { svgEl, gymHour } from './ui.js';
+import { palette } from '../../lib/brand.js';
 import { remindersTile, regionSummary, messagesSummary } from './messages.js';
 
 const rf = window.rf;
@@ -31,7 +32,9 @@ export function linkBox(link = memberLink(), id = 'member-link', okKey = 'copied
 }
 function posterEl() {
   const g = S.gym, b = brandOf(g), logo = safeLogo(b.logo), name = nameOf(g);
-  return h('div', { class: 'poster', style: { background: b.primary } },
+  // Same colours as the members' app (theme, contrast): white text on a yellow brand is unreadable when printed.
+  const pal = palette(b, false);
+  return h('div', { class: 'poster', style: { background: pal.primary, color: pal.onPrimary } },
     h('div', { class: 'center', style: { display: 'flex', flexDirection: 'column', gap: '8px', width: '100%' } },
       h('div', { class: 'plogo' }, logo ? h('img', { src: logo, alt: '' }) : initial(name)),
       h('div', { class: 'pname', dir: 'auto' }, name)),
@@ -223,7 +226,8 @@ export function homeScreen() {
   fill(needsEl, h('div', { class: 'boot', style: { minHeight: '120px' } }, h('span', { class: 'spin big' })));
 
   const tile = (k, v, to, cls, extra) => {
-    const kids = [h('b', null, v == null ? '0' : Number(v).toLocaleString('en-US')), h('span', null, t(k)), extra || null];
+    // Before the first answer (slow or no internet) a dash, never a 0 that reads like a real figure.
+    const kids = [h('b', null, v == null ? (loadedOnce ? '0' : '–') : Number(v).toLocaleString('en-US')), h('span', null, t(k)), extra || null];
     return to ? h('button', { type: 'button', class: 'stat tap' + (cls ? ' ' + cls : ''), 'data-stat': k, onclick: () => go(to) }, kids)
       : h('div', { class: 'stat' + (cls ? ' ' + cls : ''), 'data-stat': k }, kids);
   };
@@ -239,19 +243,19 @@ export function homeScreen() {
       h('div', { class: 'brow-hd' }, h('span', { class: 'tx' }, t('hm_men', { n: male.toLocaleString('en-US') })), h('span', null, t('hm_women', { n: female.toLocaleString('en-US') }))),
       h('div', { class: 'meter big', role: 'img', 'aria-label': t('hm_split', { a: male, b: female }) }, h('i', { class: 'm-in', style: { width: (male / mf * 100) + '%' } }), h('i', { class: 'm-w', style: { width: (female / mf * 100) + '%' } }))) : null);
     const ci = Number(s.checkins_today || 0);
-    fill(todayEl, h('div', { class: 'hd' }, h('div', { class: 'tx' }, h('b', { class: 'big-num', 'data-stat': 'st_today' }, ci.toLocaleString('en-US')), h('small', null, t('st_today'))),
+    fill(todayEl, h('div', { class: 'hd' }, h('div', { class: 'tx' }, h('b', { class: 'big-num', 'data-stat': 'st_today' }, loadedOnce ? ci.toLocaleString('en-US') : '–'), h('small', null, t('st_today'))),
       trendEl(s.checkins_prev != null ? change(ci, Number(s.checkins_prev)) : null, 'tr_week'),
       can('members') ? h('button', { type: 'button', class: 'btn ghost sm', 'data-act': 'today-list', onclick: () => go('members/f/today') }, t('hm_who')) : null),
       hourChart(s.checkins_hourly));
     fill(extraEl,
       tile('st_expiring', s.expiring_7d, mem('soon'), s.expiring_7d ? 'warn' : ''),
-      tile('st_balance', null, can('money') ? 'reports/installments/month' : mem('balance'), s.balance_due_total ? 'warn' : '', null),
+      can('money') ? tile('st_balance', null, 'reports/installments/month', s.balance_due_total ? 'warn' : '', null) : null,
       tile('st_pt', s.pt_active, can('money') || can('staff') ? 'reports/pt/month' : null),
       tile('st_refkas', s.refkas, null));
-    const bal = extraEl.querySelector('[data-stat="st_balance"] b'); if (bal) bal.textContent = money(s.balance_due_total || 0);
+    const bal = extraEl.querySelector('[data-stat="st_balance"] b'); if (bal) bal.textContent = loadedOnce ? money(s.balance_due_total || 0) : '–';
     if (can('money')) {
       const mt = (k, v, range, prev) => h('button', { type: 'button', class: 'stat tap money-tile', 'data-money': range, onclick: () => go('money/' + range) },
-        h('span', null, t(k)), h('b', null, money(amtIn(v))),
+        h('span', null, t(k)), h('b', null, loadedOnce ? money(amtIn(v)) : '–'),
         amtOut(v) ? h('small', null, t('mn_out_short', { n: money(amtOut(v)) })) : null,
         prev ? trendEl(change(amtIn(v), amtIn(prev)), 'tr_month') : null);
       fill(moneyEl, mt('hm_today', d.money_today, 'today'), mt('hm_month', d.money_month, 'month', d.money_prev_month));
@@ -542,6 +546,7 @@ export function deskScreen() {
       h('ol', { class: 'steps' }, steps.map(k => h('li', null, t(k)))),
       h('div', { class: 'notice' }, h('b', null, t('desk_off_t')), ' ', t('desk_off')),
       h('div', { class: 'notice warn' }, h('b', null, t('desk_4g_t')), ' ', t('desk_4g')),
-      h('p', { class: 'hint' }, t('desk_who'))));
+      h('p', { class: 'hint' }, t('desk_who')),
+      can('staff') ? h('button', { type: 'button', class: 'btn ghost full', 'data-act': 'desk-add-staff', onclick: () => go('staff/edit/new') }, '+ ' + t('sf_add')) : null));
 }
 export { route };
