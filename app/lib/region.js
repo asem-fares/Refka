@@ -48,7 +48,11 @@ export function countryOfZone(tz) {
 }
 export const zoneBelongs = (tz, code) => { const c = countryOfZone(tz); return !!c && c.code === country(code).code; };
 /** The owner's likely country from the browser time zone, else Egypt. */
-export const guessCountry = () => (countryOfZone(browserZone()) || country(DEFAULT_COUNTRY)).code;
+export const guessCountry = () => {
+  // "Join now" on refka.tech passes the country the visitor picked for prices (?country=SA): that wins.
+  try { const q = (new URLSearchParams(location.search).get('country') || '').toUpperCase(); if (BY.has(q)) return q; } catch (e) { /* no location (tests) */ }
+  return (countryOfZone(browserZone()) || country(DEFAULT_COUNTRY)).code;
+};
 /** Country, zone (browser zone when it belongs to the country), currency and week start for a new gym. */
 export function regionDefaults(code) {
   const c = country(code), bz = browserZone();

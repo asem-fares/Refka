@@ -2,6 +2,7 @@
 import { money as fmtMoney } from '../lib/region.js';
 export const T = {
   en: {
+    payBank: 'Bank transfer', payBankL: 'Transfer details', bankTo: 'Send {a} by bank transfer to', refHB: 'From the transfer or wallet receipt, so the desk can match it.',
     back: 'Back', retry: 'Try again', loading: 'Loading…', cancel: 'Cancel', save: 'Save', close: 'Close', copy: 'Copy', copied: 'Copied', copyFail: 'Could not copy. Press and hold the text to copy it.',
     next: 'Next', you: 'You', langName: 'English', otherLang: 'العربية', powered: 'Powered by Refka',
     tabHome: 'Home', tabRefka: 'Refka', tabMe: 'Me', refka: 'Refka', bTT: 'Train together?',
@@ -172,6 +173,7 @@ export const T = {
     nfRenewedNote: 'A receipt when you renew always comes, so you know it went through.',
   },
   ar: {
+    payBank: 'تحويل بنكي', payBankL: 'بيانات التحويل', bankTo: 'حوّل {a} تحويل بنكي على', refHB: 'من إيصال التحويل أو المحفظة، عشان الديسك يطابقه.',
     back: 'رجوع', retry: 'جرّب تاني', loading: 'بنحمّل…', cancel: 'إلغاء', save: 'احفظ', close: 'اقفل', copy: 'انسخ', copied: 'اتنسخ', copyFail: 'معرفناش ننسخ. دوس على الكلام كتير عشان تنسخه.',
     next: 'التالي', you: 'إنت', langName: 'العربية', otherLang: 'English', powered: 'بيشتغل بـ Refka',
     tabHome: 'الرئيسية', tabRefka: 'رفقة', tabMe: 'أنا', refka: 'رفقة', bTT: 'نتمرن سوا؟',
@@ -379,7 +381,9 @@ export function applyLang() {
   document.documentElement.lang = cur;
   document.documentElement.dir = cur === 'ar' ? 'rtl' : 'ltr';
 }
+const INTL = { payInsta: 'payBank', payInstaL: 'payBankL', instaTo: 'bankTo', refH: 'refHB' };
 export function t(k, v) {
+  if (k in INTL) { const c = (typeof window !== 'undefined' && window.rf && window.rf.country && window.rf.country()) || 'EG'; if (c !== 'EG') k = INTL[k]; }   // Egypt-only payment names elsewhere: generic words
   let s = T[cur][k];
   if (s == null) s = T.en[k];
   if (s == null) return k;

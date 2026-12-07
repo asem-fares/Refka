@@ -67,7 +67,7 @@ select.input{appearance:auto}
 .row.tight>*{flex:0 1 auto}
 .grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .grid2>*{min-width:0}
-.pwbox{position:relative;display:flex}
+.pwbox{position:relative;display:flex;direction:ltr}   /* the field is LTR in every language, so the Show button and the padding both sit on its right */
 .pwbox .input{padding-inline-end:88px}
 .pwbox button{position:absolute;inset-inline-end:4px;top:4px;bottom:4px;border:0;background:none;color:var(--accent);font-weight:600;font-size:13px;padding:0 12px;cursor:pointer;border-radius:9px}
 .slugbox{display:flex;align-items:stretch;border:1px solid var(--line);border-radius:12px;background:var(--surface2);overflow:hidden;direction:ltr}

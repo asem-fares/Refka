@@ -1,6 +1,7 @@
 // Owner console copy. English and Egyptian Arabic, same keys in both. Simple words, no jargon.
 const T = {
   en: {
+    pay_bank: 'Bank transfer', pay_bank_h: 'Your IBAN, account number or a payment link.', pay_wallet_h2: 'A mobile wallet number members can send money to.',
     lang_other: 'العربية', back: 'Back', cancel: 'Cancel', save: 'Save', saved: 'Saved.', save_next: 'Save and continue', continue: 'Continue',
     add: 'Add', edit: 'Edit', fix: 'Fix', remove: 'Remove', retry: 'Try again', refresh: 'Refresh', optional: '(optional)', done: 'Done', needed: 'Needed', later: 'Optional',
     show: 'Show', hide: 'Hide', deleted: 'Deleted.', someone: 'A member', oops: 'Something went wrong', nav: 'Main menu',
@@ -344,6 +345,7 @@ const T = {
     day_1: '1 day', day_n: '{n} days', ses_1: '1 session', ses_n: '{n} sessions',
   },
   ar: {
+    pay_bank: 'تحويل بنكي', pay_bank_h: 'رقم حسابك (IBAN) أو لينك دفع.', pay_wallet_h2: 'رقم محفظة موبايل الأعضاء يحوّلوا عليه.',
     lang_other: 'English', back: 'رجوع', cancel: 'إلغاء', save: 'احفظ', saved: 'اتحفظ.', save_next: 'احفظ وكمّل', continue: 'كمّل',
     add: 'ضيف', edit: 'عدّل', fix: 'صلّح', remove: 'شيل', retry: 'جرّب تاني', refresh: 'حدّث', optional: '(اختياري)', done: 'تمام', needed: 'لازم', later: 'اختياري',
     show: 'اظهر', hide: 'اخفي', deleted: 'اتمسحت.', someone: 'عضو', oops: 'حصلت مشكلة', nav: 'القائمة الرئيسية',
@@ -678,7 +680,9 @@ export const lang = () => cur;
 export function setLang(l) { cur = l === 'ar' ? 'ar' : 'en'; try { localStorage.setItem(KEY, cur); } catch (e) { /* private mode */ } applyLang(); }
 export function applyLang() { const r = document.documentElement; r.lang = cur; r.dir = cur === 'ar' ? 'rtl' : 'ltr'; }
 /** t('key', {n: 3}). An unknown key comes back as the key itself. */
+const INTL = { pay_insta: 'pay_bank', pay_insta_h: 'pay_bank_h', pay_wallet_h: 'pay_wallet_h2' };
 export function t(k, v) {
+  if (k in INTL) { const c = (typeof window !== 'undefined' && window.rf && window.rf.country && window.rf.country()) || 'EG'; if (c !== 'EG') k = INTL[k]; }   // Egypt-only payment names elsewhere: generic words
   let s = T[cur][k]; if (s === undefined) s = T.en[k]; if (s === undefined) return k;
   if (v) for (const x in v) s = s.split('{' + x + '}').join(v[x]);
   return s;
