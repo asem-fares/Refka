@@ -87,6 +87,9 @@ export function applyGym(brand) {
   const pal = palette(brandNow, darkMq.matches);
   const st = document.documentElement.style;
   st.setProperty('--g', pal.primary); st.setProperty('--g2', pal.accent); st.setProperty('--gt', pal.text); st.setProperty('--gon', pal.onPrimary);
+  // gradients on brand surfaces deepen away from the text colour: towards black under white text, towards white under
+  // dark text (a yellow brand turned olive under black text and the small labels on it faded)
+  st.setProperty('--gshade', pal.onPrimary === '#ffffff' ? '#000' : '#fff');
   document.documentElement.dataset.theme = pal.mode;
   // the browser bar and the installed app's status bar take the colour that runs
   const meta = document.querySelector('meta[name="theme-color"]');

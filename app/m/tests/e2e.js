@@ -255,6 +255,12 @@ async function runLang(browser, lang) {
     await P0.page.goto(BASE + '/app/?g=atlas'); await P0.screen('auth');
     await P0.page.click('form button[type="submit"]');
     await P0.page.waitForFunction(() => document.querySelector('form .err').textContent.trim()); await P0.check('auth-empty');
+    // an Arabic keyboard types Arabic-Indic digits: the PIN keeps them as 0-9 instead of dropping them
+    await P0.page.click('input[name="pin"]'); await P0.page.keyboard.type('١٢٣٤٥٦');
+    must(await P0.page.inputValue('input[name="pin"]') === '123456', 'Arabic-Indic digits typed into the PIN were lost');
+    await P0.page.fill('input[name="pin"]', '');
+    // forgot the PIN: the desk sets a new one, said on the spot (no new account offered for an existing number)
+    await P0.page.click('#forgotpin'); await P0.page.waitForSelector('#forgotbox .note'); await P0.check('auth-forgot-pin');
     await P0.expectFail(async () => {      // a seeded member with the wrong PIN gets the "no account" card, never a crash
       await P0.page.fill('input[name="phone"]', SEED.karim); await P0.page.fill('input[name="pin"]', '000000');
       await P0.page.click('form button[type="submit"]'); await P0.page.waitForSelector('#noacc');
@@ -541,6 +547,9 @@ async function runLang(browser, lang) {
     await PA.page.click('.excard[data-ex="bench_press"] .setrow[data-set="1"] .setn');
     must(await PA.page.locator('.excard[data-ex="bench_press"] .setn[aria-pressed="true"]').count() === 2, 'set done ticks do not toggle');
     { const kv = await PA.page.inputValue('.excard[data-ex="bench_press"] .setrow[data-set="1"] .kg input'); must(kv === '25', 'kg stepper did not add 2.5 twice: ' + kv); }
+    { const rp = '.excard[data-ex="bench_press"] .setrow[data-set="0"] .reps input';      // Arabic-Indic digits typed by hand
+      await PA.page.fill(rp, '١٢'); await PA.page.dispatchEvent(rp, 'change');
+      must(await PA.page.inputValue(rp) === '12', 'reps typed in Arabic-Indic digits were not read: ' + await PA.page.inputValue(rp)); }
     await PA.page.click('#addex'); await PA.sheet();
     await PA.page.click('#exparts [data-part="legs"]'); await PA.page.fill('input[name="exq"]', C.ex2);
     await PA.page.click('#exlist [data-key="squat"]'); await PA.page.waitForSelector('.excard[data-ex="squat"]');

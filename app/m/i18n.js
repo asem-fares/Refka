@@ -18,6 +18,7 @@ export const T = {
     joinH: 'Join {g} on your phone', joinP: 'Your membership, your check-in QR and the people you train with, in the gym\'s own app.',
     joinSafe: 'Your number is never shown to other members.',
     phoneL: 'Mobile number', pinL: 'PIN (6 digits)', pinHint: 'First time here? Choose 6 digits you will remember.', pin2L: 'Type the PIN again',
+    forgotPin: 'Forgot your PIN?', forgotPinP: 'Ask the front desk at {g} for a new PIN. They give it to you in a few seconds, and your membership and workouts stay as they are.', forgotPinNoAcc: 'Forgot it? The front desk can give you a new PIN.',
     go: 'Continue', e_phone: 'Enter your mobile number, for example {ex}.', e_pin: 'The PIN is 6 digits.', e_pin2: 'The two PINs are not the same.',
     noAccH: 'No account with this number and PIN', noAccP: 'If you already have an account, check the PIN and try again. First time here? Create your account with this number.',
     createAcc: 'Create my account', newAccH: 'Create your account', newAccP: 'Type your PIN once more so we know it is right.', changeNum: 'Use another number',
@@ -30,7 +31,7 @@ export const T = {
     openApp: 'Open my app',
     // home
     hi: 'Hi {n}', st_active: 'Active', st_soon: 'Ends soon', st_ended: 'Ended', st_guest: 'Waiting for the gym', st_none: 'No package yet',
-    memH: 'Membership', endsOn: 'Ends {d}', endedOn: 'Ended {d}', noEnd: 'No end date', daysLeft: 'days left', lastDay: 'Last day is today',
+    memH: 'Membership', endsOn: 'Ends {d}', endedOn: 'Ended {d}', noEnd: 'No end date', daysLeft: 'days left', daysLeftFew: 'days left', visitsLeft: 'Visits left: {n}', frozenTill: 'Frozen until {d}. Your days are paused.', balanceDue: '{a} still to pay. You can pay it at the front desk.', lastDay: 'Last day is today',
     guestCard: '{g} has not approved you yet. Tell the front desk you joined.',
     qrH: 'Your check-in QR', qrP: 'Show it at the desk. It changes every minute, so a screenshot will not work.',
     qrGuest: 'Your QR opens once {g} approves you.', qrExpired: 'Your membership has ended, so the QR is off. Renew to get it back.',
@@ -40,7 +41,7 @@ export const T = {
     aboutGym: 'About {g}',
     // renew
     rnH: 'Pay {g}', rn1: 'Pick a package', rn2: 'How do you want to pay?', rn3: 'Send the proof',
-    month1: '1 month', monthN: '{n} months', offerUntil: 'Offer until {d}',
+    month1: '1 month', monthN: '{n} months', offerUntil: 'Offer until {d}', daysN: '{n} days', visitsN: '{n} visits', qrStale: 'This code is out of date. Connect to the internet to get a new one, or give the desk your member number.', homeCached: 'Could not refresh. This is what we saw last time.',
     payInsta: 'InstaPay', payWallet: 'Wallet', payDesk: 'Cash at the desk',
     instaTo: 'Send {a} by InstaPay to', walletTo: 'Send {a} to this wallet number', cashP: 'Pay {a} at the front desk. They confirm it and your membership updates here.',
     ref: 'Transaction reference', refH: 'From the InstaPay or wallet receipt, so the desk can match it.', e_ref: 'Add the reference number from the receipt, at least 4 characters.',
@@ -145,7 +146,7 @@ export const T = {
     // staff clock page
     ckTitle: 'Staff clock', ckWorking: 'Checking the code and your location…', ckNoTokH: 'Scan the code at the desk', ckNoTokP: 'This page opens when you scan the staff code on the reception screen with your phone camera.',
     ckSignIn: 'Sign in', ckNoAccP: 'Check the PIN. First time on this phone with this number? Create your account; the gym links it to your name on the team list.',
-    ckAuthH: 'Sign in once', ckAuthP: 'Your number and PIN, the same as in the {g} app. This phone remembers you after that.', ckRemember: 'Only you can clock with your account. Do not share your PIN.',
+    ckAuthH: 'Sign in once', ckAuthP: 'Your number and PIN, the same as in the {g} app. This phone remembers you after that.', ckRemember: 'Only you can clock with your account. Do not share your PIN.', ckForgotP: 'Ask your manager or the front desk for a new PIN. They can set one in a few seconds.',
     ckLocGo: 'Share location and clock', ckLocH: 'Your location, just now', ckLocP: '{g} checks that you are inside the gym when you clock in or out.',
     ckLoc1: 'Only this moment is checked. You are not tracked.', ckLoc2: 'When your phone asks, tap Allow.',
     ckIn: 'Clocked in', ckOut: 'Clocked out', ckLate: '{n} min late', ckNewDevice: 'New phone for your account. The manager will confirm it is yours.',
@@ -188,6 +189,7 @@ export const T = {
     joinH: 'ادخل {g} من موبايلك', joinP: 'اشتراكك، وكود الدخول، والناس اللي بتتمرن معاهم، في تطبيق الجيم نفسه.',
     joinSafe: 'رقمك عمره ما بيظهر لأعضاء تانيين.',
     phoneL: 'رقم الموبايل', pinL: 'الرقم السري (6 أرقام)', pinHint: 'أول مرة؟ اختار 6 أرقام تفتكرهم.', pin2L: 'اكتب الرقم السري تاني',
+    forgotPin: 'نسيت الرقم السري؟', forgotPinP: 'اطلب رقم سري جديد من الديسك في {g}. بيدوهولك في ثواني، واشتراكك وتمارينك زي ما هم.', forgotPinNoAcc: 'نسيته؟ الديسك يقدر يديك رقم سري جديد.',
     go: 'كمّل', e_phone: 'اكتب رقم موبايلك، مثلًا {ex}.', e_pin: 'الرقم السري 6 أرقام.', e_pin2: 'الرقمين السريين مش زي بعض.',
     noAccH: 'مفيش حساب بالرقم ده والرقم السري ده', noAccP: 'لو عندك حساب، راجع الرقم السري وجرّب تاني. أول مرة؟ اعمل حسابك بالرقم ده.',
     createAcc: 'اعمل حسابي', newAccH: 'اعمل حسابك', newAccP: 'اكتب الرقم السري مرة كمان عشان نتأكد إنه صح.', changeNum: 'استخدم رقم تاني',
@@ -196,10 +198,10 @@ export const T = {
     e_about: 'اكتب اسمك، واختار راجل ولا ست، واكتب سنة ميلادك.', e_year: 'اكتب سنة الميلاد زي 1998.',
     joinGo: 'ادخل {g}', notYou: 'مش رقمك؟ اخرج',
     matchedH: 'أهلًا يا {n}', matchedTag: 'في قايمة الجيم', matchedP: '{g} عندها رقمك في قايمة الأعضاء، واشتراكك جاهز.',
-    guestH: 'فاضل خطوة يا {n}', guestTag: 'مستني موافقة الجيم', guestP: 'رقمك لسه مش في قايمة {g}، فالجيم لازم توافق عليك الأول. قول للديسك إنك سجّلت. لحد ما يوافقوا، كود الدخول والمجتمع مقفولين.',
+    guestH: 'فاضل خطوة يا {n}', guestTag: 'مستني موافقة الجيم', guestP: 'رقمك لسه مش في قايمة {g}، فالجيم لازم يوافق عليك الأول. قول للديسك إنك سجّلت. لحد ما يوافقوا، كود الدخول والمجتمع مقفولين.',
     openApp: 'افتح تطبيقي',
     hi: 'أهلًا يا {n}', st_active: 'شغّال', st_soon: 'قرّب يخلص', st_ended: 'خلص', st_guest: 'مستني موافقة الجيم', st_none: 'لسه مفيش باقة',
-    memH: 'الاشتراك', endsOn: 'بيخلص {d}', endedOn: 'خلص {d}', noEnd: 'من غير تاريخ انتهاء', daysLeft: 'يوم فاضل', lastDay: 'آخر يوم النهارده',
+    memH: 'الاشتراك', endsOn: 'بيخلص {d}', endedOn: 'خلص {d}', noEnd: 'من غير تاريخ انتهاء', daysLeft: 'يوم فاضل', daysLeftFew: 'أيام فاضلة', visitsLeft: 'فاضل لك {n}', frozenTill: 'متجمّد لحد {d}. أيامك واقفة لحد ما يخلص.', balanceDue: 'باقي {a} من تمن الباقة. تقدر تدفعه في الديسك.', lastDay: 'آخر يوم النهارده',
     guestCard: '{g} لسه ما وافقتش عليك. قول للديسك إنك سجّلت.',
     qrH: 'كود الدخول بتاعك', qrP: 'ورّيه للديسك. بيتغير كل دقيقة، فالسكرين شوت مش هتنفع.',
     qrGuest: 'كود الدخول هيفتح لما {g} توافق عليك.', qrExpired: 'اشتراكك خلص، فكود الدخول مقفول. جدّد عشان يرجع.',
@@ -208,7 +210,7 @@ export const T = {
     renew: 'جدّد', payFirst: 'ادفع باقة', rnWait: 'مستنيين {g} تأكد', rnWaitP: 'الديسك بيراجع الدفع ويأكد. تاريخ الانتهاء الجديد هيظهر هنا بعدها.',
     aboutGym: 'عن {g}',
     rnH: 'ادفع لـ {g}', rn1: 'اختار باقة', rn2: 'هتدفع إزاي؟', rn3: 'ابعت الإثبات',
-    month1: 'شهر', monthN: '{n} شهور', offerUntil: 'العرض لحد {d}',
+    month1: 'شهر', monthN: '{n} شهور', offerUntil: 'العرض لحد {d}', daysN: '{n} يوم', visitsN: '{n} زيارة', qrStale: 'الكود ده قديم. اتصل بالنت عشان يجيلك كود جديد، أو قول للديسك رقم عضويتك.', homeCached: 'معرفناش نحدّث البيانات. ده آخر اللي شفناه.',
     payInsta: 'إنستاباي', payWallet: 'محفظة', payDesk: 'كاش في الديسك',
     instaTo: 'حوّل {a} بإنستاباي على', walletTo: 'حوّل {a} على رقم المحفظة ده', cashP: 'ادفع {a} في الديسك. هم يأكدوا واشتراكك يتحدّث هنا.',
     ref: 'رقم العملية', refH: 'من إيصال إنستاباي أو المحفظة، عشان الديسك يطابقه.', e_ref: 'اكتب رقم العملية من الإيصال، 4 حروف أو أرقام على الأقل.',
@@ -253,7 +255,7 @@ export const T = {
     limitPost: 'وصلت لحد البوستات بتاع النهارده. جرّب بكرة.', limitChat: 'بتبعت بسرعة. استنى شوية.', limitReport: 'بعتّ بلاغات كتير النهارده. لو الموضوع مستعجل كلّم الديسك.',
     st_hidden: 'الجيم خفت البوست ده', joinAgainP: 'عندك حساب على Refka باسم {n}. ادخل {g} بنفس البروفايل.', viewProfile: 'شوف البروفايل',
     avatarL: 'صورة البروفايل', yourNumber: 'رقمك', hiddenChat: 'إنتوا الاتنين مبقاش ينفع تشوفوا بعض، فالشات اتقفل.', memEnded: 'اشتراكك خلص.',
-    signedOutT: 'الجلسة خلصت. ادخل تاني.', unread: 'جديد', e_nameShort: 'اسمك لازم يكون حرفين على الأقل.', codeIn: 'كود جديد بعد {s} ثانية',
+    signedOutT: 'الجلسة خلصت. ادخل تاني.', unread: 'جديد', e_nameShort: 'اسمك لازم يكون حرفين على الأقل.', codeIn: 'كود جديد بعد {s}',
     justNow: 'دلوقتي', agoM: 'من {n} دقيقة', agoH: 'من {n} ساعة', agoD: 'من {n} يوم',
     tabTrain: 'تمرين', tabGym: 'الجيم', tabStaff: 'الشغل',
     gateSocialOff: 'البحث عن شريك تمرين والفيد للأعضاء من 18 سنة وفوق، بعد ما الجيم تسجّل بياناتك. كود الدخول والتمارين شغالين عادي.',
@@ -270,7 +272,7 @@ export const T = {
     teamH: 'فريق الجيم', teamEmpty: 'الجيم لسه ما ضافتش الفريق في التطبيق.',
     qGoal: 'هدفك إيه؟', qLevel: 'مستواك', qDays: 'بتتمرن كام يوم في الأسبوع؟', qDaysH: 'رقم تقريبي كفاية.', qTimes: 'بتيجي إمتى عادةً؟', qFocus: 'بتتمرن إيه أكتر؟',
     qYears: 'بقالك قد إيه بتتمرن؟', qPartner: 'بتدور على حد تتمرن معاه؟', qPref: 'تتمرن مع',
-    privOnly: 'ده ليك إنت بس. الجيم مش بتشوفه.', heightL: 'الطول (سم)', weightL: 'الوزن (كجم)', injL: 'إصابات أو وجع لازم ناخد بالنا منه (اختياري)', injH: 'مثلًا: أسفل الضهر، الركبة الشمال.', injPh: 'مفيش',
+    privOnly: 'ده ليك إنت بس. الجيم مش بيشوفه.', heightL: 'الطول (سم)', weightL: 'الوزن (كجم)', injL: 'إصابات أو وجع لازم ناخد بالنا منه (اختياري)', injH: 'مثلًا: أسفل الضهر، الركبة الشمال.', injPh: 'مفيش',
     e_height: 'الطول بالسنتي، من 100 لـ 230.', e_weight: 'الوزن بالكيلو، من 30 لـ 300.',
     ob1H: 'هدفك', ob1P: '3 شاشات سريعة عشان التطبيق يناسبك. تقدر تعدّي في أي وقت.', ob2H: 'بتتمرن إزاي', ob2P: 'بنستخدم ده عشان نقترح عليك ناس بتيجي نفس وقتك.',
     ob3H: 'الشريك والجسم', ob3P: 'آخر واحدة. بيانات جسمك بتفضل سر.', obDone: 'خلصت', obSkip: 'عدّي', obStep: 'خطوة {n} من {m}',
@@ -303,8 +305,8 @@ export const T = {
     inviteBtn: 'ادعي', inviteSentT: 'الدعوة اتبعتت لـ {n}.', e_inviteDup: 'عندك ربط أو دعوة مع العضو ده.',
     logClient: 'سجّل تمرين {n}', clientHistEmpty: 'لسه مفيش تمارين. سجّل أول تمرين.',
     ckTitle: 'حضور الفريق', ckWorking: 'بنتأكد من الكود ومكانك…', ckNoTokH: 'صوّر الكود اللي في الديسك', ckNoTokP: 'الصفحة دي بتفتح لما تصوّر كود الفريق اللي على شاشة الريسبشن بكاميرا موبايلك.',
-    ckSignIn: 'ادخل', ckNoAccP: 'راجع الرقم السري. أول مرة بالرقم ده على الموبايل ده؟ اعمل حسابك، والجيم بتربطه باسمك في قايمة الفريق.',
-    ckAuthH: 'ادخل مرة واحدة', ckAuthP: 'رقمك والرقم السري، نفس اللي في تطبيق {g}. الموبايل هيفتكرك بعد كده.', ckRemember: 'محدش غيرك يقدر يسجّل بحسابك. ما تقولش الرقم السري لحد.',
+    ckSignIn: 'ادخل', ckNoAccP: 'راجع الرقم السري. أول مرة بالرقم ده على الموبايل ده؟ اعمل حسابك، والجيم بيربطه باسمك في قايمة الفريق.',
+    ckAuthH: 'ادخل مرة واحدة', ckAuthP: 'رقمك والرقم السري، نفس اللي في تطبيق {g}. الموبايل هيفتكرك بعد كده.', ckRemember: 'محدش غيرك يقدر يسجّل بحسابك. ما تقولش الرقم السري لحد.', ckForgotP: 'اطلب رقم سري جديد من المدير أو الديسك. بيعملوه في ثواني.',
     ckLocGo: 'ابعت المكان وسجّل', ckLocH: 'مكانك، دلوقتي بس', ckLocP: '{g} بتتأكد إنك جوه الجيم وإنت بتسجّل حضور أو انصراف.',
     ckLoc1: 'بنشوف اللحظة دي بس. محدش بيتابعك.', ckLoc2: 'لما الموبايل يسألك، دوس سماح.',
     ckIn: 'اتسجّل حضورك', ckOut: 'اتسجّل انصرافك', ckLate: 'متأخر {n} دقيقة', ckNewDevice: 'موبايل جديد على حسابك. المدير هيأكد إنه بتاعك.',
@@ -393,7 +395,8 @@ export function t(k, v) {
 export const has = k => T.en[k] != null;
 // Known key -> label; unknown value (older data, another client) -> shown as it is.
 // Older or hand-made data may hold free text ("Build muscle", "Intermediate", "night") instead of a key.
-const ALIAS = { x_: { beginner: 'new', intermediate: 'mid', advanced: 'adv', pro: 'pro', expert: 'pro' }, s_: { night: 'late', noon: 'afternoon' } };
+const ALIAS = { x_: { beginner: 'new', intermediate: 'mid', advanced: 'adv', pro: 'pro', expert: 'pro' }, s_: { night: 'late', noon: 'afternoon' },
+  g_: { build_muscle: 'muscle', muscle_gain: 'muscle', lose_fat: 'fat', fat_loss: 'fat', lose_weight: 'fat', weight_loss: 'fat', get_stronger: 'strength', stronger: 'strength', fitness: 'fit', get_fit: 'fit', general_fitness: 'fit' } };
 export function keyOf(prefix, val) {
   if (val == null || val === '') return null;
   const v = String(val);
@@ -459,6 +462,21 @@ export function ago(d) {
   return fdate(x);
 }
 export function money(n, cur3) { return fmtMoney(n, cur3 || 'EGP', cur); }
+// Arabic phone keyboards often type Arabic-Indic (٠١٢) or Persian (۰۱۲) digits and the Arabic decimal mark (٫).
+// Every number a member types goes through this before it is checked or sent.
+export const latin = s => String(s == null ? '' : s).replace(/[٠-٩]/g, d => String(d.charCodeAt(0) - 0x660)).replace(/[۰-۹]/g, d => String(d.charCodeAt(0) - 0x6F0)).replace(/[٫،]/g, '.');
+// Counted words. Arabic: 1 and 2 have their own forms, 3 to 10 the plural, 11 and up the singular.
+const AR_N = {
+  set: ['مجموعة واحدة', 'مجموعتين', 'مجموعات', 'مجموعة'], ex: ['تمرين واحد', 'تمرينين', 'تمارين', 'تمرين'],
+  day: ['يوم واحد', 'يومين', 'أيام', 'يوم'], visit: ['زيارة واحدة', 'زيارتين', 'زيارات', 'زيارة'], sec: ['ثانية', 'ثانيتين', 'ثواني', 'ثانية'],
+};
+const EN_N = { set: 'setsN', ex: 'exN', day: 'daysN', visit: 'visitsN' };
+export function count(kind, n) {
+  n = Number(n) || 0;
+  if (cur !== 'ar' || !AR_N[kind]) return n === 1 ? '1 ' + { set: 'set', ex: 'exercise', day: 'day', visit: 'visit' }[kind] : t(EN_N[kind], { n });
+  const f = AR_N[kind];
+  return n === 1 ? f[0] : n === 2 ? f[1] : n >= 3 && n <= 10 ? n + ' ' + f[2] : n + ' ' + f[3];
+}
 export function months(n) {
   n = Number(n) || 0;
   if (cur === 'ar') return n === 1 ? 'شهر' : n === 2 ? 'شهرين' : n <= 10 ? n + ' شهور' : n + ' شهر';

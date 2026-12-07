@@ -1,6 +1,6 @@
 // Staff tab (only when staff_me() returns this gym): my role and shift, clocking in by scanning the desk code,
 // and for trainers: my clients, inviting a member, and logging a client's session with the member logger.
-import { t, L, fdate, dayLabel } from './i18n.js';
+import { t, L, fdate, dayLabel, latin } from './i18n.js';
 import { h, fill, icon, btn, tag, note, gate, empty, act, load, toast, avatar, openSheet, closeSheet } from './ui.js';
 import { S, rf, screens, push, gymName, gid, canTrain } from './core.js';
 import { W, historyBlock, bestsBlock, learnLast } from './train.js';
@@ -85,7 +85,7 @@ function paintClients(box) {
 function inviteSheet(after) {
   openSheet(t('inviteH'), () => {
     const no = h('input', { class: 'in num', type: 'text', inputmode: 'numeric', name: 'memno', maxlength: '7', placeholder: '1042', autocomplete: 'off' });
-    no.addEventListener('input', () => { const v = no.value.replace(/[^\d]/g, '').slice(0, 7); if (v !== no.value) no.value = v; });
+    no.addEventListener('input', () => { const v = latin(no.value).replace(/[^\d]/g, '').slice(0, 7); if (v !== no.value) no.value = v; });
     const err = h('div', { class: 'err', role: 'alert' });
     const go = btn(t('inviteBtn'), null, 'wide', { type: 'submit', id: 'invitego' });
     const form = h('form', { class: 'col errhost', novalidate: true, onsubmit: ev => {

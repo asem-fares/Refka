@@ -2,7 +2,7 @@
 import { t, L } from './i18n.js';
 import { h, fill, icon, btn, tag, gate, load, avatar, gymLogo } from './ui.js';
 import { S, rf, screens, push, gymName, gid, isMember } from './core.js';
-import { fetchHome, pkgCard, copyRow } from './home.js';
+import { fetchHome, pkgCard, copyRow, pkgsFor } from './home.js';
 
 let staffCache = null;          // {gym, rows}: the trainer picker in Train uses it too
 export async function staffPublic(force) {
@@ -32,7 +32,7 @@ screens.gym = () => ({
     const team = h('div', { class: 'col', id: 'staff' });
     scr.appendChild(box);
     function paint() {
-      const pkgs = S.gym.packages || [], pay = S.gym.pay || {};
+      const pkgs = pkgsFor(S.gym.packages || []), pay = S.gym.pay || {};
       const kids = [h('section', { class: 'card g center', id: 'gymcard' }, gymLogo(S.gym, 'big'), h('h2', { class: 'big' }, gymName()))];
       kids.push(h('div', { class: 'h2' }, t('teamH')), team);
       kids.push(h('div', { class: 'h2' }, t('pkgs')));

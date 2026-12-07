@@ -1,6 +1,6 @@
 // Entry: gym lookup, phone + PIN (sign in, or sign up when there is no account), join the gym.
-import { t, errText, errCode, applyLang } from './i18n.js';
-import { h, fill, icon, btn, tag, field, chips, act, applyGym, gymLogo, loading, onAuthLost, phoneInput } from './ui.js';
+import { t, errText, errCode, applyLang, latin } from './i18n.js';
+import { h, fill, icon, btn, tag, field, chips, act, applyGym, gymLogo, loading, onAuthLost, phoneInput, note } from './ui.js';
 import { S, rf, root, hooks, render, gymName, langButton, setTitle, signOutToEntry, firstTab } from './core.js';
 import { onboarding } from './onboard.js';
 import { pendingCard } from './home.js';
@@ -98,7 +98,7 @@ function authScreen(e) {
   const phoneBox = phoneInput({ name: 'phone', value: e.phone || '' }, dialText(cc), phoneExample(cc)), phone = phoneBox.input;
   const pin = h('input', { class: 'in num', type: 'password', inputmode: 'numeric', autocomplete: 'current-password', name: 'pin', maxlength: '6', pattern: '[0-9]*', value: '' });
   const pin2 = h('input', { class: 'in num', type: 'password', inputmode: 'numeric', autocomplete: 'new-password', name: 'pin2', maxlength: '6', pattern: '[0-9]*' });
-  const digitsOnly = el => el.addEventListener('input', () => { const v = el.value.replace(/[^\d]/g, '').slice(0, 6); if (v !== el.value) el.value = v; });
+  const digitsOnly = el => el.addEventListener('input', () => { const v = latin(el.value).replace(/[^\d]/g, '').slice(0, 6); if (v !== el.value) el.value = v; });
   digitsOnly(pin); digitsOnly(pin2);
   const err = h('div', { class: 'err', role: 'alert' });
   const extra = h('div', { class: 'col' });
@@ -118,7 +118,8 @@ function authScreen(e) {
     if (m === 'offer') {
       go.textContent = t('go');
       const mk = btn(t('createAcc'), () => { setMode('up'); pin2.focus(); }, 'gold wide');
-      fill(extra, h('div', { class: 'card warn', id: 'noacc' }, h('h3', null, t('noAccH')), h('p', { class: 'mu' }, t('noAccP')), mk));
+      fill(extra, h('div', { class: 'card warn', id: 'noacc' }, h('h3', null, t('noAccH')), h('p', { class: 'mu' }, t('noAccP')), mk,
+        h('button', { type: 'button', class: 'linkb', id: 'noaccforgot', onclick: showForgot }, t('forgotPinNoAcc'))));
     }
     if (m === 'up') {
       go.textContent = t('createAcc');
@@ -126,6 +127,10 @@ function authScreen(e) {
         h('button', { type: 'button', class: 'linkb', onclick: () => { setMode('in'); phone.focus(); } }, t('changeNum'))));
     }
   }
+  // Forgot the PIN: only the desk can set a new one (desk_reset_pin), so say that plainly instead of offering a new account.
+  const forgotBox = h('div', { class: 'col', id: 'forgotbox' });
+  function showForgot() { fill(forgotBox, note(t('forgotPinP', { g: gymName() }), 'lock')); forgotBox.scrollIntoView({ block: 'nearest' }); }
+  const forgot = h('button', { type: 'button', class: 'linkb forgotb', id: 'forgotpin', onclick: showForgot }, t('forgotPin'));
   const resetOnEdit = () => { if (mode === 'offer') setMode('in'); };
   phone.addEventListener('input', resetOnEdit); pin.addEventListener('input', resetOnEdit);
 
@@ -146,7 +151,7 @@ function authScreen(e) {
     await afterAuth();
   }
   const form = h('form', { class: 'col errhost', novalidate: true, onsubmit: ev => { ev.preventDefault(); act(go, submit); } },
-    field(t('phoneL'), phoneBox), field(t('pinL'), pin, t('pinHint')), extra, err, go);
+    field(t('phoneL'), phoneBox), field(t('pinL'), pin, t('pinHint')), forgot, forgotBox, extra, err, go);
   page(hero(), form, h('div', { class: 'note' }, icon('lock', 14), h('span', null, t('joinSafe'))));
 }
 
@@ -167,7 +172,7 @@ function joinScreen(e) {
   }
   const name = h('input', { class: 'in', type: 'text', autocomplete: 'name', name: 'name', maxlength: '60', value: e.name || '' });
   const year = h('input', { class: 'in num', type: 'text', inputmode: 'numeric', name: 'year', maxlength: '4', placeholder: '1998', value: e.year || '' });
-  year.addEventListener('input', () => { const v = year.value.replace(/[^\d]/g, '').slice(0, 4); if (v !== year.value) year.value = v; });
+  year.addEventListener('input', () => { const v = latin(year.value).replace(/[^\d]/g, '').slice(0, 4); if (v !== year.value) year.value = v; });
   let gender = e.gender || null;
   const sex = chips([['m', t('man')], ['f', t('woman')]], v => v === gender, v => { gender = v; e.gender = v; }, { 'aria-label': t('sex') });
   const err = h('div', { class: 'err', role: 'alert' });

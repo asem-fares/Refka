@@ -53,7 +53,7 @@ h1,h2,h3,p{margin:0}
 
 /* cards + text */
 .card{background:var(--mcard);border:1px solid var(--mline);border-radius:16px;padding:14px;display:flex;flex-direction:column;gap:10px;min-width:0}
-.card.g{background:linear-gradient(135deg,var(--g),color-mix(in srgb,var(--g) 55%,#000));border:0;color:var(--gon)}
+.card.g{background:linear-gradient(135deg,var(--g),color-mix(in srgb,var(--g) 55%,var(--gshade,#000)));border:0;color:var(--gon)}
 .card.g .mu{color:color-mix(in srgb,var(--gon) 78%,transparent)}
 .card.warn{border-color:var(--warnc)}
 .card.okb{border-color:var(--okc)}
@@ -90,6 +90,7 @@ button.card.sel{border-color:var(--g);box-shadow:0 0 0 1px var(--g)}
 .btn.busy:not(.sec):not(.ghost):not(.danger)::after{border-top-color:var(--gon)}
 .btns{display:flex;gap:8px;flex-wrap:wrap}
 .btns>.btn{flex:1 1 0;min-width:0}
+.forgotb{align-self:flex-start;margin-top:-10px}
 .linkb{border:0;background:none;color:var(--gt);font-weight:700;cursor:pointer;min-height:44px;min-width:44px;justify-content:center;padding:0 6px;display:inline-flex;align-items:center;gap:6px}
 .plain{border:0;background:none;padding:0;cursor:pointer;color:inherit;text-align:start;min-width:0;min-height:44px;display:flex;align-items:center;gap:10px}
 
@@ -147,9 +148,9 @@ textarea.in{resize:none;line-height:1.45}
 .entry{flex:1;overflow-y:auto;padding:calc(10px + env(safe-area-inset-top,0px)) 18px calc(24px + env(safe-area-inset-bottom,0px));display:flex;flex-direction:column;gap:16px;min-height:0}
 .entry>*{flex:0 0 auto}
 .entry .top{display:flex;justify-content:flex-end;min-height:44px}
-.hero{border-radius:22px;padding:22px 18px;background:linear-gradient(150deg,var(--g),color-mix(in srgb,var(--g) 45%,#000));color:var(--gon);display:flex;flex-direction:column;gap:12px;align-items:flex-start;position:relative;overflow:hidden}
+.hero{border-radius:22px;padding:22px 18px;background:linear-gradient(150deg,var(--g),color-mix(in srgb,var(--g) 45%,var(--gshade,#000)));color:var(--gon);display:flex;flex-direction:column;gap:12px;align-items:flex-start;position:relative;overflow:hidden}
 .hero::after{content:"";position:absolute;inset-inline-end:-40px;top:-40px;width:160px;height:160px;border-radius:50%;background:var(--g2);opacity:.22}
-.hero .lg{box-shadow:0 0 0 3px rgba(255,255,255,.22);background:color-mix(in srgb,var(--g) 60%,#000)}
+.hero .lg{box-shadow:0 0 0 3px rgba(255,255,255,.22);background:color-mix(in srgb,var(--g) 60%,var(--gshade,#000))}
 .hero p{color:color-mix(in srgb,var(--gon) 82%,transparent)}
 .hero>*{position:relative;z-index:1}
 .center{display:flex;flex-direction:column;align-items:center;text-align:center;gap:12px}
