@@ -394,6 +394,7 @@ export function t(k, v) {
   let s = T[cur][k]; if (s === undefined) s = T.en[k]; if (s === undefined) return k;
   if (v) for (const x in v) s = s.split('{' + x + '}').join(v[x]);
   if (cur === 'ar') s = arCount(s);
+  else s = s.replace(/(^|[^\d.,])1 (guest passes|days|actions|members|sessions)\b/g, (x, p, w) => p + '1 ' + ({ 'guest passes': 'guest pass', days: 'day', actions: 'action', members: 'member', sessions: 'session' })[w]);
   // money in Arabic ends with its own dot ("ج.م."): no second dot after it at the end of a sentence
   return s.replace(/(\.\u200f?)\.(?=\s|$)/g, '$1');
 }

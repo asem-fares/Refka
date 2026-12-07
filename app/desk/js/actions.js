@@ -55,8 +55,9 @@ function payBlock(opts) {
     fR.hidden = method.get() === 'cash';
     const a = num(amount.value), rest = Math.max(0, toPay() - (Number.isFinite(a) ? a : 0));
     fDue.hidden = !(allowRest && rest > 0);
-    fill(sum, h('div', { class: 'rl' }, h('span', null, t('pay_price')), h('b', { class: 'ltr' }, money(price, cur()))),
-      canDiscount() && num(discount.value) > 0 ? h('div', { class: 'rl' }, h('span', null, t('pay_discount')), h('b', { class: 'ltr neg' }, '-' + money(num(discount.value), cur()))) : null,
+    const disc = canDiscount() && num(discount.value) > 0;
+    fill(sum, disc ? h('div', { class: 'rl' }, h('span', null, t('pay_price')), h('b', { class: 'ltr' }, money(price, cur()))) : null,
+      disc ? h('div', { class: 'rl' }, h('span', null, t('pay_discount')), h('b', { class: 'ltr neg' }, '-' + money(num(discount.value), cur()))) : null,
       h('div', { class: 'rl big' }, h('span', null, t('pay_total')), h('b', { class: 'ltr' }, money(toPay(), cur()))),
       rest > 0 && allowRest ? h('div', { class: 'rl warn' }, h('span', null, t('pay_rest')), h('b', { class: 'ltr' }, money(rest, cur()))) : null);
   }
@@ -64,7 +65,8 @@ function payBlock(opts) {
   amount.addEventListener('input', paint);
   paint();
   return {
-    el: h('div', { class: 'list' }, canDiscount() ? h('div', { class: 'grid2' }, fD, fA) : fA, fDue, lbl(t('rn_method'), method.el), fR, sum),
+    // discount, paid now and the due date of the rest share one row: the confirm button stays on screen at 1366x768
+    el: h('div', { class: 'list' }, h('div', { class: 'pay-row' }, canDiscount() ? fD : null, fA, fDue), lbl(t('rn_method'), method.el), fR, sum),
     setPrice(p) { price = p; amount.value = String(toPay()); paint(); },
     /** Returns the payment fields or null (and marks the errors). */
     read() {

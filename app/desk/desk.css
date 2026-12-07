@@ -277,7 +277,13 @@ textarea.input{min-height:90px;resize:vertical}
 .sheet-cols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:22px;align-items:start}
 .sheet-cols>*{min-width:0}
 .sheet-cols .pkgs{grid-template-columns:repeat(auto-fill,minmax(150px,1fr))}
+.sheet .box.wide:has(.sheet-cols){max-width:1100px}
+.sheet-cols .pkg{min-height:60px}
+.sheet-cols .pkg small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+.sheet-cols .paysum{padding:8px 12px}
 .photo-row{display:flex;align-items:center;gap:14px}
+.pay-row{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:12px;align-items:start}
+.pay-row>*{min-width:0}
 
 /* ---------------------------------------------------------------- pages, filters, tables */
 .page{display:flex;flex-direction:column;gap:14px;min-width:0}
@@ -381,7 +387,7 @@ textarea.input{min-height:90px;resize:vertical}
 .sheet .box.wide{max-width:900px}
 .sheet .box>.x{position:absolute;top:12px;inset-inline-end:12px;border:0;background:var(--surface2);width:44px;height:44px;border-radius:50%;cursor:pointer;display:grid;place-items:center;color:var(--muted)}
 .sheet .box>h3:first-of-type,.sheet .box>.list>.who{padding-inline-end:52px}
-#toasts{position:fixed;bottom:14px;inset-inline-end:14px;z-index:55;display:flex;flex-direction:column;gap:8px;align-items:stretch;width:min(440px,calc(100vw - 28px))}
+#toasts{position:fixed;bottom:14px;inset-inline-end:14px;z-index:80;display:flex;flex-direction:column;gap:8px;align-items:stretch;width:min(440px,calc(100vw - 28px))}
 .toast{background:var(--ink);color:var(--surface);padding:12px 18px;border-radius:12px;font-weight:700;font-size:16px;box-shadow:var(--shadow);max-width:100%;text-align:center}
 .toast.ok{background:var(--ok-strong);color:#fff}
 .toast.bad{background:var(--bad-strong);color:#fff}
@@ -428,3 +434,10 @@ textarea.input{min-height:90px;resize:vertical}
 .phonebox.intl .dial{opacity:.35;text-decoration:line-through}
 .phonebox .input{border:0!important;border-radius:0;background:transparent;box-shadow:none!important;text-align:left;flex:1;min-width:0}
 .phonebox:focus-within{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft, rgba(13,107,110,.15))}
+
+/* 1280x720 laptops: tighter sheets so the confirm button of the wide sheets stays on screen */
+@media (max-height:740px){
+  .sheet{padding:8px}
+  .sheet .box{padding:16px 20px;gap:10px;max-height:calc(100vh - 16px)}
+  .sheet-cols .list{gap:10px}
+}
