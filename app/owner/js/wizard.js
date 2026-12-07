@@ -12,13 +12,18 @@ const stepKey = () => 'step_' + (S.gym ? S.gym.id : 'new');
 export const savedStep = () => (S.gym ? Math.min(STEPS, Math.max(2, parseInt(mem.get(stepKey()), 10) || 2)) : 1);
 const remember = n => { if (S.gym) mem.set(stepKey(), String(n)); };
 
-let lastNext = 0;   // when the last step was saved: the second tap of a double tap lands on the next step's button
+let lastNext = 0;   // when the last step was saved
 function nextBar(label, onNext, extra) {
   const err = h('div', { class: 'err', role: 'alert' });
   const btn = h('button', { type: 'button', class: 'btn primary full', 'data-act': 'next' }, label);
-  // The same spot holds "Save and continue" on every step: the second tap of a double tap must not save the next step too.
-  btn.addEventListener('click', async () => {
-    if (Date.now() - lastNext < 450) return;
+  // A double tap on "Save and continue": the second tap (click count 2) lands on the next step's button and must not
+  // save that step too. A second tap after he did something on the step is a real one.
+  let worked = false;
+  const mark = e => { if (!btn.isConnected) return off(); if (!btn.contains(e.target)) worked = true; };
+  const off = () => ['pointerdown', 'input', 'change', 'keydown'].forEach(k => document.removeEventListener(k, mark, true));
+  ['pointerdown', 'input', 'change', 'keydown'].forEach(k => document.addEventListener(k, mark, true));
+  btn.addEventListener('click', async e => {
+    if (!worked && e.detail > 1 && Date.now() - lastNext < 800) return;
     const r = await run(btn, err, onNext);
     if (r.ok && r.data) { lastNext = Date.now(); go(r.data); }
   });
@@ -58,8 +63,8 @@ export function wizard(n) {
   if (n === 5) {
     const im = importer();
     // Rows he read but did not add yet would be lost by moving on: ask first.
-    const cont = h('button', { type: 'button', class: 'btn primary full', 'data-act': 'next', onclick: async () => {
-      if (Date.now() - lastNext < 450) return;
+    const cont = h('button', { type: 'button', class: 'btn primary full', 'data-act': 'next', onclick: async e => {
+      if (e.detail > 1 && Date.now() - lastNext < 800) return;
       const n = im.pending();
       if (n && !await confirmSheet(t('wz5_pending_q', { n }), t('wz5_pending_h'), t('wz5_pending_go'))) return;
       go(to(6));

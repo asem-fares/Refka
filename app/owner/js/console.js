@@ -226,8 +226,8 @@ export function homeScreen() {
   fill(needsEl, h('div', { class: 'boot', style: { minHeight: '120px' } }, h('span', { class: 'spin big' })));
 
   const tile = (k, v, to, cls, extra) => {
-    // Before the first answer (slow or no internet) a dash, never a 0 that reads like a real figure.
-    const kids = [h('b', null, v == null ? (loadedOnce ? '0' : '–') : Number(v).toLocaleString('en-US')), h('span', null, t(k)), extra || null];
+    // Before the first answer (slow or no internet) an ellipsis, never a 0 that reads like a real figure.
+    const kids = [h('b', null, v == null ? (loadedOnce ? '0' : '…') : Number(v).toLocaleString('en-US')), h('span', null, t(k)), extra || null];
     return to ? h('button', { type: 'button', class: 'stat tap' + (cls ? ' ' + cls : ''), 'data-stat': k, onclick: () => go(to) }, kids)
       : h('div', { class: 'stat' + (cls ? ' ' + cls : ''), 'data-stat': k }, kids);
   };
@@ -243,7 +243,7 @@ export function homeScreen() {
       h('div', { class: 'brow-hd' }, h('span', { class: 'tx' }, t('hm_men', { n: male.toLocaleString('en-US') })), h('span', null, t('hm_women', { n: female.toLocaleString('en-US') }))),
       h('div', { class: 'meter big', role: 'img', 'aria-label': t('hm_split', { a: male, b: female }) }, h('i', { class: 'm-in', style: { width: (male / mf * 100) + '%' } }), h('i', { class: 'm-w', style: { width: (female / mf * 100) + '%' } }))) : null);
     const ci = Number(s.checkins_today || 0);
-    fill(todayEl, h('div', { class: 'hd' }, h('div', { class: 'tx' }, h('b', { class: 'big-num', 'data-stat': 'st_today' }, loadedOnce ? ci.toLocaleString('en-US') : '–'), h('small', null, t('st_today'))),
+    fill(todayEl, h('div', { class: 'hd' }, h('div', { class: 'tx' }, h('b', { class: 'big-num', 'data-stat': 'st_today' }, loadedOnce ? ci.toLocaleString('en-US') : '…'), h('small', null, t('st_today'))),
       trendEl(s.checkins_prev != null ? change(ci, Number(s.checkins_prev)) : null, 'tr_week'),
       can('members') ? h('button', { type: 'button', class: 'btn ghost sm', 'data-act': 'today-list', onclick: () => go('members/f/today') }, t('hm_who')) : null),
       hourChart(s.checkins_hourly));
@@ -252,10 +252,10 @@ export function homeScreen() {
       can('money') ? tile('st_balance', null, 'reports/installments/month', s.balance_due_total ? 'warn' : '', null) : null,
       tile('st_pt', s.pt_active, can('money') || can('staff') ? 'reports/pt/month' : null),
       tile('st_refkas', s.refkas, null));
-    const bal = extraEl.querySelector('[data-stat="st_balance"] b'); if (bal) bal.textContent = loadedOnce ? money(s.balance_due_total || 0) : '–';
+    const bal = extraEl.querySelector('[data-stat="st_balance"] b'); if (bal) bal.textContent = loadedOnce ? money(s.balance_due_total || 0) : '…';
     if (can('money')) {
       const mt = (k, v, range, prev) => h('button', { type: 'button', class: 'stat tap money-tile', 'data-money': range, onclick: () => go('money/' + range) },
-        h('span', null, t(k)), h('b', null, loadedOnce ? money(amtIn(v)) : '–'),
+        h('span', null, t(k)), h('b', null, loadedOnce ? money(amtIn(v)) : '…'),
         amtOut(v) ? h('small', null, t('mn_out_short', { n: money(amtOut(v)) })) : null,
         prev ? trendEl(change(amtIn(v), amtIn(prev)), 'tr_month') : null);
       fill(moneyEl, mt('hm_today', d.money_today, 'today'), mt('hm_month', d.money_month, 'month', d.money_prev_month));
