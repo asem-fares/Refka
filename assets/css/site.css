@@ -1335,6 +1335,45 @@ s.was.drawn { background-size: 100% 2px; }
 @media (max-width: 1240px) { #global .gl-grid { grid-template-columns: repeat(2, 1fr); } }
 @media (max-width: 600px) { #global .gl-grid { grid-template-columns: 1fr; } #global .gl-fact { padding: var(--sp-20); } }
 
+/* 360° ECOSYSTEM ring: eight parts of the gym around one core */
+#eco360 .x-wrap { display: flex; justify-content: center; margin-top: var(--sp-40); }
+#eco360 .x-ring { position: relative; width: min(620px, 100%); aspect-ratio: 1; max-width: 100%; }
+#eco360 .x-orbit { position: absolute; inset: 14%; border-radius: 50%; border: 1.5px dashed var(--bd2); }
+#eco360 .x-orbit::before { content: ""; position: absolute; inset: -1.5px; border-radius: 50%; padding: 2px; background: conic-gradient(from 0deg, var(--p-txt), var(--a), var(--p-txt)); -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask-composite: exclude; opacity: .55; animation: xspin 40s linear infinite; }
+@keyframes xspin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { #eco360 .x-orbit::before { animation: none; } }
+#eco360 .x-core { position: absolute; left: 50%; top: 50%; width: 34%; aspect-ratio: 1; transform: translate(-50%, -50%); border-radius: 50%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; text-align: center; background: radial-gradient(circle at 30% 25%, color-mix(in srgb, var(--p-txt) 22%, var(--card)), var(--card) 70%); border: 1.5px solid var(--bd); box-shadow: 0 30px 80px -30px color-mix(in srgb, var(--p-txt) 55%, transparent), inset 0 1px 0 rgba(255,255,255,.06); }
+#eco360 .x-core b { font-family: var(--font-display); font-size: clamp(15px, 2vw, 19px); color: var(--t1); }
+#eco360 .x-deg { font-family: var(--font-display); font-weight: 800; font-size: clamp(34px, 5.2vw, 58px); line-height: 1; letter-spacing: -2px; background: linear-gradient(120deg, var(--p-txt), var(--a)); -webkit-background-clip: text; background-clip: text; color: transparent; }
+#eco360 .x-core small { font-size: var(--fs-sm); color: var(--t3); letter-spacing: .5px; }
+#eco360 .x-nodes { list-style: none; margin: 0; padding: 0; position: absolute; inset: 0; }
+#eco360 .x-node { --r: 43%; position: absolute; left: calc(50% + var(--r) * sin(calc(var(--i) * 45deg))); top: calc(50% - var(--r) * cos(calc(var(--i) * 45deg))); transform: translate(-50%, -50%); display: flex; align-items: center; gap: var(--sp-8); padding: var(--sp-8) var(--sp-16) var(--sp-8) var(--sp-8); border-radius: var(--r-pill); background: var(--card); border: 1.5px solid var(--bd); box-shadow: 0 10px 30px -18px rgba(0,0,0,.45); font-weight: 600; font-size: var(--fs-card); color: var(--t1); white-space: nowrap; transition: border-color var(--dur-base) var(--ease-std), transform var(--dur-base) var(--ease-std); }
+[dir="rtl"] #eco360 .x-node { padding: var(--sp-8) var(--sp-8) var(--sp-8) var(--sp-16); }
+#eco360 .x-node:hover { border-color: var(--p-txt); transform: translate(-50%, -50%) scale(1.04); }
+#eco360 .x-ic { width: 34px; height: 34px; flex: none; border-radius: 50%; display: grid; place-items: center; color: var(--p-txt); background: color-mix(in srgb, var(--p-txt) 14%, transparent); }
+#eco360 .x-node:nth-child(even) .x-ic { color: var(--a); background: color-mix(in srgb, var(--a) 16%, transparent); }
+#eco360 .x-ic svg { width: 18px; height: 18px; }
+#eco360 .x-aud { display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--sp-16); margin-top: var(--sp-40); }
+#eco360 .x-card { background: var(--card); border: 1.5px solid var(--bd); border-radius: var(--r-card); padding: var(--sp-24); min-width: 0; text-align: start; }
+#eco360 .x-k { font-family: var(--font-display); font-weight: 800; font-size: var(--fs-sm); letter-spacing: 2px; color: var(--a); }
+#eco360 .x-card h3 { margin: var(--sp-8) 0; font-size: clamp(18px, 2vw, 21px); color: var(--t1); }
+#eco360 .x-card p { color: var(--t2); line-height: 1.65; font-size: var(--fs-card); }
+@media (max-width: 900px) { #eco360 .x-node { font-size: var(--fs-sm); } #eco360 .x-aud { grid-template-columns: 1fr; } }
+@media (max-width: 720px) {
+  #eco360 .x-ring { aspect-ratio: auto; display: flex; flex-direction: column; align-items: center; gap: var(--sp-24); }
+  #eco360 .x-orbit { display: none; }
+  #eco360 .x-core { position: relative; left: auto; top: auto; transform: none; width: 190px; }
+  #eco360 .x-nodes { position: static; display: grid; grid-template-columns: 1fr 1fr; gap: var(--sp-8); width: 100%; }
+  #eco360 .x-node { position: static; transform: none; white-space: normal; padding: var(--sp-8); border-radius: 14px; }
+  #eco360 .x-node:hover { transform: none; }
+}
+
+/* "Coming soon" badge for features on the roadmap */
+.soon { display: inline-block; vertical-align: middle; margin-inline-start: var(--sp-8); padding: 2px var(--sp-8); border-radius: var(--r-pill); border: 1px solid color-mix(in srgb, var(--a) 55%, transparent); color: var(--a); font-family: var(--font-display); font-size: 11px; font-weight: 700; letter-spacing: .4px; line-height: 1.6; white-space: nowrap; }
+li .soon { margin-inline-start: 6px; }
+footer .f-tag { max-width: var(--max, 1240px); margin: 0 auto var(--sp-16); color: var(--t3); font-size: var(--fs-sm); }
+footer .f-tag b { color: var(--t1); font-family: var(--font-display); margin-inline-end: 6px; }
+
 /* DESIGN REVIEW FIXES (Dec 2026) ========================================================== */
 /* 1. Phones and tablets: the hero leads with the owner. The member phone mockup pushed the
       retention numbers (the owner's problem) four screens down; the member app is still shown
@@ -1374,3 +1413,8 @@ s.was.drawn { background-size: 100% 2px; }
 footer .f-legal a, a.wa-link, footer a[href^="mailto:"] { position: relative; }
 footer .f-legal a::after, a.wa-link::after, footer a[href^="mailto:"]::after { content: ''; position: absolute; inset: -12px -4px; }
 .lang-btn-nav { min-height: 44px; }
+
+/* Merge polish (Dec 2026): long words in the 360° grid never push the page wider on 320px phones;
+   prices keep their reading order inside Arabic text. */
+@media (max-width: 720px) { #eco360 .x-node { min-width: 0; overflow-wrap: anywhere; hyphens: auto; } }
+[dir="rtl"] .pv, [dir="rtl"] .pb-v { direction: ltr; unicode-bidi: isolate; }
