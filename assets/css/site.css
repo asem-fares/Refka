@@ -1472,3 +1472,5 @@ footer .f-legal a::after, a.wa-link::after, footer a[href^="mailto:"]::after { c
   .hk2 { inset-inline-end: -40px; }
   .hk3 { inset-inline-start: -60px; }
 }
+.hk.hk-off { display: none !important; }
+:lang(ja) h1, :lang(ja) h2, :lang(ja) h3 { word-break: auto-phrase; }

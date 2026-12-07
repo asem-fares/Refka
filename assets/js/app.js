@@ -415,6 +415,7 @@ function applyLang(code) {
   buildCountrySelect();
   renderPrices();
   if (window.gtag) gtag('event', 'language_change', { language: code });
+  try { document.dispatchEvent(new Event('refka:lang')); } catch (e) {}
 }
 
 (function() {
@@ -876,4 +877,36 @@ var CF_ANALYTICS_TOKEN = '';
     }
     mark();
   });
+})();
+
+// HERO CARDS: a floating owner card never covers the headline, in any language or screen width
+(function () {
+  var cards = [].slice.call(document.querySelectorAll('#hero .hk'));
+  if (!cards.length) return;
+  function textRects() {
+    var out = [];
+    ['#hero h1', '#hero .hero-chip', '#hero .hero-body', '#hero .ctas'].forEach(function (sel) {
+      var el = document.querySelector(sel); if (!el) return;
+      var r = document.createRange(); r.selectNodeContents(el);
+      [].push.apply(out, [].slice.call(r.getClientRects()));
+    });
+    return out;
+  }
+  function check() {
+    cards.forEach(function (c) { c.classList.remove('hk-off'); });
+    var rects = textRects(), W = document.documentElement.clientWidth;
+    cards.forEach(function (c) {
+      if (getComputedStyle(c).display === 'none') return;
+      var b = c.getBoundingClientRect(), pad = 12;
+      var hit = b.left < 0 || b.right > W || rects.some(function (t) {
+        return !(b.right + pad < t.left || b.left - pad > t.right || b.bottom < t.top || b.top > t.bottom);
+      });
+      if (hit) c.classList.add('hk-off');
+    });
+  }
+  var t; function soon() { clearTimeout(t); t = setTimeout(check, 120); }
+  window.addEventListener('resize', soon);
+  document.addEventListener('refka:lang', soon);
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(soon); else soon();
+  setTimeout(check, 600);
 })();
