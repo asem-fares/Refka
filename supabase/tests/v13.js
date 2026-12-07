@@ -418,6 +418,10 @@ module.exports = async function v13(T) {
   check('visits_low Arabic: "حصتين" for 2', (await nt1(nT, 'visits_low')).body === 'فاضل لك حصتين في باقتك. جدّد بدري عشان تضمن مكانك.');
   check('visits_low not at 3 visits', !(await nt1(nT3, 'visits_low')));
   const r1 = (await one(`select rf_notice_render('visits_low', 'ar', '{"n": 1}') a, rf_notice_render('visits_low', 'ar', '{"n": 5}') b`));
+  const fem = await one(`select rf_notice_render('last', 'ar', '{"name":"سلمى","gym":"Ego","gym_ar":"إيجو جيم","g":"f"}') a, rf_notice_render('last', 'ar', '{"name":"كريم","gym":"Ego","gym_ar":"إيجو جيم","g":"m"}') b, rf_notice_render('visits_low', 'ar', '{"n":2,"g":"f"}') c`);
+  check('Arabic notice to a woman is feminine', fem.a === 'آخر تذكير مننا يا سلمى. وقت ما تكوني جاهزة، باب إيجو جيم مفتوح ليكي.', fem.a);
+  check('Arabic notice to a man is unchanged', fem.b === 'آخر تذكير مننا يا كريم. وقت ما تكون جاهز، باب إيجو جيم مفتوح لك.', fem.b);
+  check('feminine visits_low keeps the dual form', fem.c === 'فاضل ليكي حصتين في باقتك. جدّدي بدري عشان تضمني مكانك.', fem.c);
   check('visits_low English: "1 session left" for 1 (F5)', (await one(`select rf_notice_render('visits_low', 'en', '{"n": 1}') a`)).a === '1 session left in your package. Renew early to keep your spot.');
   check('visits_low Arabic: "حصة واحدة" for 1, "{n} حصص" otherwise', r1.a === 'فاضل لك حصة واحدة في باقتك. جدّد بدري عشان تضمن مكانك.' && r1.b === 'فاضل لك 5 حصص في باقتك. جدّد بدري عشان تضمن مكانك.', r1);
   await tick(await at('2031-07-01', '22:30'));

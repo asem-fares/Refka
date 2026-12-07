@@ -101,10 +101,10 @@ async function seedEgo(pool, user, users, as, memberUser) {
     const j = await as(key, 'member_join', { p_slug: 'ego', p_name: r.name, p_gender: r.gender, p_birth_year: r.birth_year });
     if (n <= 12) {
       await as('ego_mariam', 'owner_decide_pending', { p_membership_id: j.membership.id, p_ok: true });
-      await as(key, 'update_profile', { p_patch: { goal: ['build_muscle', 'lose_fat', 'get_stronger', 'fitness'][n % 4],
+      await as(key, 'update_profile', { p_patch: { goal: ['muscle', 'fat', 'strength', 'fit'][n % 4],
         level: ['beginner', 'intermediate', 'advanced'][n % 3], times: [['morning'], ['evening'], ['night'], ['afternoon', 'evening']][n % 4],
         days_per_week: 3 + (n % 4), focus: ['weights', 'cardio', 'functional', 'mixed'][n % 4], partner: ['yes', 'maybe', 'no'][n % 3],
-        partner_pref: 'same_gender', years: ['0-1', '1-3', '3+'][n % 3], height_cm: 165 + n, weight_kg: 70 + n, onboarded: true } });
+        partner_pref: 'same', years: ['0-1', '1-3', '3+'][n % 3], height_cm: 165 + n, weight_kg: 70 + n, onboarded: true } });
       out.members.push([r.phone, r.name, '#' + n, n === 12 ? 'member, 16 years old (social off)' : 'member']);
     } else {
       out.pending.push([r.phone, r.name, '#' + n]);
