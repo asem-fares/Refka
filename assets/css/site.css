@@ -1430,13 +1430,8 @@ footer .f-legal a::after, a.wa-link::after, footer a[href^="mailto:"]::after { c
     box-shadow: 0 24px 48px -22px rgba(0,0,0,.6), 0 0 0 1px rgba(255,255,255,.02) inset;
     animation: hk-float 7s var(--ease-std) infinite; }
   .hk1 { top: 24%; inset-inline-start: -224px; }
-  /* the two live cards float over the phone itself, as glass resting on the screen */
-  .hk2 { top: 58%; inset-inline-end: -4px; min-width: 132px; animation-delay: -2.4s; }
-  .hk3 { bottom: 11%; left: -14px; right: -14px; width: auto; max-width: none; flex-direction: row; align-items: center; gap: 10px; animation-delay: -4.6s; }
-  .hk2, .hk3 { background: color-mix(in srgb, var(--card) 62%, transparent); border-color: rgba(255,255,255,.14);
-    -webkit-backdrop-filter: blur(20px) saturate(160%); backdrop-filter: blur(20px) saturate(160%);
-    box-shadow: 0 18px 40px -16px rgba(0,0,0,.75), 0 1px 0 rgba(255,255,255,.08) inset; }
-  .hk3 .hk-t { flex: 1; white-space: nowrap; }
+  .hk2 { top: 52%; inset-inline-end: -128px; animation-delay: -2.4s; }
+  .hk3 { bottom: 9%; inset-inline-start: -196px; flex-direction: row; align-items: center; gap: 10px; max-width: 290px; animation-delay: -4.6s; }
   .hk-l { display: inline-flex; align-items: center; gap: 6px; font-size: 11px; font-weight: 700; letter-spacing: .6px; text-transform: uppercase; color: var(--t3); }
   .hk-v { font-family: var(--font-display); font-size: 26px; line-height: 1.1; font-weight: 800; color: var(--t1); font-variant-numeric: tabular-nums; }
   .hk-up { font-size: 12px; font-weight: 600; color: var(--p-txt); }
@@ -1474,6 +1469,8 @@ footer .f-legal a::after, a.wa-link::after, footer a[href^="mailto:"]::after { c
 /* hero cards on smaller desktops: keep them clear of the headline and inside the screen */
 @media (min-width: 1241px) and (max-width: 1399px) {
   .hk1 { display: none; }
+  .hk2 { inset-inline-end: -40px; }
+  .hk3 { inset-inline-start: -60px; }
 }
 .hk.hk-off { display: none !important; }
 :lang(ja) h1, :lang(ja) h2, :lang(ja) h3 { word-break: auto-phrase; }
