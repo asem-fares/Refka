@@ -1483,3 +1483,5 @@ footer .f-legal a::after, a.wa-link::after, footer a[href^="mailto:"]::after { c
   #global .gl-cur { flex-wrap: nowrap; gap: 6px; }
   #global .gl-cur span { flex: 1 1 0; min-width: 0; justify-content: center; gap: 5px; padding: var(--sp-4) 6px; letter-spacing: .4px; }
 }
+/* every card whose title carries a "soon" badge gets the partners card's dashed border, in every language */
+.eco-card:has(h3 .soon), .app-card:has(h3 .soon), .x-card:has(h3 .soon) { border-style: dashed; border-color: color-mix(in srgb, var(--a) 45%, var(--bd)); }
