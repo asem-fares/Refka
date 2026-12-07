@@ -1353,12 +1353,12 @@ s.was.drawn { background-size: 100% 2px; }
 #eco360 .x-ic { width: 34px; height: 34px; flex: none; border-radius: 50%; display: grid; place-items: center; color: var(--p-txt); background: color-mix(in srgb, var(--p-txt) 14%, transparent); }
 #eco360 .x-node:nth-child(even) .x-ic { color: var(--a); background: color-mix(in srgb, var(--a) 16%, transparent); }
 #eco360 .x-ic svg { width: 18px; height: 18px; }
-#eco360 .x-aud { display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--sp-16); margin-top: var(--sp-40); }
+#eco360 .x-aud { display: grid; grid-template-columns: repeat(4, 1fr); gap: var(--sp-16); margin-top: var(--sp-40); }
 #eco360 .x-card { background: var(--card); border: 1.5px solid var(--bd); border-radius: var(--r-card); padding: var(--sp-24); min-width: 0; text-align: start; }
 #eco360 .x-k { font-family: var(--font-display); font-weight: 800; font-size: var(--fs-sm); letter-spacing: 2px; color: var(--a); }
 #eco360 .x-card h3 { margin: var(--sp-8) 0; font-size: clamp(18px, 2vw, 21px); color: var(--t1); }
 #eco360 .x-card p { color: var(--t2); line-height: 1.65; font-size: var(--fs-card); }
-@media (max-width: 900px) { #eco360 .x-node { font-size: var(--fs-sm); } #eco360 .x-aud { grid-template-columns: 1fr; } }
+@media (max-width: 900px) { #eco360 .x-node { font-size: var(--fs-sm); } #eco360 .x-aud { grid-template-columns: repeat(2, 1fr); } }
 @media (max-width: 720px) {
   #eco360 .x-ring { aspect-ratio: auto; display: flex; flex-direction: column; align-items: center; gap: var(--sp-24); }
   #eco360 .x-orbit { display: none; }
@@ -1417,4 +1417,60 @@ footer .f-legal a::after, a.wa-link::after, footer a[href^="mailto:"]::after { c
 /* Merge polish (Dec 2026): long words in the 360° grid never push the page wider on 320px phones;
    prices keep their reading order inside Arabic text. */
 @media (max-width: 720px) { #eco360 .x-node { min-width: 0; overflow-wrap: anywhere; hyphens: auto; } }
-[dir="rtl"] .pv, [dir="rtl"] .pb-v { direction: ltr; unicode-bidi: isolate; }
+[dir="rtl"] .pv, [dir="rtl"] .pb-v, [dir="rtl"] .hk-v { direction: ltr; unicode-bidi: isolate; }
+
+/* ROUND 2 (Dec 2026): owner-first hero, partners in the ecosystem, the promise section ===================== */
+/* 1. Hero (wide screens): the owner's live numbers float around the member phone, so the first picture is the ecosystem */
+.hk { display: none; }
+@media (min-width: 1241px) {
+  .hk { display: flex; position: absolute; z-index: 3; flex-direction: column; gap: 4px; min-width: 168px; max-width: 230px;
+    padding: 12px 16px; border-radius: 16px; text-align: start;
+    background: color-mix(in srgb, var(--card) 86%, transparent); border: 1px solid var(--bd2);
+    -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px);
+    box-shadow: 0 24px 48px -22px rgba(0,0,0,.6), 0 0 0 1px rgba(255,255,255,.02) inset;
+    animation: hk-float 7s var(--ease-std) infinite; }
+  .hk1 { top: 24%; inset-inline-start: -224px; }
+  .hk2 { top: 52%; inset-inline-end: -128px; animation-delay: -2.4s; }
+  .hk3 { bottom: 9%; inset-inline-start: -196px; flex-direction: row; align-items: center; gap: 10px; max-width: 290px; animation-delay: -4.6s; }
+  .hk-l { display: inline-flex; align-items: center; gap: 6px; font-size: 11px; font-weight: 700; letter-spacing: .6px; text-transform: uppercase; color: var(--t3); }
+  .hk-v { font-family: var(--font-display); font-size: 26px; line-height: 1.1; font-weight: 800; color: var(--t1); font-variant-numeric: tabular-nums; }
+  .hk-up { font-size: 12px; font-weight: 600; color: var(--p-txt); }
+  .hk-live { width: 8px; height: 8px; border-radius: 50%; background: #22c55e; box-shadow: 0 0 0 0 rgba(34,197,94,.6); animation: hk-pulse 2s infinite; }
+  .hk-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--a); flex-shrink: 0; }
+  .hk-t { font-size: 13px; font-weight: 600; color: var(--t1); line-height: 1.35; }
+  .hk-pill { flex-shrink: 0; font-size: 11px; font-weight: 700; padding: 4px 10px; border-radius: var(--r-pill); color: var(--a); background: color-mix(in srgb, var(--a) 15%, transparent); }
+}
+@keyframes hk-float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-8px); } }
+@keyframes hk-pulse { 0% { box-shadow: 0 0 0 0 rgba(34,197,94,.55); } 70% { box-shadow: 0 0 0 8px rgba(34,197,94,0); } 100% { box-shadow: 0 0 0 0 rgba(34,197,94,0); } }
+@media (prefers-reduced-motion: reduce) { .hk, .hk-live { animation: none; } }
+
+/* 2. Ecosystem: the partners card reads as the next ring, not yet live */
+#eco360 .x-card.x-partner { border-style: dashed; border-color: color-mix(in srgb, var(--a) 45%, var(--bd)); }
+#eco360 .x-card.x-partner .x-k { color: var(--a); }
+@media (max-width: 1100px) and (min-width: 901px) { #eco360 .x-aud { grid-template-columns: repeat(2, 1fr); } }
+@media (max-width: 600px) { #eco360 .x-aud { grid-template-columns: 1fr; } }
+
+/* 3. Promise: six commitments, the risk reversal before the questions */
+#promise .pm-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--sp-16); margin-top: var(--sp-40); }
+#promise .pm-card { background: var(--card); border: 1.5px solid var(--bd); border-radius: var(--r-card); padding: var(--sp-24); min-width: 0;
+  transition: border-color var(--dur-base) var(--ease-std), transform var(--dur-base) var(--ease-std); }
+#promise .pm-card:hover { border-color: color-mix(in srgb, var(--p-txt) 55%, var(--bd)); transform: translateY(-2px); }
+#promise .pm-ic { width: 40px; height: 40px; padding: 9px; border-radius: 12px; fill: none; stroke: var(--p-txt); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round;
+  background: color-mix(in srgb, var(--p-txt) 13%, transparent); }
+#promise .pm-card:nth-child(even) .pm-ic { stroke: var(--a); background: color-mix(in srgb, var(--a) 14%, transparent); }
+#promise .pm-card h3 { margin: var(--sp-16) 0 var(--sp-8); font-size: clamp(17px, 1.8vw, 20px); color: var(--t1); }
+#promise .pm-card p { color: var(--t2); line-height: 1.65; font-size: var(--fs-card); }
+@media (max-width: 1100px) { #promise .pm-grid { grid-template-columns: repeat(2, 1fr); } }
+@media (max-width: 600px) { #promise .pm-grid { grid-template-columns: 1fr; gap: var(--sp-12); } #promise .pm-card { padding: var(--sp-20); display: grid; grid-template-columns: auto 1fr; column-gap: var(--sp-16); }
+  #promise .pm-ic { grid-row: span 2; } #promise .pm-card h3 { margin: 2px 0 var(--sp-4); } }
+
+/* 4. The reassurance line under the last call to action */
+.ms-note { text-align: center; margin-top: var(--sp-16); }
+/* hero cards on smaller desktops: keep them clear of the headline and inside the screen */
+@media (min-width: 1241px) and (max-width: 1399px) {
+  .hk1 { display: none; }
+  .hk2 { inset-inline-end: -40px; }
+  .hk3 { inset-inline-start: -60px; }
+}
+.hk.hk-off { display: none !important; }
+:lang(ja) h1, :lang(ja) h2, :lang(ja) h3 { word-break: auto-phrase; }
