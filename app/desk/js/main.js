@@ -2,7 +2,7 @@
 import { palette } from '../../lib/brand.js';
 import { t, lang, setLang, applyLang } from './i18n.js';
 import { h, fill, icon, logoMark, run, field, friendly, sheet, confirmSheet, closeTopSheet, closeAllSheets, sheetOpen, toast, latinDigits, nameOf, fmtAgo, fmtTime, errText, phoneBox } from './ui.js';
-import { D, loadDesk, saveDesk, forgetDesk, refreshSnapshot, startLoops, onChange, waiting, failed, kick, ping, clearAuth, can, setNet } from './core.js';
+import { D, loadDesk, saveDesk, forgetDesk, refreshSnapshot, startLoops, onChange, waiting, othersWaiting, failed, kick, ping, clearAuth, can, setNet } from './core.js';
 import { persist, isMemoryOnly } from './store.js';
 import { checkinScreen, focusCheckin, currentMember, takeKey, showFresh } from './checkin.js';
 import { membersScreen, sheetMemberId } from './members.js';
@@ -213,6 +213,7 @@ function statusSheet() {
         h('span', null, t('st_snap')), h('b', null, D.snap && D.snap.fetched_at ? fmtAgo(D.snap.fetched_at) : t('never')),
         h('span', null, t('st_queue')), h('b', null, String(waiting().length))),
       isMemoryOnly() ? h('div', { class: 'notice warn' }, t('st_memory')) : null,
+      othersWaiting().length ? h('div', { class: 'notice warn', id: 'others-waiting' }, t('st_others', { n: othersWaiting().length, who: [...new Set(othersWaiting().map(o => o.by).filter(Boolean))].join('، ') || '?' })) : null,
       D.auth ? h('div', { class: 'notice warn' }, D.auth === 'expired' ? t('auth_expired', { n: waiting().length }) : t('auth_removed')) : null,
       list.length ? h('ul', { class: 'oplist' }, list.map(o => h('li', null, h('b', null, t('op_' + o.kind)), ' ', h('small', null, fmtTime(o.at))))) : null,
       h('div', { class: 'row end' },

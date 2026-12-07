@@ -969,6 +969,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   const nowS = await nowSec();
   check('desk_snapshot day_keys: yesterday, today, tomorrow (Cairo)', snapK.day_keys.length === 3 && snapK.day_keys[1].day === cairoDayV(nowS) && snapK.day_keys.every(k => k.key === dayKeyV(secretE, k.day)), snapK.day_keys);
   check('desk_snapshot carries members with member_no and no avatars', snapK.members.length === 14 && snapK.members.every(m => m.member_no && !('avatar' in m)));
+  check('desk_snapshot: checkins_today lists today\'s check-ins with member and time', Array.isArray(snapK.checkins_today) && snapK.checkins_today.length === snapK.totals_today.checkins && snapK.checkins_today.every(c => c.membership_id && c.at), [snapK.checkins_today && snapK.checkins_today.length, snapK.totals_today.checkins]);
   check('desk_snapshot: staff list without phones', snapK.staff.length >= 7 && snapK.staff.every(s => !('phone' in s)));
   check('desk_snapshot never carries the qr_secret', !JSON.stringify(snapK).includes(secretE));
   const scE = (tk, k) => as(k || 's_r1', 'owner_scan', { p_token: tk, p_gym: E });

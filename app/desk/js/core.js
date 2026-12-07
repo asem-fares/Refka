@@ -127,6 +127,7 @@ export async function addOp(kind, args, opts = {}) {
     op_id: uuid(), seq: seq++, gym: D.gym.id, kind, args: args || {}, at: new Date(now()).toISOString(),
     hold_until: opts.hold === false ? 0 : Date.now() + (opts.hold || HOLD_MS),
     status: 'queued', tries: 0, next_try: 0, by: D.desk && D.desk.name, created: Date.now(),
+    uid: D.desk && D.desk.user_id,   // who did it: only that person's session sends it, so money stays under her name
   };
   await opStore.put(op);
   D.ops.push(op);
@@ -155,7 +156,10 @@ export async function dismissOp(id) {
   op.status = 'dismissed'; await opStore.put(op); emit();
 }
 export const held = o => (o.hold_until || 0) > Date.now();
-export const waiting = () => D.ops.filter(o => o.status === 'queued');
+/** An op made by another person at this desk (shift changed before it was sent). It waits for that person. */
+export const mine = o => !o.uid || !D.desk || o.uid === D.desk.user_id;
+export const waiting = () => D.ops.filter(o => o.status === 'queued' && mine(o));
+export const othersWaiting = () => D.ops.filter(o => o.status === 'queued' && !mine(o));
 export const failed = () => D.ops.filter(o => o.status === 'failed');
 
 /** The shape desk_sync takes: {op_id, kind, at, data:{fields of the kind}} (staff_mark keeps its in/out in data.kind). */
@@ -216,7 +220,7 @@ export async function syncNow() {
   if (D.syncing) { again = true; return; }   // a send that comes in during a sync runs right after it
   if (!D.gym) return;
   if (D.net !== 'online' || D.auth) return;
-  const due = () => D.ops.filter(o => o.status === 'queued' && !held(o) && (o.next_try || 0) <= Date.now());
+  const due = () => D.ops.filter(o => o.status === 'queued' && mine(o) && !held(o) && (o.next_try || 0) <= Date.now());
   if (!due().length) { scheduleRetry(); return; }
   D.syncing = true; emit();
   let anyDone = false;

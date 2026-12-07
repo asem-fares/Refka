@@ -48,6 +48,7 @@ const T = {
     update_ready: 'A new version of the desk is ready.', update_now: 'Reload',
 
     st_online: 'Online', st_offline: 'Offline', st_syncing: 'Syncing', st_auth: 'Sign in needed',
+    st_others: '{n} actions by {who} are kept on this computer. They are sent under that person\'s name when they sign in here again.',
     st_waiting: '{n} actions waiting', st_waiting_1: '1 action waiting', st_all_sent: 'All sent', st_failed: '{n} refused',
     st_title: 'Connection', st_net: 'Internet', st_last_sync: 'Last sent', st_snap: 'Member list updated', st_queue: 'Actions waiting',
     st_memory: 'This browser is not saving offline data (private window?). Do not close this tab while offline.', st_sync_now: 'Send now',
@@ -235,6 +236,7 @@ const T = {
     update_ready: 'فيه نسخة جديدة من الاستقبال.', update_now: 'حمّل تاني',
 
     st_online: 'متصل', st_offline: 'مفيش نت', st_syncing: 'بيبعت', st_auth: 'محتاج تدخل تاني',
+    st_others: '{n} عمليات عملها {who} محفوظة على الجهاز ده. هتتبعت باسمه أول ما يدخل هنا تاني.',
     st_waiting: '{n} عمليات مستنية', st_waiting_1: 'عملية واحدة مستنية', st_all_sent: 'كله اتبعت', st_failed: '{n} اترفضت',
     st_title: 'الاتصال', st_net: 'النت', st_last_sync: 'آخر إرسال', st_snap: 'آخر تحديث للأعضاء', st_queue: 'عمليات مستنية',
     st_memory: 'المتصفح ده مش بيحفظ حاجة من غير نت (نافذة خاصة؟). ما تقفلش الصفحة والنت فاصل.', st_sync_now: 'ابعت دلوقتي',
