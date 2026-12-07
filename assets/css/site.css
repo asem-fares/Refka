@@ -1485,5 +1485,7 @@ footer .f-legal a::after, a.wa-link::after, footer a[href^="mailto:"]::after { c
 }
 /* every card whose title carries a "soon" badge gets the partners card's dashed border, in every language */
 .eco-card:has(h3 .soon), .app-card:has(h3 .soon), .x-card:has(h3 .soon) { border-style: dashed; border-color: color-mix(in srgb, var(--a) 45%, var(--bd)); }
-/* the core ("الأساس") member app card is framed in the primary teal */
-.app-card.core { border-color: var(--p); }
+/* member app cards: gray border at rest, primary teal on hover ("soon" cards keep their dashed gold border at rest) */
+.app-card, .app-card.core { border-color: var(--bd); transition: border-color var(--dur-base) var(--ease-std); }
+.app-card:has(h3 .soon) { border-color: color-mix(in srgb, var(--a) 45%, var(--bd)); }
+.app-card:hover, .app-card.core:hover, .app-card:has(h3 .soon):hover { border-color: var(--p-txt); }
