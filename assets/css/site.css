@@ -1478,3 +1478,8 @@ footer .f-legal a::after, a.wa-link::after, footer a[href^="mailto:"]::after { c
 /* currency chips: a small flag before each code (SVG, so it shows on every system, Windows included) */
 #global .gl-cur span { display: inline-flex; align-items: center; gap: 6px; }
 #global .gl-flag { width: 18px; height: 12px; flex: none; border-radius: 2px; box-shadow: 0 0 0 1px rgba(255,255,255,.12); overflow: hidden; }
+/* wide screens: all fourteen currencies sit on one line; narrower screens wrap them as before */
+@media (min-width: 1200px) {
+  #global .gl-cur { flex-wrap: nowrap; gap: 6px; }
+  #global .gl-cur span { flex: 1 1 0; min-width: 0; justify-content: center; gap: 5px; padding: var(--sp-4) 6px; letter-spacing: .4px; }
+}
