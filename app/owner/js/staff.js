@@ -232,7 +232,7 @@ function editor(s) {
 
   const extra = s && !above && !self ? accountCard(s) : null;
   if (self) { [phone, loginT].forEach(x => { x.disabled = true; }); }
-  if (above) { save.hidden = true; [name, phone, lEn, lAr, loginT, showT].forEach(x => { x.disabled = true; }); }
+  if (above) { save.hidden = true; [name, phone, lEn, lAr, loginT, showT, ...roleChips.querySelectorAll('button'), ...gSeg.querySelectorAll('button')].forEach(x => { x.disabled = true; }); }
   const lockNote = self ? h('div', { class: 'notice', id: 'staff-self' }, t('sf_self')) : above ? h('div', { class: 'notice warn', id: 'staff-above' }, t('sf_above')) : null;
   return [lockNote,
     h('div', { class: 'edit-grid' },

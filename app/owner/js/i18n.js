@@ -344,6 +344,16 @@ const T = {
     nr_reach: 'Members in the app', nr_push: 'Notifications on', nr_inbox: 'Inbox only', nr_none: 'Not in the app', nr_empty: 'Nothing sent yet. Numbers show here once messages go out.', nr_msg: 'Message',
     hm_reminders: 'Renewed after a reminder', hm_reach: '{a} notifications on · {b} inbox only · {c} not in the app', hm_reminders_go: 'Member messages',
     day_1: '1 day', day_n: '{n} days', ses_1: '1 session', ses_n: '{n} sessions',
+    // simulation round (launch day, Ego Gym)
+    pk_cat_imported: 'From the import', wz5_pending_q: '{n} rows are not added yet', wz5_pending_h: 'You read them but did not press Add. Go on without them?', wz5_pending_go: 'Go on without them',
+    imp_done_a: 'Done. {a} added.', err_bad_pin_staff: 'The phone or PIN is not right. First time? Make your PIN once in the gym app with this number, then come back here.',
+    sh_overnight: 'Ends after midnight, the next day.', sf_perms_owner: 'Only the owner can give: {p}. Add the person now and ask the owner to switch it on.',
+    sf_owner_only: 'Only the owner can give this.', sf_self: 'This is you: you can change your name and shift. Ask the owner for anything else.',
+    sf_above: 'This person can do things your role cannot, so only the owner can change them.', err_staff_dup: 'This mobile number is already on the team.',
+    sf_invite_btn: 'Send the invite on WhatsApp',
+    sf_invite: 'Hi {n}, you are on the {g} team on Refka. Open {app} and sign in with this number to make your 6 digit PIN.',
+    sf_invite_mgr: 'Hi {n}, you are on the {g} team on Refka. 1) Open {app} and sign in with this number to make your 6 digit PIN. 2) Then manage the gym from {c} (Staff, your number and PIN).',
+    mem_owes: 'Owes money', nr_renewed_n: '{n} members', nm_leave_q: 'Leave without saving?', nm_leave_h: 'The changes you made on this page will be lost.', nm_leave_go: 'Leave',
   },
   ar: {
     th_label: 'ألوان تطبيق الأعضاء', th_auto: 'تلقائي', th_gym: 'ألوان الجيم', th_refka: 'ألوان Refka', th_auto_h: 'ألوانك لو مريحة للعين. لو اللوجو أو اللون أسود أو أبيض أو رمادي، الأعضاء بيشوفوا تركواز ودهبي Refka مع اللوجو بتاعك.', th_gym_h: 'ألوانك دايمًا. Refka بيظبطها بس عشان الزراير والكلام يفضلوا واضحين.', th_refka_h: 'تركواز ودهبي هاديين، مع اللوجو واسم الجيم.', th_now_refka: 'الأعضاء هيشوفوا ألوان Refka', th_now_gym: 'الأعضاء هيشوفوا ألوانك', logo_cols: 'خدنا الألوان من اللوجو بتاعك. غيّرها من تحت لو حابب.', logo_mono: 'اللوجو بتاعك أبيض وأسود، فالتلقائي هيشغّل ألوان Refka معاه. وتقدر تختار ألوانك برضه.',
@@ -382,7 +392,7 @@ const T = {
     err_row_bad_gender: 'النوع مش واضح.', err_row_bad_package: 'الباقة بتاعة العضو ده مش موجودة.', err_row_bad_date: 'يوم نهاية الاشتراك مش مظبوط.',
     e_row_long: 'الاسم طويل قوي. خلّيه أقل من 60 حرف.',
 
-    e_fix: 'صلّح الخانات اللي بالأحمر.', e_name: 'اكتب اسمك.', e_email: 'راجع الإيميل، زي name@gmail.com.',
+    e_fix: 'صلّح الخانات اللي بالأحمر.', e_name: 'اكتب اسمك.', e_email: 'راجع الإيميل، لازم يبقى زي name@gmail.com',
     e_pw: 'الباسورد لازم 8 حروف على الأقل.', e_pw_in: 'الباسورد 8 حروف على الأقل.',
     e_gname: 'اكتب اسم الجيم بالإنجليزي.', e_gname_ar: 'اكتب اسم الجيم بالعربي.',
     e_months: 'الشهور لازم من 1 لـ 36.', e_price: 'اكتب السعر.', e_before: 'السعر قبل العرض لازم يبقى أعلى من السعر.',
@@ -435,7 +445,7 @@ const T = {
     poster_t: 'بوستر الاستقبال', poster_l: 'اطبعه وعلّقه عند الاستقبال وعلى الباب.', poster_print: 'اطبع البوستر',
     poster_h: 'صوّر الكود وادخل', poster_1: 'افتح كاميرا موبايلك وصوّر الكود.', poster_2: 'اكتب رقم موبايلك واختار رقم سري.', poster_3: 'شوف اشتراكك وجدّد من موبايلك.',
 
-    tab_home: 'الرئيسية', tab_members: 'الأعضاء', tab_scan: 'الدخول', tab_settings: 'الإعدادات',
+    tab_home: 'الرئيسية', tab_members: 'الأعضاء', tab_scan: 'دخول عضو', tab_settings: 'الإعدادات',
     home_stats: 'النهارده', home_needs: 'محتاجينك', home_clear: 'كله تمام', home_clear_h: 'مفيش حاجة مستنياك دلوقتي. الدفع والطلبات الجديدة بتظهر هنا.',
     home_clear_new: 'مفيش طلبات لسه. ضيف أعضاءك وابعت اللينك عشان تبدأ.', home_share: 'ابعت اللينك',
     st_members: 'الأعضاء', st_active: 'شغالين دلوقتي', st_today: 'دخلوا النهارده', st_expiring: 'هيخلصوا في 7 أيام', st_refkas: 'ثنائي تمرين',
@@ -600,7 +610,7 @@ const T = {
     imx_s_ok: 'جاهزين', imx_s_bad: 'محتاجين تصليح', imx_s_nophone: 'جاهزين من غير تليفون', imx_newpk: '{n} اشتراك جديد هيتضافوا مخفيين. حط أسعارهم من الإعدادات بعد الاستيراد.',
     imx_v_all: 'الكل', imx_v_bad: 'محتاجين تصليح', imx_v_nophone: 'من غير تليفون',
     imx_line: 'صف {n}', imx_code: 'كود {c}', imx_visits: 'فاضل {n} زيارة', imx_due: 'عليه {n}', imx_nophone: 'من غير تليفون: ضيفه بعدين عشان العضو يقدر يستخدم التطبيق.',
-    imx_w_code: 'الكود فيه علامات ما ينفعش نحفظها، فاتساب.', imx_w_phone: 'التليفون مش مظبوط، فاتساب.', imx_w_date: 'فيه تاريخ ما اتقراش، فاتساب.',
+    imx_w_code: 'الكود فيه علامات ما ينفعش نحفظها، فسيبناه فاضي.', imx_w_phone: 'التليفون مش مظبوط، فسيبناه فاضي.', imx_w_date: 'فيه تاريخ ما اتقراش، فسيبناه فاضي.',
     imx_e_nokey: 'مفيش تليفون ولا كود.', imx_e_dup_phone: 'التليفون ده في صف قبله.', imx_e_dup_code: 'الكود ده في صف قبله.',
     imx_more: 'فيه {n} صف تاني مش ظاهرين هنا.', imx_bad_csv: 'نزّل الصفوف اللي محتاجة تصليح', imx_c_line: 'الصف', imx_c_problem: 'المشكلة',
     imx_safe: 'تقدر تشغّله تاني بأمان: بنوصل العضو بالتليفون وبعدين بالكود، وبنحدّثه بدل ما نضيفه مرتين.',
@@ -666,6 +676,16 @@ const T = {
     nr_reach: 'الأعضاء على التطبيق', nr_push: 'الإشعارات شغالة', nr_inbox: 'الرسايل بس', nr_none: 'مش على التطبيق', nr_empty: 'لسه مفيش حاجة اتبعتت. الأرقام هتظهر هنا أول ما الرسايل تطلع.', nr_msg: 'الرسالة',
     hm_reminders: 'جددوا بعد تذكير', hm_reach: '{a} الإشعارات شغالة · {b} الرسايل بس · {c} مش على التطبيق', hm_reminders_go: 'رسايل الأعضاء',
     day_1: 'يوم', day_2: 'يومين', day_n: '{n} أيام', day_nn: '{n} يوم', ses_1: 'حصة واحدة', ses_2: 'حصتين', ses_n: '{n} حصص', ses_nn: '{n} حصة',
+    // جولة المحاكاة (يوم الافتتاح، إيجو جيم)
+    pk_cat_imported: 'من الاستيراد', wz5_pending_q: '{n} لسه ما اتضافوش', wz5_pending_h: 'قريت القايمة بس ما دوستش ضيف. تكمّل من غيرهم؟', wz5_pending_go: 'كمّل من غيرهم',
+    imp_done_a: 'تمام. اتضاف {a}.', err_bad_pin_staff: 'الرقم أو الرقم السري مش صح. أول مرة؟ اعمل رقمك السري مرة من تطبيق الجيم بالرقم ده، وبعدين ارجع هنا.',
+    sh_overnight: 'بيخلص بعد نص الليل، تاني يوم.', sf_perms_owner: 'صاحب الجيم بس اللي يقدر يدّي: {p}. ضيف الشخص دلوقتي وخلّي صاحب الجيم يفعّلها.',
+    sf_owner_only: 'صاحب الجيم بس اللي يقدر يدّيها.', sf_self: 'ده أنت: تقدر تغيّر اسمك والشيفت بتاعك. أي حاجة تانية اطلبها من صاحب الجيم.',
+    sf_above: 'الشخص ده يقدر يعمل حاجات دورك ما يسمحش بيها، فصاحب الجيم بس اللي يعدّله.', err_staff_dup: 'رقم الموبايل ده متسجّل لحد في الفريق.',
+    sf_invite_btn: 'ابعتله الدعوة على واتساب',
+    sf_invite: 'أهلًا {n}، إنت بقيت في فريق {g} على Refka. افتح {app} وادخل بالرقم ده عشان تعمل رقمك السري (6 أرقام).',
+    sf_invite_mgr: 'أهلًا {n}، إنت بقيت في فريق {g} على Refka. 1) افتح {app} وادخل بالرقم ده عشان تعمل رقمك السري (6 أرقام). 2) وبعدين تدير الجيم من {c} (اختار الموظفين، وادخل برقمك والرقم السري).',
+    mem_owes: 'عليه فلوس', nr_renewed_n: '{n} عضو', nm_leave_q: 'تخرج من غير ما تحفظ؟', nm_leave_h: 'التغييرات اللي عملتها في الصفحة دي هتضيع.', nm_leave_go: 'اخرج',
   },
 };
 

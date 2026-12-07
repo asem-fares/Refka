@@ -444,3 +444,7 @@ svg.chart.hours .bar-now{fill:var(--gold)}
 .nm-krow{display:flex;flex-direction:column;gap:2px;padding:8px 0;border-bottom:1px solid var(--line)}
 .nm-krow:last-child{border-bottom:0}
 .nm-krow small{color:var(--muted);font-size:12.5px;font-variant-numeric:tabular-nums}
+/* simulation round: locked permission switches, import package rows */
+.toggle:disabled{opacity:.45;cursor:not-allowed}
+.trow.perm.locked .tx b{color:var(--muted)}
+.map-row .tx{display:flex;flex-direction:column;gap:2px}

@@ -2,7 +2,7 @@
 // Member messages are free: the inbox in the members app and Web Push. The owner chooses which go out and when,
 // and sees each one as the member will, in Arabic and in English, with the gym's name.
 import { t, lang, _T } from './i18n.js';
-import { h, fill, run, toast, field, toggle, icon, friendly, nameOf, money, debounce, addDays, gymDay, gymTz, fmtDate, latinDigits, showPhone, gymCurrency } from './ui.js';
+import { h, fill, run, toast, field, toggle, icon, friendly, nameOf, money, debounce, addDays, gymDay, gymTz, fmtDate, latinDigits, showPhone, gymCurrency, confirmSheet } from './ui.js';
 import { S, rpc, can, brandOf } from './state.js';
 import { go, onLeave } from './nav.js';
 import { frame } from './shell.js';
