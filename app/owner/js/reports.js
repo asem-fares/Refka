@@ -9,7 +9,10 @@ import { rangePicker, rangeOf, periodText } from './money.js';
 import { methodName } from './console.js';
 
 const G = () => S.gym.id;
-const pkgName = x => (x && typeof x === 'object' ? nameOf(x) : x || '');
+// A package that comes as its saved (English) name is shown in the screen language when it is one of ours.
+const pkgName = x => { if (x && typeof x === 'object') return nameOf(x); const p = x && S.packages.find(y => y.name === x || y.name_ar === x); return p ? nameOf(p) : x || ''; };
+// Columns and totals with money in them: hidden from people without the money permission (HR sees the PT report).
+const MONEY_COLS = ['revenue', 'commission'], MONEY_TOTALS = ['rt_revenue', 'rt_commission'];
 const who = v => (v === 'owner' ? t('role_owner') : v || '');
 const when = at => (at ? fmtDay(gymDay(at)) + ' ' + fmtTime(at) : '');
 const dayOf = d => (d ? fmtDay(String(d).slice(0, 10)) : '');
@@ -79,8 +82,8 @@ export function reportsScreen(kind, rk) {
 
   function paint(d) {
     const rows = d.rows || [];
-    const tots = rep0.totals(d.totals || {}, rows);
-    const cols = rep0.cols;
+    const tots = rep0.totals(d.totals || {}, rows).filter(x => can('money') || !MONEY_TOTALS.includes(x[0]));
+    const cols = rep0.cols.filter(c => can('money') || !MONEY_COLS.includes(c[0]));
     const waCell = r => { const msg = rep0.wa && rep0.wa(r); const l = msg && waLink(r.phone, msg); return l ? h('a', { class: 'btn ghost sm wa', href: l, target: '_blank', rel: 'noopener noreferrer', 'data-act': 'wa', 'aria-label': t('wa_aria', { n: mname(r) }) }, icon('chat'), h('span', null, t('wa'))) : null; };
     const cell = (c, r) => { const v = c[2](r); return v instanceof Node ? v : String(v ?? ''); };
     fill(body,
@@ -100,7 +103,7 @@ export function reportsScreen(kind, rk) {
   }
   csvBtn.addEventListener('click', () => {
     if (!last) return;
-    const cols = rep0.cols;
+    const cols = rep0.cols.filter(c => can('money') || !MONEY_COLS.includes(c[0]));
     downloadCsv(`refka-${kind}-${rep0.noRange ? gymDay() : range.from + '-' + range.to}.csv`, cols.map(c => t(c[1])),
       (last.rows || []).map(r => cols.map(c => { if (c[3]) return c[3](r); const v = c[2](r); return v instanceof Node ? v.textContent : v; })));
   });

@@ -1,8 +1,8 @@
 // Staff tab: the team (roles, permissions, shifts, PIN and phone resets) and attendance (who is in, reports, corrections).
 import { t, lang, _T } from './i18n.js';
-import { h, fill, run, toast, sheet, confirmSheet, field, toggle, icon, friendly, errText, latinDigits, gymDay, fmtDay, fmtTime, gymLocal, fromGymLocal, hoursText, showPhone, isWide, wideMq, phoneBox, gymCountry } from './ui.js';
+import { h, fill, run, toast, sheet, confirmSheet, field, toggle, icon, friendly, errText, latinDigits, waLink, nameOf, gymDay, fmtDay, fmtTime, gymLocal, fromGymLocal, hoursText, showPhone, isWide, wideMq, phoneBox, gymCountry } from './ui.js';
 import { phoneExample } from '../../lib/region.js';
-import { S, can, PERMS, NEW_PERMS } from './state.js';
+import { S, can, PERMS, NEW_PERMS, MANAGE, memberLink } from './state.js';
 import { go, onLeave, render } from './nav.js';
 import { frame } from './shell.js';
 import { A, shiftBlocks } from './api11.js';
@@ -106,15 +106,18 @@ function shiftEditor(initial) {
     fill(wrap, blocks.map((b, i) => {
       const st = h('input', { class: 'input ltr', dir: 'ltr', type: 'time', value: b.start, 'data-k': 'start', 'aria-label': t('sh_start') });
       const en = h('input', { class: 'input ltr', dir: 'ltr', type: 'time', value: b.end, 'data-k': 'end', 'aria-label': t('sh_end') });
-      st.addEventListener('input', () => { b.start = st.value; });
-      en.addEventListener('input', () => { b.end = en.value; });
+      const night = h('div', { class: 'hint', 'data-k': 'overnight' });
+      const paintNight = () => { const on = b.end && b.start && b.end !== '00:00' && b.end < b.start; night.textContent = on ? t('sh_overnight') : ''; night.hidden = !on; };
+      st.addEventListener('input', () => { b.start = st.value; paintNight(); });
+      en.addEventListener('input', () => { b.end = en.value; paintNight(); });
+      paintNight();
       return h('div', { class: 'card soft shift-block', 'data-block': i },
         h('div', { class: 'hd' }, h('b', { class: 'tx' }, t('sh_block', { n: i + 1 })),
           h('button', { type: 'button', class: 'iconbtn', 'aria-label': t('sh_remove'), 'data-act': 'shift-remove', onclick: () => { blocks.splice(i, 1); paint(); } }, '✕')),
         h('div', { class: 'days', role: 'group', 'aria-label': t('sh_days') }, [6, 0, 1, 2, 3, 4, 5].map(d =>
           h('button', { type: 'button', class: 'chip day' + (b.days.includes(d) ? ' on' : ''), 'aria-pressed': String(b.days.includes(d)), 'data-day': d,
             onclick: () => { b.days = b.days.includes(d) ? b.days.filter(x => x !== d) : b.days.concat(d); paint(); } }, dayShort(d)))),
-        h('div', { class: 'grid2' }, field(t('sh_start'), st), field(t('sh_end'), en, { hint: t('sh_end_h') })));
+        h('div', { class: 'grid2' }, field(t('sh_start'), st), field(t('sh_end'), en, { hint: t('sh_end_h') })), night);
     }), h('button', { type: 'button', class: 'btn ghost full', 'data-act': 'shift-add', onclick: () => { const last = blocks[blocks.length - 1]; blocks.push(last ? { days: [], start: last.start, end: last.end } : { days: [6, 0, 1, 2, 3], start: '16:00', end: '00:00' }); paint(); } }, '+ ' + t('sh_add')));
   }
   paint();
@@ -124,7 +127,7 @@ function shiftEditor(initial) {
       for (const b of blocks) {
         if (!b.days.length) throw friendly(t('e_sh_days'));
         if (!/^\d\d:\d\d$/.test(b.start) || !/^\d\d:\d\d$/.test(b.end)) throw friendly(t('e_sh_time'));
-        if (b.end !== '00:00' && b.end <= b.start) throw friendly(t('e_sh_order'));
+        if (b.end === b.start) throw friendly(t('e_sh_order'));   // an end before the start runs past midnight (16:00 to 01:00)
       }
       return blocks.map(b => ({ days: DAYS.filter(d => b.days.includes(d)), start: b.start, end: b.end === '00:00' ? '24:00' : b.end }));
     },
@@ -146,7 +149,13 @@ export function staffEditScreen(id) {
 function editor(s) {
   const d = s ? JSON.parse(JSON.stringify(s)) : { role_key: 'reception', perms: {}, needs_login: true, show_to_members: true, shift: [], gender: null, name: '', phone: '' };
   let roleKey = ROLE_KEYS.includes(d.role_key) ? d.role_key : 'custom';
-  if (!s) TEMPLATES.reception.perms.forEach(p => { d.perms[p] = true; });
+  // A staff manager (HR) can only hand out what he holds himself (the server refuses the rest): those switches are
+  // locked, someone holding more than him is read only, and on his own row only the name, role name and shift change.
+  const boss = S.role === 'owner', mine = S.perms || {};
+  const canGive = p => boss || !!mine[p];
+  const self = !boss && !!s && !!S.staff && (s.id === S.staff.id || s.id === S.staff.staff_id);
+  const above = !boss && !!s && !self && PERMS.some(p => s.perms && s.perms[p] && !mine[p]);
+  if (!s) TEMPLATES.reception.perms.filter(canGive).forEach(p => { d.perms[p] = true; });
   let labelsTouched = !!s && !!(d.role_label || d.role_label_ar) && !(d.role_label === t2('en', roleKey) && d.role_label_ar === t2('ar', roleKey));
   let perms = Object.assign({}, d.perms || {}), login = d.needs_login !== false, showM = d.show_to_members !== false, gender = d.gender || null;
 
@@ -170,7 +179,7 @@ function editor(s) {
       onclick: () => {
         roleKey = k;
         const tp = TEMPLATES[k];
-        perms = {}; tp.perms.forEach(p => { perms[p] = true; });
+        perms = {}; tp.perms.filter(canGive).forEach(p => { perms[p] = true; });
         login = tp.login; setToggle(loginT, login);
         if (!labelsTouched) { lEn.value = t2('en', k); lAr.value = t2('ar', k); }
         if (k === 'custom' && !labelsTouched) { lEn.value = ''; lAr.value = ''; lEn.focus(); }
@@ -179,10 +188,15 @@ function editor(s) {
   }
   function paintPerms() {
     if (!login) return fill(permBox, h('div', { class: 'notice', id: 'perms-off' }, t('sf_perms_off')));
-    fill(permBox, PERMS.map(p => {
-      const tg = toggle(!!perms[p], v => { perms[p] = v; }, t('pm_' + p)); tg.dataset.perm = p;
-      return h('div', { class: 'trow perm' }, h('div', { class: 'tx' }, h('b', null, t('pm_' + p)), h('small', null, t('pm_' + p + '_h'))), tg);
-    }));
+    const missing = boss || self ? [] : (TEMPLATES[roleKey] || TEMPLATES.custom).perms.filter(p => !canGive(p));
+    fill(permBox, missing.length ? h('div', { class: 'notice warn', id: 'perms-owner-only' }, t('sf_perms_owner', { p: missing.map(p => t('pm_' + p)).join('، ') })) : null,
+      PERMS.map(p => {
+        const tg = toggle(!!perms[p], v => { perms[p] = v; }, t('pm_' + p)); tg.dataset.perm = p;
+        const locked = self || above || !canGive(p);
+        if (locked) tg.disabled = true;
+        return h('div', { class: 'trow perm' + (locked ? ' locked' : '') }, h('div', { class: 'tx' }, h('b', null, t('pm_' + p)), h('small', null, t('pm_' + p + '_h')),
+          !self && !above && !canGive(p) ? h('small', { class: 'mini' }, t('sf_owner_only')) : null), tg);
+      }));
   }
   const gSeg = h('div', { class: 'seg' });
   const paintG = () => fill(gSeg, [['m', t('g_m')], ['f', t('g_f')], [null, t('g_none')]].map(([v, l]) =>
@@ -208,15 +222,19 @@ function editor(s) {
         shift: shift.value(), show_to_members: showM, gender, needs_login: login, active: true,
       };
       if (s && s.id) p.id = s.id;
-      return A.staffUpsert(p);
+      if (self) { delete p.perms; delete p.needs_login; delete p.phone; delete p.active; }   // the server lets him change only the rest
+      return A.staffUpsert(p).catch(e => { throw e && e.code === 'dup' ? friendly(t('err_staff_dup')) : e; });
     });
     if (!r.ok) return;
     toast(t(s ? 'saved' : 'sf_added'));
     go('staff/team');
   });
 
-  const extra = s ? accountCard(s) : null;
-  return [
+  const extra = s && !above && !self ? accountCard(s) : null;
+  if (self) { [phone, loginT].forEach(x => { x.disabled = true; }); }
+  if (above) { save.hidden = true; [name, phone, lEn, lAr, loginT, showT, ...roleChips.querySelectorAll('button'), ...gSeg.querySelectorAll('button')].forEach(x => { x.disabled = true; }); }
+  const lockNote = self ? h('div', { class: 'notice', id: 'staff-self' }, t('sf_self')) : above ? h('div', { class: 'notice warn', id: 'staff-above' }, t('sf_above')) : null;
+  return [lockNote,
     h('div', { class: 'edit-grid' },
       h('div', { class: 'list' },
         h('div', { class: 'section-label' }, t('sf_role')), roleChips, h('div', { class: 'grid2' }, fEn, fAr), h('p', { class: 'hint' }, t('sf_role_h')),
@@ -257,10 +275,17 @@ function accountCard(s) {
     const r = await run(offBtn, err, () => A.staffRemove(s.id));
     if (r.ok) { toast(t('sf_deact_done')); go('staff/team'); }
   });
+  // Not signed in yet: the owner sends the first step himself, so nobody has to find it.
+  const linked = !!(s.user_id || s.linked);
+  const manages = MANAGE.some(p => s.perms && s.perms[p]);
+  const inviteText = t(manages ? 'sf_invite_mgr' : 'sf_invite', { n: (s.name || '').split(' ')[0], g: nameOf(S.gym), app: memberLink(), c: location.origin + '/app/owner/' });
+  const wa = s.needs_login && !linked && s.phone ? waLink(s.phone, inviteText) : null;
+  const invite = wa ? h('a', { class: 'btn ok full', href: wa, target: '_blank', rel: 'noopener noreferrer', 'data-act': 'staff-invite' }, icon('chat'), h('span', null, t('sf_invite_btn'))) : null;
   return h('div', { class: 'card', id: 'staff-account' },
     h('b', null, t('sf_acct')),
     h('small', null, !s.needs_login ? t('sf_acct_nologin') : (s.user_id || s.linked) ? t('sf_acct_linked') : t('sf_acct_notyet')),
-    h('div', { class: 'row tight' }, s.needs_login ? pinBtn : null, s.has_device ? devBtn : null, offBtn), err);
+    invite,
+    h('div', { class: 'row tight' }, s.needs_login && linked ? pinBtn : null, s.has_device ? devBtn : null, offBtn), err);
 }
 
 // ---------------------------------------------------------------- attendance

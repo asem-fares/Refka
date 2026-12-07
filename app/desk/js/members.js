@@ -1,7 +1,7 @@
 // Members: lists (all with filters and totals, due installments, frozen, guest visits), Excel export,
 // and the member profile (details, payments, installments, check-ins, PT, freeze, refund, PIN, card, photo).
 import { t } from './i18n.js';
-import { h, fill, icon, sheet, run, field, seg, friendly, toast, confirmSheet, latinDigits, fmtDate, fmtDateTime, money, nameOf, debounce } from './ui.js';
+import { h, fill, icon, sheet, run, field, seg, friendly, toast, confirmSheet, latinDigits, fmtDate, fmtDateTime, money, nameOf, debounce, phoneText } from './ui.js';
 import { D, can, onChange, refreshSnapshot, todayGym } from './core.js';
 import { member, members, search, standing, statusKey, daysLeft, packages, packageById, categories, installments, guestLog, ptSubs, addDays, isFrozen, loadDetail, detailOf } from './model.js';
 import { avatar, memberFacts, quickActions, statusPill } from './checkin.js';
@@ -138,7 +138,7 @@ function memberTable(list) {
         h('td', { class: 'ltr num' }, m.member_no != null ? String(m.member_no) : ''),
         h('td', { class: 'ltr' }, m.card_code || ''),
         h('td', null, h('b', null, m.name)),
-        h('td', { class: 'ltr' }, m.phone || ''),
+        h('td', { class: 'ltr' }, phoneText(m.phone)),
         h('td', null, pk ? nameOf(pk) : '-'),
         h('td', null, m.ends ? fmtDate(m.ends) : '-'),
         h('td', null, statusPill(st, left)),
@@ -156,7 +156,7 @@ function dueList(body) {
     h('tbody', null, list.map(i => { const m = member(i.membership_id) || {};
       return h('tr', { 'data-inst': i.id, class: i.due_date < today ? 'late' : i.due_date === today ? 'today' : '' },
         h('td', null, h('button', { type: 'button', class: 'lnk', onclick: () => m.id && memberSheet(m.id) }, m.name || '')),
-        h('td', { class: 'ltr' }, m.phone || ''), h('td', { class: 'num warn-t' }, money(i.left, cur())),
+        h('td', { class: 'ltr' }, phoneText(m.phone)), h('td', { class: 'num warn-t' }, money(i.left, cur())),
         h('td', null, fmtDate(i.due_date), i.due_date < today ? h('span', { class: 'pill bad' }, t('late')) : i.due_date === today ? h('span', { class: 'pill warn' }, t('today')) : null),
         h('td', null, m.id ? h('button', { type: 'button', class: 'btn warn sm', 'data-act': 'pay-balance', onclick: () => payBalanceSheet(m.id) }, t('qa_pay')) : null)); })))) :
     h('div', { class: 'empty' }, h('b', null, t('due_none')), h('span', null, t('due_none_h'))));
@@ -175,7 +175,7 @@ function guestsList(body) {
   fill(body, list.length ? h('div', { class: 'tablewrap', id: 'guest-list' }, h('table', { class: 'tbl' },
     h('thead', null, h('tr', null, [t('col_time'), t('gv_name'), t('gv_phone'), t('gv_with'), ''].map(x => h('th', { scope: 'col' }, x)))),
     h('tbody', null, list.map(g => { const m = member(g.membership_id) || {};
-      return h('tr', null, h('td', null, fmtDateTime(g.at)), h('td', null, h('b', null, g.name || '')), h('td', { class: 'ltr' }, g.phone || ''),
+      return h('tr', null, h('td', null, fmtDateTime(g.at)), h('td', null, h('b', null, g.name || '')), h('td', { class: 'ltr' }, phoneText(g.phone)),
         h('td', null, m.name || ''), h('td', null, g.status === 'queued' ? h('span', { class: 'pill todo' }, t('waiting')) : null)); })))) :
     h('div', { class: 'empty' }, h('b', null, t('gl_none')), h('span', null, t('gl_none_h'))));
 }
@@ -212,7 +212,7 @@ export function memberSheet(id) {
     fill(box,
       h('div', { class: 'who' }, avatar(m, true),
         h('div', { class: 'tx' }, h('h2', null, m.name), h('div', { class: 'meta' }, m.member_no != null ? h('span', { class: 'no ltr' }, '#' + m.member_no) : null,
-          m.card_code ? h('span', { class: 'ltr card-code' }, icon('card'), m.card_code) : null, h('span', { class: 'ltr' }, m.phone || ''),
+          m.card_code ? h('span', { class: 'ltr card-code' }, icon('card'), m.card_code) : null, h('span', { class: 'ltr' }, phoneText(m.phone)),
           m.gender ? h('span', null, t('g_' + m.gender)) : null, m.birth_year ? h('span', null, t('born', { y: m.birth_year })) : null)),
         statusPill(st, daysLeft(m.ends))),
       approve, tabs.el, tabBody(m, ptab, detail), err, admin);

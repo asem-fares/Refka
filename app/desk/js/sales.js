@@ -1,6 +1,6 @@
 // Sales: single items (session, day pass, cupping ...) in one tap, and personal training (sell, log sessions).
 import { t } from './i18n.js';
-import { h, fill, icon, money, nameOf, fmtDate, fmtTime, debounce } from './ui.js';
+import { h, fill, icon, money, nameOf, fmtDate, fmtTime, debounce, phoneText } from './ui.js';
 import { D, onChange } from './core.js';
 import { packages, packageById, search, ptSubs, member, moneyToday, standing, daysLeft } from './model.js';
 import { singleSheet, ptSellSheet, ptAttend } from './actions.js';
@@ -16,7 +16,7 @@ export function salesScreen(main) {
   const active = h('div', { class: 'tablewrap', id: 'pt-active' });
   const today = h('div', { id: 'sales-today' });
   const paintFound = () => fill(found, search(q.value, 6).map(m => h('li', { 'data-member': m.id },
-    avatar(m), h('span', { class: 'tx' }, h('b', null, m.name), h('small', { class: 'ltr' }, (m.member_no != null ? '#' + m.member_no + '  ' : '') + (m.phone || ''))),
+    avatar(m), h('span', { class: 'tx' }, h('b', null, m.name), h('small', { class: 'ltr' }, (m.member_no != null ? '#' + m.member_no + '  ' : '') + phoneText(m.phone))),
     statusPill(standing(m), daysLeft(m.ends)),
     h('button', { type: 'button', class: 'btn primary', 'data-act': 'sell-pt', onclick: () => ptSellSheet(m.id) }, t('qa_pt')))));
   q.addEventListener('input', debounce(paintFound, 120));

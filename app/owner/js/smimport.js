@@ -164,9 +164,11 @@ export function packageGuesses(labels) {
   const out = {};
   for (const [label, count] of labels) {
     const k = norm(label), days = labelDays(label), ses = sessionsOf(label);
-    let p = pks.find(x => norm(x.name) === k || norm(x.name_ar || '') === k);
-    if (!p && ses) p = pks.find(x => x.kind === 'pt' && x.sessions === ses);
-    if (!p && days) p = pks.find(x => (x.kind || 'membership') === 'membership' && daysOf(x) === days && x.active !== false) || pks.find(x => (x.kind || 'membership') === 'membership' && daysOf(x) === days);
+    // Two packages can share a name ("شهر" for men and for women): the general one (no category, shown) goes first.
+    const best = list => list.slice().sort((a, b) => (a.active === false) - (b.active === false) || !!a.category - !!b.category)[0] || null;
+    let p = best(pks.filter(x => norm(x.name) === k || norm(x.name_ar || '') === k));
+    if (!p && ses) p = best(pks.filter(x => x.kind === 'pt' && x.sessions === ses)) || best(pks.filter(x => (x.kind || 'membership') === 'membership' && x.sessions === ses));
+    if (!p && days) p = best(pks.filter(x => (x.kind || 'membership') === 'membership' && daysOf(x) === days && !x.sessions)) || best(pks.filter(x => (x.kind || 'membership') === 'membership' && daysOf(x) === days));
     const newName = /^\d+$/.test(latinDigits(label).trim()) && days ? autoName({ days }, 'en') : label;
     out[k] = p ? { label, count, mode: 'pkg', id: p.id, name: p.name, days } : { label, count, mode: 'new', name: newName.slice(0, 40), days };
   }

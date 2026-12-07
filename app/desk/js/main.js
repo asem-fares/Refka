@@ -2,9 +2,9 @@
 import { palette } from '../../lib/brand.js';
 import { t, lang, setLang, applyLang } from './i18n.js';
 import { h, fill, icon, logoMark, run, field, friendly, sheet, confirmSheet, closeTopSheet, closeAllSheets, sheetOpen, toast, latinDigits, nameOf, fmtAgo, fmtTime, errText, phoneBox } from './ui.js';
-import { D, loadDesk, saveDesk, forgetDesk, refreshSnapshot, startLoops, onChange, waiting, failed, kick, ping, clearAuth, can, setNet } from './core.js';
+import { D, loadDesk, saveDesk, forgetDesk, refreshSnapshot, startLoops, onChange, waiting, othersWaiting, failed, kick, ping, clearAuth, can, setNet } from './core.js';
 import { persist, isMemoryOnly } from './store.js';
-import { checkinScreen, focusCheckin, currentMember } from './checkin.js';
+import { checkinScreen, focusCheckin, currentMember, takeKey, showFresh } from './checkin.js';
 import { membersScreen, sheetMemberId } from './members.js';
 import { renewSheet, newMemberSheet, singleSheet } from './actions.js';
 import { salesScreen } from './sales.js';
@@ -126,6 +126,8 @@ async function enterGym(choice, who) {
   await saveDesk({ user_id: who.user.id, name: choice.name || who.name, gym: choice.gym, staff_id: choice.staff_id || null,
     role_label: choice.role_label || '', perms: choice.perms || {}, is_owner: !!choice.is_owner, at: Date.now() });
   persist();
+  // A new sign in starts at check-in (not on the screen the last person left open, like the money of his shift).
+  if (route() !== 'checkin') history.replaceState(null, '', location.pathname + location.search + '#/checkin');
   const got = await refreshSnapshot();
   if (!got && !D.snap) throw D.lastSnapErr || friendly(t('err_unknown'));
   startLoops();
@@ -196,7 +198,7 @@ function pill() {
   const n = waiting().length, f = failed().length;
   const st = D.auth ? 'auth' : D.net !== 'online' ? 'offline' : D.syncing ? 'syncing' : 'online';
   const label = { online: t('st_online'), offline: t('st_offline'), syncing: t('st_syncing'), auth: t('st_auth') }[st];
-  return h('button', { type: 'button', class: 'pill-st ' + st, id: 'status', 'data-state': st, 'data-waiting': n, 'aria-live': 'polite', onclick: statusSheet },
+  return h('button', { type: 'button', class: 'pill-st ' + st + (f ? ' has-failed' : ''), id: 'status', 'data-state': st, 'data-waiting': n, 'aria-live': 'polite', onclick: statusSheet },
     h('span', { class: 'dotst' }), h('b', null, label),
     h('span', { class: 'q', 'data-q': n }, n === 1 ? t('st_waiting_1') : n ? t('st_waiting', { n }) : t('st_all_sent')),
     f ? h('span', { class: 'qf' }, t('st_failed', { n: f })) : null);
@@ -211,6 +213,7 @@ function statusSheet() {
         h('span', null, t('st_snap')), h('b', null, D.snap && D.snap.fetched_at ? fmtAgo(D.snap.fetched_at) : t('never')),
         h('span', null, t('st_queue')), h('b', null, String(waiting().length))),
       isMemoryOnly() ? h('div', { class: 'notice warn' }, t('st_memory')) : null,
+      othersWaiting().length ? h('div', { class: 'notice warn', id: 'others-waiting' }, t('st_others', { n: othersWaiting().length, who: [...new Set(othersWaiting().map(o => o.by).filter(Boolean))].join('، ') || '?' })) : null,
       D.auth ? h('div', { class: 'notice warn' }, D.auth === 'expired' ? t('auth_expired', { n: waiting().length }) : t('auth_removed')) : null,
       list.length ? h('ul', { class: 'oplist' }, list.map(o => h('li', null, h('b', null, t('op_' + o.kind)), ' ', h('small', null, fmtTime(o.at))))) : null,
       h('div', { class: 'row end' },
@@ -306,7 +309,7 @@ async function signOutFlow() {
 document.addEventListener('keydown', e => {
   if (!D.desk || !document.getElementById('main')) return;
   if (e.key === 'F3') { e.preventDefault(); closeAllSheets(); go('members'); return; }
-  if (e.key === 'F6') { e.preventDefault(); closeAllSheets(); newMemberSheet(); return; }
+  if (e.key === 'F6') { e.preventDefault(); closeAllSheets(); newMemberSheet(route() === 'checkin' ? showFresh : null); return; }
   if (e.key === 'F7') { e.preventDefault(); closeAllSheets(); go('sales'); return; }
   if (e.key === 'F8') { e.preventDefault(); closeAllSheets(); go('money'); return; }
   if (e.key === 'F9') { e.preventDefault(); closeAllSheets(); singleSheet(); return; }
@@ -320,6 +323,13 @@ document.addEventListener('keydown', e => {
   } else if (e.key === 'Escape') {
     if (closeTopSheet()) { e.preventDefault(); return; }
     window.dispatchEvent(new Event('desk-escape'));
+  } else if (route() === 'checkin' && !sheetOpen() && !e.ctrlKey && !e.altKey && !e.metaKey && (e.key.length === 1 || e.key === 'Enter')) {
+    // The focus left the scan box (a button was clicked or pressed, a list re-drew): the next scan must not go nowhere.
+    const a = document.activeElement;
+    if (a && /^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName)) return;
+    if (e.key === 'Enter' && a && a !== document.body && a.tagName === 'BUTTON') return;   // Enter on a focused button presses it
+    if (e.key === ' ' && a && a.tagName === 'BUTTON') return;
+    takeKey(e);
   }
 });
 

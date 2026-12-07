@@ -1,6 +1,6 @@
 // Train tab: log a workout fast on the gym floor, history, best lifts, and the trainer link.
 // The same logger records a client's session for a trainer (workout_save with the client's user id).
-import { t, L, fdate, dayLabel, localISO } from './i18n.js';
+import { t, L, fdate, dayLabel, localISO, latin, count } from './i18n.js';
 import { h, fill, icon, btn, tag, note, gate, empty, act, load, toast, avatar, openSheet, closeSheet, confirmSheet, showErr, clearErr } from './ui.js';
 import { S, rf, screens, push, back, render, gymName, gid } from './core.js';
 import { PARTS, EXERCISES, exName, exKind, exInfo, partName, searchEx } from './exercises.js';
@@ -21,7 +21,7 @@ export const W = {
 };
 
 /* ---------- formatting ---------- */
-const num = v => { const n = Number(v); return Number.isFinite(n) ? n : 0; };
+const num = v => { const n = Number(latin(v)); return Number.isFinite(n) ? n : 0; };
 const kgText = v => { const n = num(v); return (Math.round(n * 100) / 100).toString(); };
 export function setText(ex, s) {
   const k = exKind(ex);
@@ -49,7 +49,7 @@ export function historyBlock(box, user, opts = {}) {
       list.appendChild(h('button', { type: 'button', class: 'card wk', 'data-workout': w.id, onclick: () => openWorkout(w, opts) },
         h('div', { class: 'between' }, h('b', null, w.title || dayLabel(w.day)), h('span', { class: 'mu' }, w.title ? dayLabel(w.day) : '')),
         h('span', { class: 'mu wrapany' }, workoutLine(w)),
-        h('div', { class: 'tags' }, tag(t('exN', { n: (w.items || []).length })), tag(t('setsN', { n: setsOf(w) })), tr ? tag(t('byCoach', { n: byName(w) || t('coach') }), 'g') : null)));
+        h('div', { class: 'tags' }, tag(count('ex', (w.items || []).length)), tag(count('set', setsOf(w))), tr ? tag(t('byCoach', { n: byName(w) || t('coach') }), 'g') : null)));
     }
   };
   const page = async () => {

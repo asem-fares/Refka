@@ -1,6 +1,6 @@
 // Small DOM helpers for the desk. All user data goes in through text nodes, never through innerHTML.
 import { t, lang } from './i18n.js';
-import { gymTz } from './core.js';
+import { gymTz, gymCountry } from './core.js';
 import * as R from '../../lib/region.js';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
@@ -151,8 +151,11 @@ export function undoBar(msg, ms, onUndo, onCommit) {
   };
   const btn = h('button', { type: 'button', class: 'btn sm light', 'data-act': 'undo', onclick: () => finish(false) }, t('undo'), ' ', left);
   const el = h('div', { class: 'toast undo', role: 'status' }, h('span', { class: 'msg' }, msg), btn);
+  el._finish = finish;
   layer.appendChild(el);
-  const undos = layer.querySelectorAll('.toast.undo'); if (undos.length > 3) undos[0].querySelector('[data-act=undo]') && undos[0].remove();
+  // At most two undo bars: in a rush they would pile up over the lists and buttons. The oldest one is kept (sent).
+  const undos = [...layer.querySelectorAll('.toast.undo')];
+  while (undos.length > 2) { const o = undos.shift(); if (o._finish) o._finish(true); else o.remove(); }
   const end = Date.now() + ms;
   const tick = () => { const s = Math.ceil((end - Date.now()) / 1000); if (s <= 0) finish(true); else left.textContent = '(' + s + ')'; };
   tick(); timer = setInterval(tick, 250);
@@ -172,8 +175,23 @@ export function sheet(build, opts = {}) {
     if (prevFocus && prevFocus.focus && document.contains(prevFocus)) prevFocus.focus({ preventScroll: true });
     window.dispatchEvent(new Event('desk-sheet-closed'));
   };
-  const box = h('div', { class: 'box' + (opts.wide ? ' wide' : ''), role: 'dialog', 'aria-modal': 'true', 'data-sheet': opts.name || '' });
+  const box = h('div', { class: 'box' + (opts.wide ? ' wide' : ''), role: 'dialog', 'aria-modal': 'true', 'data-sheet': opts.name || '', 'data-noenter': !!opts.noEnter });
   const wrap = h('div', { class: 'sheet', onmousedown: e => { if (e.target === wrap) close(); } }, box);
+  // Enter in a field confirms the sheet (its main button), like everywhere else at the desk. A field marked
+  // data-enter="next" (card codes: the scanner ends with Enter) moves on to the next field instead.
+  box.addEventListener('keydown', e => {
+    const el = e.target;
+    if (e.key !== 'Enter' || e.isComposing || !el || el.tagName !== 'INPUT' || /^(checkbox|radio|button|submit)$/.test(el.type) || el.closest('form')) return;
+    e.preventDefault();   // never let the Enter reach a button that gets the focus after the sheet closes
+    if (el.getAttribute('data-enter') === 'next') {
+      const f = [...box.querySelectorAll('input:not([type=hidden]):not([disabled]),select,textarea')].filter(x => x.offsetParent);
+      const nx = f[f.indexOf(el) + 1]; if (nx) nx.focus();
+      return;
+    }
+    if (box.hasAttribute('data-noenter')) return;
+    const btns = [...box.querySelectorAll('[data-primary], .btn.full')].filter(b => b.offsetParent && !b.disabled);
+    const b = btns[btns.length - 1]; if (b) b.click();
+  });
   add(box, [h('button', { type: 'button', class: 'x', 'aria-label': t('close'), onclick: close }, icon('x')), build(close)]);
   layer.appendChild(wrap);
   sheetStack.push(close);
@@ -259,6 +277,8 @@ export const money = (n, cur) => R.money(n, cur || 'EGP', lang());
 /** The currency sign alone, for field labels like "Amount (ج.م.)". */
 export const curSign = cur => R.currencySign(cur || 'EGP', lang());
 export const nameOf = o => !o ? '' : (lang() === 'ar' ? (o.name_ar || o.name) : (o.name || o.name_ar)) || '';
+/** A stored +number shown the local way (+201012345678 -> 01012345678). */
+export const phoneText = p => R.localPhone(p, gymCountry());
 export const initial = s => (String(s || '').trim()[0] || '?').toUpperCase();
 export const uuid = () => (crypto.randomUUID ? crypto.randomUUID()
   : 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, c => { const r = crypto.getRandomValues(new Uint8Array(1))[0] & 15; return (c === 'x' ? r : (r & 3) | 8).toString(16); }));

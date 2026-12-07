@@ -48,6 +48,7 @@ const T = {
     update_ready: 'A new version of the desk is ready.', update_now: 'Reload',
 
     st_online: 'Online', st_offline: 'Offline', st_syncing: 'Syncing', st_auth: 'Sign in needed',
+    st_others: '{n} actions by {who} are kept on this computer. They are sent under that person\'s name when they sign in here again.',
     st_waiting: '{n} actions waiting', st_waiting_1: '1 action waiting', st_all_sent: 'All sent', st_failed: '{n} refused',
     st_title: 'Connection', st_net: 'Internet', st_last_sync: 'Last sent', st_snap: 'Member list updated', st_queue: 'Actions waiting',
     st_memory: 'This browser is not saving offline data (private window?). Do not close this tab while offline.', st_sync_now: 'Send now',
@@ -62,7 +63,7 @@ const T = {
 
     ci_label: 'Scan, code, member number, phone or name', ci_ph: 'Scan or type: code, number, phone or name',
     ci_hint: 'The scanner types here by itself. Or type a 6 digit code, a member number, a phone or a name, then Enter.',
-    ci_camera: 'Scan with camera', ci_go: 'Enter', ci_today: 'Today', ci_today_none: 'No check-ins yet today.', ci_expired_tag: 'ended',
+    ci_camera: 'Scan with camera', ci_go: 'Go', ci_today: 'Today', ci_today_none: 'No check-ins yet today.', ci_expired_tag: 'ended',
     ci_nokeys: 'The desk has no code key for today because it was not online today. Codes cannot be checked offline. Search by name or member number instead.',
     ci_idle: 'Ready for the next member.', ci_cant_check: 'Cannot check this code offline',
     ci_code_many: 'Two members have this code', ci_code_many_h: 'Ask the member to wait for the next code (one minute), or search by name.',
@@ -70,12 +71,12 @@ const T = {
     ci_no_number: 'No member number {n}', ci_try_name: 'Check the number or search by name.',
     ci_nobody: 'Nobody found', ci_nobody_h: 'Nothing matches "{q}". Try part of the name or the phone.',
     ci_v1_offline: 'Old app code', ci_v1_offline_h: 'This code is from the old app and needs internet. Ask the member to update the app, or search by name.',
-    ci_welcome: 'Welcome. Checked in.', ci_until: 'Membership until {d}',
+    ci_welcome: 'Welcome. Checked in.', ci_unfrozen: 'Freeze lifted. Check him in if he is here to train.', ci_fresh: 'New member {n}. Check him in if he trains now.', ci_today_others: '{n} checked in today before this computer was opened.', ci_until: 'Membership until {d}',
     ci_old: 'The code is old', ci_old_h: 'Ask the member to open the app again and show the new code.',
     ci_bad: 'Not valid', ci_bad_h: 'This code is not from this gym or is not complete.', ci_not_in_list: 'This member is not on this desk list. Refresh when online.',
     ci_pending: 'Waiting to confirm who this is', ci_done_toast: '{name} checked in.', ci_done_red: '{name} checked in. Membership ended: renew.', ci_undone: 'Check-in undone', ci_guest: 'Not confirmed yet', ci_guest_h: 'Joined in the app but the gym has not confirmed him yet. Approve him in Needs you.',
-    ci_already: 'Already checked in at {t}', ci_no_end: 'No active membership', ci_ended: 'Membership ended {n} days ago',
-    ci_renew_now: 'Renew now', ci_renew: 'Renew', ci_again: 'Check in anyway', ci_open: 'Open member', ci_pick: '{n} found. Pick one.', ci_checkin: 'Check in',
+    ci_already: 'Already checked in at {t}', ci_no_end: 'No active membership', ci_ended: 'Membership ended {n} days ago', ci_ended_1: 'Membership ended yesterday', ci_ended_0: 'Membership ended today',
+    ci_renew_now: 'Renew now', ci_renew: 'Renew', ci_again: 'Check in anyway', ci_open: 'Open member', ci_pick: '{n} found. Use the arrows and Enter, or click Check in.', ci_pick_1: 'One match. Press Enter again to check him in.', ci_checkin: 'Check in',
     st_pending_identity: 'Waiting to confirm',
     cam_wait: 'Opening the camera...', cam_hold: 'Hold the member phone in front of the camera.', cam_denied: 'The camera is blocked. Allow it in the browser, or type the code.',
     cam_none: 'No camera found. Type the code instead.', cam_unsupported: 'This browser cannot scan with the camera. Type the code instead.',
@@ -100,7 +101,7 @@ const T = {
     col_time: 'Time', col_what: 'What', col_method: 'How', col_amount: 'Amount',
     mo_none: 'Nothing today yet', mo_none_h: 'Renewals, income and expenses show here.', mo_last_close: 'Last close {t}: counted {c}.',
     mo_note: 'Note', mo_cat: 'For', mo_save_in: 'Save income', mo_save_out: 'Save expense', mo_done_in: 'Income {a} saved.', mo_done_out: 'Expense {a} saved.',
-    cat_membership: 'Membership', cat_supplements: 'Supplements', cat_pt: 'PT session', cat_day_pass: 'Day pass', cat_drinks: 'Drinks', cat_locker: 'Locker', cat_other: 'Other',
+    cat_membership: 'Membership', cat_supplements: 'Supplements', cat_pt: 'PT', cat_day_pass: 'Day pass', cat_drinks: 'Drinks', cat_locker: 'Locker', cat_other: 'Other',
     cat_electricity: 'Electricity', cat_water: 'Water', cat_cleaning: 'Cleaning', cat_salary_advance: 'Salary advance', cat_maintenance: 'Maintenance', cat_supplies: 'Supplies', cat_rent: 'Rent',
     cd_l: 'Count the cash in the drawer and write the total.', cd_expected: 'Expected cash', cd_counted: 'Cash counted', cd_counted_h: 'Count notes and coins.',
     cd_match: 'Matches exactly.', cd_over: '{a} more than expected.', cd_short: '{a} short.', cd_confirm: 'Close the day',
@@ -235,6 +236,7 @@ const T = {
     update_ready: 'فيه نسخة جديدة من الاستقبال.', update_now: 'حمّل تاني',
 
     st_online: 'متصل', st_offline: 'مفيش نت', st_syncing: 'بيبعت', st_auth: 'محتاج تدخل تاني',
+    st_others: '{n} عمليات عملها {who} محفوظة على الجهاز ده. هتتبعت باسمه أول ما يدخل هنا تاني.',
     st_waiting: '{n} عمليات مستنية', st_waiting_1: 'عملية واحدة مستنية', st_all_sent: 'كله اتبعت', st_failed: '{n} اترفضت',
     st_title: 'الاتصال', st_net: 'النت', st_last_sync: 'آخر إرسال', st_snap: 'آخر تحديث للأعضاء', st_queue: 'عمليات مستنية',
     st_memory: 'المتصفح ده مش بيحفظ حاجة من غير نت (نافذة خاصة؟). ما تقفلش الصفحة والنت فاصل.', st_sync_now: 'ابعت دلوقتي',
@@ -249,7 +251,7 @@ const T = {
 
     ci_label: 'اسكان أو كود أو رقم عضوية أو موبايل أو اسم', ci_ph: 'اسكان أو اكتب: كود أو رقم أو موبايل أو اسم',
     ci_hint: 'الاسكانر بيكتب هنا لوحده. أو اكتب كود من ٦ أرقام أو رقم العضوية أو الموبايل أو الاسم وبعدين Enter.',
-    ci_camera: 'اسكان بالكاميرا', ci_go: 'Enter', ci_today: 'النهارده', ci_today_none: 'لسه محدش دخل النهارده.', ci_expired_tag: 'خلص',
+    ci_camera: 'اسكان بالكاميرا', ci_go: 'تمام', ci_today: 'النهارده', ci_today_none: 'لسه محدش دخل النهارده.', ci_expired_tag: 'خلص',
     ci_nokeys: 'الاستقبال مالوش مفتاح أكواد النهارده عشان ما اتصلش بالنت النهارده. مش هنقدر نتأكد من الأكواد من غير نت. دوّر بالاسم أو رقم العضوية.',
     ci_idle: 'جاهز للعضو اللي بعده.', ci_cant_check: 'مش هنقدر نتأكد من الكود ده من غير نت',
     ci_code_many: 'فيه عضوين ليهم نفس الكود', ci_code_many_h: 'خلّي العضو يستنى الكود الجاي (دقيقة)، أو دوّر بالاسم.',
@@ -257,12 +259,12 @@ const T = {
     ci_no_number: 'مفيش عضو رقم {n}', ci_try_name: 'راجع الرقم أو دوّر بالاسم.',
     ci_nobody: 'مفيش حد', ci_nobody_h: 'مفيش حاجة شبه "{q}". جرّب جزء من الاسم أو الموبايل.',
     ci_v1_offline: 'كود من التطبيق القديم', ci_v1_offline_h: 'الكود ده من التطبيق القديم ومحتاج نت. خلّي العضو يحدّث التطبيق، أو دوّر بالاسم.',
-    ci_welcome: 'أهلاً. اتسجل دخوله.', ci_until: 'الاشتراك لحد {d}',
+    ci_welcome: 'أهلاً. اتسجل دخوله.', ci_unfrozen: 'اتفك التجميد. سجّل دخوله لو جاي يتمرن.', ci_fresh: 'عضو جديد {n}. سجّل دخوله لو هيتمرن دلوقتي.', ci_today_others: 'فيه {n} دخلوا النهارده قبل ما تفتح الجهاز ده.', ci_until: 'الاشتراك لحد {d}',
     ci_old: 'الكود قديم', ci_old_h: 'خلّي العضو يفتح التطبيق تاني ويوريك الكود الجديد.',
     ci_bad: 'مش صح', ci_bad_h: 'الكود ده مش من الجيم ده أو مش كامل.', ci_not_in_list: 'العضو ده مش في قايمة الاستقبال. حدّث لما النت يرجع.',
     ci_pending: 'مستني نتأكد مين ده', ci_done_toast: '{name} اتسجل دخوله.', ci_done_red: '{name} اتسجل دخوله. الاشتراك خلص: جدّد.', ci_undone: 'الدخول اتلغى', ci_guest: 'لسه ما اتأكدناش منه', ci_guest_h: 'دخل التطبيق بس الجيم لسه ما وافقش عليه. وافق عليه من مستنيك.',
-    ci_already: 'اتسجل دخوله الساعة {t}', ci_no_end: 'مالوش اشتراك شغال', ci_ended: 'الاشتراك خلص من {n} يوم',
-    ci_renew_now: 'جدّد دلوقتي', ci_renew: 'تجديد', ci_again: 'سجّل دخوله برضه', ci_open: 'افتح العضو', ci_pick: 'لقينا {n}. اختار واحد.', ci_checkin: 'سجّل دخول',
+    ci_already: 'اتسجل دخوله الساعة {t}', ci_no_end: 'مالوش اشتراك شغال', ci_ended: 'الاشتراك خلص من {n} يوم', ci_ended_1: 'الاشتراك خلص امبارح', ci_ended_0: 'الاشتراك خلص النهارده',
+    ci_renew_now: 'جدّد دلوقتي', ci_renew: 'تجديد', ci_again: 'سجّل دخوله برضه', ci_open: 'افتح العضو', ci_pick: 'لقينا {n}. اختار بالأسهم واضغط Enter، أو دوس سجّل دخول.', ci_pick_1: 'لقينا واحد بس. اضغط Enter تاني عشان تسجّل دخوله.', ci_checkin: 'سجّل دخول',
     st_pending_identity: 'مستني تأكيد',
     cam_wait: 'بنفتح الكاميرا...', cam_hold: 'خلّي موبايل العضو قدام الكاميرا.', cam_denied: 'الكاميرا مقفولة. اسمح بيها من المتصفح، أو اكتب الكود.',
     cam_none: 'مفيش كاميرا. اكتب الكود.', cam_unsupported: 'المتصفح ده ما بيعملش اسكان بالكاميرا. اكتب الكود.',
@@ -286,8 +288,8 @@ const T = {
     mo_in: 'اللي دخل', mo_out: 'اللي خرج', mo_net: 'الصافي', mo_drawer: 'الكاش اللي في الدرج',
     col_time: 'الوقت', col_what: 'إيه', col_method: 'إزاي', col_amount: 'المبلغ',
     mo_none: 'لسه مفيش حاجة النهارده', mo_none_h: 'التجديدات والدخل والمصاريف بتظهر هنا.', mo_last_close: 'آخر قفل {t}: اتعد {c}.',
-    mo_note: 'ملاحظة', mo_cat: 'لـ', mo_save_in: 'احفظ الدخل', mo_save_out: 'احفظ المصروف', mo_done_in: 'دخل {a} اتحفظ.', mo_done_out: 'مصروف {a} اتحفظ.',
-    cat_membership: 'اشتراك', cat_supplements: 'مكملات', cat_pt: 'حصة برايفت', cat_day_pass: 'يوم واحد', cat_drinks: 'مشروبات', cat_locker: 'لوكر', cat_other: 'حاجة تانية',
+    mo_note: 'ملاحظة', mo_cat: 'النوع', mo_save_in: 'احفظ الدخل', mo_save_out: 'احفظ المصروف', mo_done_in: 'دخل {a} اتحفظ.', mo_done_out: 'مصروف {a} اتحفظ.',
+    cat_membership: 'اشتراك', cat_supplements: 'مكملات', cat_pt: 'برايفت', cat_day_pass: 'يوم واحد', cat_drinks: 'مشروبات', cat_locker: 'لوكر', cat_other: 'حاجة تانية',
     cat_electricity: 'كهربا', cat_water: 'مية', cat_cleaning: 'نضافة', cat_salary_advance: 'سلفة مرتب', cat_maintenance: 'صيانة', cat_supplies: 'مستلزمات', cat_rent: 'إيجار',
     cd_l: 'عِد الكاش اللي في الدرج واكتب المجموع.', cd_expected: 'الكاش المفروض', cd_counted: 'الكاش اللي اتعد', cd_counted_h: 'عِد الورق والفكة.',
     cd_match: 'مظبوط بالظبط.', cd_over: 'زيادة {a} عن المفروض.', cd_short: 'ناقص {a}.', cd_confirm: 'اقفل اليوم',
@@ -393,6 +395,21 @@ export function t(k, v) {
   if (k in INTL) { const c = (typeof window !== 'undefined' && window.rf && window.rf.country && window.rf.country()) || 'EG'; if (c !== 'EG') k = INTL[k]; }   // Egypt-only payment names elsewhere: generic words
   let s = T[cur][k]; if (s === undefined) s = T.en[k]; if (s === undefined) return k;
   if (v) for (const x in v) s = s.split('{' + x + '}').join(v[x]);
-  return s;
+  if (cur === 'ar') s = arCount(s);
+  else s = s.replace(/(^|[^\d.,])1 (guest passes|days|actions|members|sessions)\b/g, (x, p, w) => p + '1 ' + ({ 'guest passes': 'guest pass', days: 'day', actions: 'action', members: 'member', sessions: 'session' })[w]);
+  // money in Arabic ends with its own dot ("ج.م."): no second dot after it at the end of a sentence
+  return s.replace(/(\.\u200f?)\.(?=\s|$)/g, '$1');
+}
+// Egyptian Arabic counting: 1 يوم واحد, 2 يومين, 3-10 أيام, 11+ يوم (same for عملية and عضو).
+const AR_NOUNS = { 'عمليات': ['عملية واحدة', 'عمليتين', 'عمليات', 'عملية'], 'عملية': ['عملية واحدة', 'عمليتين', 'عمليات', 'عملية'],
+  'يوم': ['يوم واحد', 'يومين', 'أيام', 'يوم'], 'أيام': ['يوم واحد', 'يومين', 'أيام', 'يوم'], 'عضو': ['عضو واحد', 'عضوين', 'أعضاء', 'عضو'] };
+function arCount(s) {
+  return s.replace(/(^|[^\d.,])(\d+) (عمليات|عملية|يوم|أيام|عضو)(?![\u0600-\u06FF])/g, (all, pre, d, w) => {
+    const n = Number(d), f = AR_NOUNS[w];
+    if (n === 1) return pre + f[0];
+    if (n === 2) return pre + f[1];
+    if (n >= 3 && n <= 10) return pre + n + ' ' + f[2];
+    return pre + n + ' ' + f[3];
+  });
 }
 export const _T = T;

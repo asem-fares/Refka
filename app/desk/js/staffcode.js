@@ -3,10 +3,12 @@
 // The desk can mark only staff without a login (cleaners). Staff with a login must scan: that is the anti-abuse rule.
 import { t } from './i18n.js';
 import { h, fill, icon, qrSvg, toast, undoBar, fmtTime, initial } from './ui.js';
+import { lang } from './i18n.js';
 import { D, addOp, undoOp, now, onChange } from './core.js';
 import { staffToken } from './codes.js';
 import { staffList } from './model.js';
 
+const roleOf = s => (lang() === 'ar' ? s.role_label_ar || s.role_label : s.role_label || s.role_label_ar) || '';
 export const clockUrl = (slug, token) => location.origin + '/app/clock/?g=' + encodeURIComponent(slug) + '&t=' + encodeURIComponent(token);
 
 export function staffScreen(main) {
@@ -51,7 +53,7 @@ export function staffScreen(main) {
     fill(side,
       h('div', { class: 'hd' }, h('h3', null, t('sc_in_now')), h('b', { class: 'count', id: 'in-count' }, String(inNow.length))),
       inNow.length ? h('ul', { class: 'people', id: 'in-now' }, inNow.map(s => h('li', { 'data-staff': s.id },
-        h('span', { class: 'av' }, initial(s.name)), h('span', { class: 'tx' }, h('b', null, s.name), h('small', null, (s.role_label || '') + (s.since ? '  ·  ' + t('sc_since', { t: fmtTime(s.since) }) : ''))),
+        h('span', { class: 'av' }, initial(s.name)), h('span', { class: 'tx' }, h('b', null, s.name), h('small', null, roleOf(s) + (s.since ? '  ·  ' + t('sc_since', { t: fmtTime(s.since) }) : ''))),
         s._local ? h('span', { class: 'pill todo' }, t('waiting')) : null)))
         : h('p', { class: 'muted' }, t('sc_nobody')),
       h('h3', { class: 'mt' }, t('sc_mark_t')),

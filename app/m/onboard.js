@@ -1,6 +1,6 @@
 // Onboarding questions right after joining (3 short, skippable screens) and the same questions later in Me.
 // Public answers go to profiles (update_profile); body data goes to member_private, which only the member reads.
-import { t, keyOf } from './i18n.js';
+import { t, keyOf, latin } from './i18n.js';
 import { h, fill, icon, btn, field, act, toast, load } from './ui.js';
 import { S, rf, screens, back } from './core.js';
 
@@ -51,7 +51,7 @@ function tiles(st, key, items, { id, multi, cols, onPick } = {}) {
   return wrap;
 }
 const q = (label, el, hint) => h('div', { class: 'fld q' }, h('div', { class: 'lbl' }, label), el, hint ? h('div', { class: 'hint' }, hint) : null);
-const numOnly = (el, max) => el.addEventListener('input', () => { const v = el.value.replace(/[^\d.]/g, '').slice(0, max); if (v !== el.value) el.value = v; });
+const numOnly = (el, max) => el.addEventListener('input', () => { const v = latin(el.value).replace(/[^\d.]/g, '').slice(0, max); if (v !== el.value) el.value = v; });
 
 export const blocks = {
   goal: st => q(t('qGoal'), tiles(st, 'goal', Q.goal.map(k => [k, t('g_' + k)]), { id: 'goals', cols: 2 })),

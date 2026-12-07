@@ -2,7 +2,7 @@
 // Member messages are free: the inbox in the members app and Web Push. The owner chooses which go out and when,
 // and sees each one as the member will, in Arabic and in English, with the gym's name.
 import { t, lang, _T } from './i18n.js';
-import { h, fill, run, toast, field, toggle, icon, friendly, nameOf, money, debounce, addDays, gymDay, gymTz, fmtDate, latinDigits, showPhone, gymCurrency } from './ui.js';
+import { h, fill, run, toast, field, toggle, icon, friendly, nameOf, money, debounce, addDays, gymDay, gymTz, fmtDate, latinDigits, showPhone, gymCurrency, confirmSheet } from './ui.js';
 import { S, rpc, can, brandOf } from './state.js';
 import { go, onLeave } from './nav.js';
 import { frame } from './shell.js';
@@ -109,14 +109,14 @@ function reportCard(d) {
   const rows = kinds.filter(k => sum(k, 'sent') || sum(k, 'queued') || sum(k, 'renewed'));
   return h('section', { class: 'card nm-report', id: 'nm-report' },
     h('div', { class: 'hd' }, h('div', { class: 'tx' }, h('small', null, t('nr_t')), h('b', null, t('nr_renewed'))),
-      h('span', { class: 'pill done', id: 'nm-renewed', 'data-n': sum(tot, 'renewed') }, t('nr_renewed_v', { n: sum(tot, 'renewed').toLocaleString('en-US'), a: money(sum(tot, 'revenue')) }))),
+      h('span', { class: 'pill done', id: 'nm-renewed', 'data-n': sum(tot, 'renewed') }, renewedText(tot))),
     h('div', { class: 'stats' },
       h('div', { class: 'stat', 'data-total': 'sent' }, h('b', null, sum(tot, 'sent').toLocaleString('en-US')), h('span', null, t('nr_sent'))),
       h('div', { class: 'stat', 'data-total': 'opened' }, h('b', null, sum(tot, 'opened').toLocaleString('en-US')), h('span', null, t('nr_opened'))),
       h('div', { class: 'stat', 'data-total': 'renewed' }, h('b', null, sum(tot, 'renewed').toLocaleString('en-US')), h('span', null, t('nr_ren')))),
     rows.length ? h('div', { class: 'nm-krows', id: 'nm-kinds' }, rows.map(k => h('div', { class: 'nm-krow', 'data-kind': k.kind },
       h('b', null, t('k_' + k.kind)),
-      h('small', null, [t('nr_sent') + ' ' + sum(k, 'sent'), t('nr_opened') + ' ' + sum(k, 'opened'), t('nr_ren') + ' ' + sum(k, 'renewed'), money(sum(k, 'revenue'))].join(' · ')))))
+      h('small', null, [t('nr_sent') + ' ' + sum(k, 'sent'), t('nr_opened') + ' ' + sum(k, 'opened'), t('nr_ren') + ' ' + sum(k, 'renewed'), can('money') ? money(sum(k, 'revenue')) : null].filter(Boolean).join(' · ')))))
       : h('p', { class: 'mini' }, t('nr_empty')),
     h('div', { class: 'section-label' }, t('nr_reach')), reachBar(d && d.reach));
 }
@@ -252,7 +252,9 @@ export function messagesScreen() {
     if (!seeReport) return;
     try { const d = await loadReport(); if (alive) fill(reportBox, reportCard(d)); } catch (e) { /* the report is extra */ }
   }
-  frame({ title: t('nm_t'), back: 'settings', name: 'settings-messages' },
+  // Leaving with changes not saved: ask, the switches and times he set are not lost by a tap on the arrow.
+  const back = async () => { if (dirty() && !await confirmSheet(t('nm_leave_q'), t('nm_leave_h'), t('nm_leave_go'), true)) return; go('settings'); };
+  frame({ title: t('nm_t'), back, name: 'settings-messages' },
     h('div', { class: 'narrow list' },
       h('p', { class: 'lead', style: { margin: 0 } }, t('nm_l', { g: nameOf(S.gym) })),
       reportBox, err, body, saveBar));
@@ -260,6 +262,8 @@ export function messagesScreen() {
   loadRep();
 }
 
+// Renewals after a reminder; the money they brought only for people who may see money.
+const renewedText = tot => (can('money') ? t('nr_renewed_v', { n: sum(tot, 'renewed').toLocaleString('en-US'), a: money(sum(tot, 'revenue')) }) : t('nr_renewed_n', { n: sum(tot, 'renewed').toLocaleString('en-US') }));
 /** Dashboard tile: renewals after a reminder in the last 30 days, and how many members the app reaches. */
 export function remindersTile() {
   const box = h('div', { id: 'home-reminders' });
@@ -269,7 +273,7 @@ export function remindersTile() {
     const tot = d.totals || {}, r = d.reach || {};
     fill(box, h('button', { type: 'button', class: 'card navrow nm-tile', 'data-go': 'settings/messages', onclick: () => go('settings/messages') },
       h('span', { class: 'ic ok' }, icon('chat')),
-      h('span', { class: 'tx' }, h('small', null, t('hm_reminders')), h('b', { 'data-stat': 'renewed_after' }, t('nr_renewed_v', { n: sum(tot, 'renewed').toLocaleString('en-US'), a: money(sum(tot, 'revenue')) })),
+      h('span', { class: 'tx' }, h('small', null, t('hm_reminders')), h('b', { 'data-stat': 'renewed_after' }, renewedText(tot)),
         h('small', { 'data-stat': 'reach' }, t('hm_reach', { a: sum(r, 'push'), b: sum(r, 'inbox'), c: sum(r, 'none') }))),
       h('span', { class: 'chev', 'aria-hidden': 'true' }, '›')));
   }).catch(() => { /* the tile is extra */ });

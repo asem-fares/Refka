@@ -2,8 +2,8 @@
 // member number, phone or name, and a big result card with everything the desk needs and the quick actions.
 // Codes are checked offline with the cached day keys.
 import { t } from './i18n.js';
-import { h, fill, icon, sheetOpen, undoBar, toast, latinDigits, fmtDate, fmtTime, money, nameOf, initial } from './ui.js';
-import { D, addOp, undoOp, now, onChange, sendNow, can, todayGym, gymTz } from './core.js';
+import { h, fill, icon, sheetOpen, toast, latinDigits, fmtDate, fmtTime, money, nameOf, initial, phoneText } from './ui.js';
+import { D, addOp, undoOp, held, now, onChange, sendNow, can, todayGym, gymTz } from './core.js';
 import { checkMemberToken, findByCode } from './codes.js';
 import { member, members, search, byMemberNo, byCard, standing, daysLeft, packageById, checkinsToday, recentCheckin, counters, ptSubs, loadDetail } from './model.js';
 import { memberSheet, decide } from './members.js';
@@ -12,7 +12,21 @@ import { scanSheet } from './camera.js';
 import { play } from './sound.js';
 
 let input = null, resultBox = null, current = null, hint = null, shown = null;
+// The list of people a name or phone search found: arrows move the choice, Enter on the empty box checks in.
+let picks = null, pickAt = 0;
+// Keys typed for the box, read by physical key (see codeChar).
+let keys = [];
 export const currentMember = () => (current ? member(current) : null);
+/** Put the focus back in the scan box (after a check-in by mouse or keyboard), unless a sheet is open. */
+function refocus() { if (input && document.contains(input) && !sheetOpen()) input.focus({ preventScroll: true }); }
+/** A key typed while the focus is somewhere else on the check-in screen (a button, nothing): it goes to the box. */
+export function takeKey(e) {
+  if (!input || !document.contains(input) || sheetOpen()) return false;
+  input.focus({ preventScroll: true });
+  if (!input.value) keys = [];
+  if (keys) keys.push(codeChar(e.code));
+  return true;
+}
 export function focusCheckin(msg) {
   if (input && document.contains(input)) { input.focus(); input.select(); if (msg && hint) { hint.textContent = msg; hint.classList.add('flash'); } }
 }
@@ -45,9 +59,10 @@ export function checkinScreen(main) {
   const todayBox = h('aside', { class: 'today card', id: 'today', 'aria-label': t('ci_today') });
   const tiles = h('div', { class: 'counters', id: 'counters' });
 
-  let keys = [];
+  keys = [];
   input.addEventListener('keydown', e => {
     if (e.key === 'Enter') { e.preventDefault(); submit(); return; }
+    if ((e.key === 'ArrowDown' || e.key === 'ArrowUp') && picks && !input.value) { e.preventDefault(); movePick(e.key === 'ArrowDown' ? 1 : -1); return; }
     if (e.key && e.key.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey) keys.push(codeChar(e.code));
     else if (e.key === 'Backspace' || e.key === 'Delete') keys = null;
   });
@@ -66,7 +81,8 @@ export function checkinScreen(main) {
     const alt = keys && keys.length === raw.length && keys.every(Boolean) ? keys.join('') : null;
     keys = [];
     input.value = '';
-    if (!raw.trim()) { input.focus(); return; }
+    if (!raw.trim()) { if (picks) choosePick(); input.focus(); return; }
+    picks = null;
     handle(raw, alt).catch(e => { console.warn('[desk]', e); show(card('bad', t('oops'), t('err_unknown'))); });
     input.focus();
   }
@@ -77,20 +93,20 @@ export function checkinScreen(main) {
       tile('checkins', t('ct_checkins'), c.checkins, 'door'), tile('in_gym', t('ct_in_gym'), c.inGym, 'users'),
       tile('joined', t('ct_joined'), c.joined, 'plus'), tile('renewals', t('ct_renewals'), c.renewals, 'sync'),
       tile('cash', t('ct_cash'), money(c.cashIn, cur()), 'cash'));
-    const list = checkinsToday();
-    fill(todayBox, h('div', { class: 'hd' }, h('h3', null, t('ci_today')), h('b', { class: 'count', id: 'today-count' }, String(list.length))),
+    const list = checkinsToday(), total = Math.max(c.checkins, list.filter(x => x.status !== 'failed').length);
+    fill(todayBox, h('div', { class: 'hd' }, h('h3', null, t('ci_today')), h('b', { class: 'count', id: 'today-count' }, String(total))),
       list.length ? h('ol', { class: 'feed' }, list.slice(0, 60).map(x => {
         const m = member(x.membership_id);
         return h('li', { 'data-op': x.op_id || '' }, h('span', { class: 'tm' }, fmtTime(x.at)),
           h('button', { type: 'button', class: 'lnk', onclick: () => m && memberSheet(m.id) }, m ? m.name : t('unknown_member')),
           x.expired ? h('span', { class: 'pill bad' }, t('ci_expired_tag')) : null,
           x.status === 'queued' ? h('span', { class: 'pill todo' }, t('waiting')) : x.status === 'failed' ? h('span', { class: 'pill bad' }, t('failed')) : null);
-      })) : h('p', { class: 'muted' }, t('ci_today_none')));
+      })) : h('p', { class: 'muted' }, total ? t('ci_today_others', { n: total }) : t('ci_today_none')));
     if (shown && member(shown.id)) showMember(member(shown.id), shown.o, true);
   };
   paint();
   const off = onChange(paint);
-  const onEsc = () => { current = null; shown = null; show(idle()); input.focus(); };
+  const onEsc = () => { current = null; shown = null; picks = null; show(idle()); input.focus(); };
   window.addEventListener('desk-escape', onEsc);
 
   fill(main, h('div', { class: 'home' }, tiles,
@@ -101,7 +117,7 @@ export function checkinScreen(main) {
       todayBox)));
   input.focus();
   setTimeout(() => { if (input && !sheetOpen()) input.focus(); }, 0);
-  return () => { off(); window.removeEventListener('desk-escape', onEsc); input = null; resultBox = null; shown = null; };
+  return () => { off(); window.removeEventListener('desk-escape', onEsc); input = null; resultBox = null; shown = null; picks = null; clearInterval(undoTick); };
 }
 const tile = (key, label, value, ic) => h('div', { class: 'tile', 'data-counter': key }, h('span', { class: 'ti' }, icon(ic)),
   h('div', { class: 'tx' }, h('b', { class: 'ltr' }, String(value)), h('span', null, label)));
@@ -141,12 +157,33 @@ async function handle(raw, alt) {
     if (codeWhy) return show(card2('bad', t('ci_code_bad'), t('ci_code_bad_h')));
     if (digits.length <= 5) return show(card2('bad', t('ci_no_number', { n: digits }), t('ci_try_name')));
   }
+  // A full phone number is one person: straight in, like a card.
+  if (/^\+?\d{8,15}$/.test(digits)) {
+    const tail = digits.replace(/^\+/, '').replace(/^0+/, '').slice(-9);
+    const exact = [...members().values()].filter(m => m.phone && String(m.phone).replace(/\D/g, '').endsWith(tail));
+    if (exact.length === 1) return checkin(exact[0], 'desk');
+  }
   const list = search(v, 12);
   if (!list.length) { play('bad'); return show(card2('bad', t('ci_nobody'), t('ci_nobody_h', { q: v }))); }
   current = list.length === 1 ? list[0].id : null;
+  shown = null;   // the list stays until the next scan: a repaint must not bring the last member back over it
+  picks = list.map(m => m.id); pickAt = 0;
   show(choices(list));
 }
-const card2 = (k, a, b) => { shown = null; return card(k, a, b); };
+const card2 = (k, a, b) => { shown = null; picks = null; return card(k, a, b); };
+function movePick(d) {
+  if (!picks || !picks.length) return;
+  pickAt = (pickAt + d + picks.length) % picks.length;
+  if (resultBox) resultBox.querySelectorAll('.choice').forEach((li, i) => { li.classList.toggle('sel', i === pickAt); li.setAttribute('aria-selected', String(i === pickAt)); if (i === pickAt) li.scrollIntoView({ block: 'nearest' }); });
+}
+function choosePick() {
+  const m = picks && member(picks[pickAt]);
+  if (!m) return;
+  const st = standing(m);
+  if (st === 'frozen' || st === 'guest' || st === 'pending') { picks = null; return checkin(m, 'desk'); }   // explains why not
+  picks = null;
+  checkin(m, 'desk');
+}
 
 async function token(v) {
   if (/^rf1\./i.test(v)) {
@@ -185,10 +222,27 @@ export async function checkin(m, via) {
   const op = await addOp('checkin', { membership_id: m.id, via: via === 'qr' ? 'qr' : 'desk', expired: st === 'ended' || st === 'none' });
   showMember(member(m.id), { done: true, op: op.op_id });
   play(red ? 'bad' : 'ok');
-  undoBar(t(red ? 'ci_done_red' : 'ci_done_toast', { name: m.name }), 5000, async () => {
-    if (await undoOp(op.op_id)) { toast(t('undone')); if (current === m.id) showMember(member(m.id), { undone: true }); }
-  }, null);
+  refocus();
 }
+// The undo of a check-in lives in the result card (no toast piling up over the lists in a rush).
+let undoTick = null;
+function undoButton(opId, m) {
+  const op = D.ops.find(o => o.op_id === opId);
+  if (!op || op.status !== 'queued' || !held(op)) return null;
+  const cd = h('span', { class: 'cd ltr' });
+  const btn = h('button', { type: 'button', class: 'btn sm light undo-in', 'data-act': 'undo-checkin', onclick: async () => {
+    if (await undoOp(opId)) { toast(t('undone')); if (current === m.id) showMember(member(m.id), { undone: true }); refocus(); }
+  } }, t('undo'), ' ', cd);
+  const tick = () => {
+    const o = D.ops.find(x => x.op_id === opId), left = o && o.status === 'queued' && held(o) ? Math.ceil((o.hold_until - Date.now()) / 1000) : 0;
+    if (left <= 0) { btn.remove(); clearInterval(undoTick); return; }
+    cd.textContent = '(' + left + ')';
+  };
+  clearInterval(undoTick); tick(); undoTick = setInterval(tick, 250);
+  return btn;
+}
+/** A member just added at this desk: his card, with Check in ready. */
+export function showFresh(id) { const m = member(id); if (m) { showMember(m, { fresh: true }); refocus(); } }
 
 // ---------------------------------------------------------------- cards
 function card(kind, title, body) {
@@ -211,7 +265,7 @@ export function memberFacts(m) {
   return [
     fact('package', t('col_package'), pk ? nameOf(pk) : t('no_package')),
     fact('starts', t('col_starts'), m.starts ? fmtDate(m.starts) : '-'),
-    fact('ends', t('col_ends'), m.ends ? fmtDate(m.ends) : '-', st === 'ended' ? 'bad' : ''),
+    fact('ends', st === 'ended' ? t('ended_on') : t('col_ends'), m.ends ? fmtDate(m.ends) : '-', st === 'ended' ? 'bad' : ''),
     fact('visits', t('f_visits'), m.visits_left == null ? t('unlimited') : String(m.visits_left), m.visits_left === 0 ? 'bad' : m.visits_left != null && m.visits_left <= 2 ? 'warn' : ''),
     fact('guests', t('f_guests'), String(m.guest_passes_left || 0)),
     fact('balance', t('f_balance'), m.balance_due > 0 ? money(m.balance_due, cur()) : t('none'), m.balance_due > 0 ? 'warn' : ''),
@@ -237,21 +291,31 @@ export function quickActions(m, o = {}) {
     ...Object.entries(m.extras_left || {}).filter(([, n]) => Number(n) > 0 && st !== 'pending' && st !== 'guest').map(([k]) => b('use-extra', t('qa_extra', { k: extraName(k) }), () => useExtra(m, k))),
     b('take-photo', t('qa_photo'), () => takePhoto(m.id)),
     (o.undone || o.already) && st !== 'frozen' ? b('checkin-anyway', t('ci_again'), () => forceCheckin(m)) : null,
+    (o.unfrozen || o.fresh) && st !== 'frozen' && st !== 'pending' && st !== 'guest' ? b('checkin-anyway', t('ci_checkin'), () => checkin(m, 'desk'), 'ok') : null,
     o.inProfile ? null : b('open-member', t('ci_open'), () => memberSheet(m.id)));
 }
 
 function showMember(m, o = {}, repaint) {
-  shown = { id: m.id, o };
-  if (!repaint) loadDetail(m.id);
   const st = standing(m), left = daysLeft(m.ends);
+  // The card follows what was just done to him from it: frozen now, or the freeze lifted.
+  if (repaint && !o.guest) {
+    if (o.frozen && st !== 'frozen') o = { unfrozen: true };
+    else if (!o.frozen && st === 'frozen') o = { frozen: true };
+  }
+  shown = { id: m.id, o };
+  picks = null;
+  if (!repaint) loadDetail(m.id);
   const red = o.guest || o.frozen || (st !== 'ok' && st !== 'frozen');
-  const kind = o.undone ? 'neutral' : o.already ? 'warn' : o.frozen ? 'info' : red ? 'bad' : 'ok';
-  const headline = o.undone ? t('ci_undone') : o.guest === 'pending' ? t('ci_pending') : o.guest ? t('ci_guest')
+  const kind = o.undone || o.unfrozen || o.fresh ? 'neutral' : o.already ? 'warn' : o.frozen ? 'info' : red ? 'bad' : 'ok';
+  const ago = Math.abs(left || 0);
+  const headline = o.undone ? t('ci_undone') : o.unfrozen ? t('ci_unfrozen') : o.fresh ? t('ci_fresh', { n: m.member_no != null ? '#' + m.member_no : '' })
+    : o.guest === 'pending' ? t('ci_pending') : o.guest ? t('ci_guest')
     : o.frozen ? t('ci_frozen', { d: fmtDate(m.frozen_until) }) : o.already ? t('ci_already', { t: fmtTime(o.already) })
-      : st === 'none' ? t('ci_no_end') : st === 'novisits' ? t('ci_no_visits') : st === 'ended' ? t('ci_ended', { n: Math.abs(left || 0) }) : t('ci_welcome');
+      : st === 'none' ? t('ci_no_end') : st === 'novisits' ? t('ci_no_visits') : st === 'ended' ? (ago <= 1 ? t('ci_ended_' + ago) : t('ci_ended', { n: ago })) : t('ci_welcome');
   const node = h('div', { class: 'rcard member ' + kind, 'data-result': kind, 'data-member': m.id, 'data-state': st },
     h('div', { class: 'strip' }, h('span', { class: 'mark' }, icon(kind === 'ok' ? 'check' : kind === 'bad' ? 'x' : kind === 'info' ? 'lock' : 'warn')), h('b', { class: 'headline' }, headline),
-      m.balance_due > 0 ? h('span', { class: 'owe', 'data-owe': m.balance_due }, t('owes', { a: money(m.balance_due, cur()) })) : null),
+      m.balance_due > 0 ? h('span', { class: 'owe', 'data-owe': m.balance_due }, t('owes', { a: money(m.balance_due, cur()) })) : null,
+      o.done && o.op ? undoButton(o.op, m) : null),
     h('div', { class: 'who' },
       avatar(m, true),
       h('div', { class: 'tx' },
@@ -280,16 +344,17 @@ function decideRow(m) {
 async function forceCheckin(m) {
   const op = await addOp('checkin', { membership_id: m.id, via: 'desk', expired: standing(m) !== 'ok' });
   showMember(member(m.id), { done: true, op: op.op_id });
-  undoBar(t('ci_done_toast', { name: m.name }), 5000, async () => { if (await undoOp(op.op_id)) toast(t('undone')); }, null);
+  play(standing(m) === 'ok' ? 'ok' : 'bad');
+  refocus();
 }
 function choices(list) {
-  return h('div', { class: 'choices', 'data-result': 'list' }, h('h3', null, t('ci_pick', { n: list.length })),
-    h('ul', null, list.map(m => {
+  return h('div', { class: 'choices', 'data-result': 'list' }, h('h3', null, list.length === 1 ? t('ci_pick_1') : t('ci_pick', { n: list.length })),
+    h('ul', { role: 'listbox', 'aria-label': t('ci_result') }, list.map((m, i) => {
       const st = standing(m), left = daysLeft(m.ends);
-      return h('li', { class: 'choice', 'data-member': m.id },
+      return h('li', { class: 'choice' + (i === 0 ? ' sel' : ''), 'data-member': m.id, role: 'option', 'aria-selected': String(i === 0) },
         h('button', { type: 'button', class: 'pick', onclick: () => memberSheet(m.id) },
           avatar(m),
-          h('span', { class: 'tx' }, h('b', null, m.name), h('small', { class: 'ltr' }, [m.member_no != null ? '#' + m.member_no : '', m.card_code || '', m.phone || ''].filter(Boolean).join('  '))),
+          h('span', { class: 'tx' }, h('b', null, m.name), h('small', { class: 'ltr' }, [m.member_no != null ? '#' + m.member_no : '', m.card_code || '', phoneText(m.phone)].filter(Boolean).join('  '))),
           statusPill(st, left)),
         st === 'frozen' || st === 'guest' || st === 'pending' ? null : h('button', { type: 'button', class: 'btn primary', 'data-act': 'checkin', onclick: () => checkin(m, 'desk') }, t('ci_checkin')));
     })));

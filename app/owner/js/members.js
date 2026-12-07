@@ -8,6 +8,8 @@ import { frame } from './shell.js';
 import { importer, normPhone } from './parts.js';
 import { smImport } from './smimport.js';
 
+/** What a member owes: the amount for people who may see money, only that he owes for the rest (HR). */
+const dueEl = m => (m.balance_due ? h('small', { class: 'due' }, can('money') ? t('imx_due', { n: money(m.balance_due) }) : t('mem_owes')) : null);
 const pkgName = x => (x && typeof x === 'object' ? nameOf(x) : x || '');
 export function memberState(m) {
   if (m.status === 'guest') return { k: 'guest', pill: 'warn', label: t('ms_guest') };
@@ -72,7 +74,7 @@ function editSheet(m, done) {
 
 export function membersScreen(start) {
   let all = [], filter = FILTERS.some(f => f[0] === start) ? start : 'all', alive = true, seq = 0, server = true, total = 0, counts = null, offset = 0;
-  let sortKey = 'name', sortDir = 1, extra = { gender: '', package_id: '', category: '' };
+  let sortKey = 'name', sortDir = 1, extra = { gender: '', package_id: '', category: '' }, loaded = false;
   const q = h('input', { class: 'input', type: 'search', dir: 'auto', placeholder: t('mem_search2'), 'aria-label': t('mem_search2'), enterkeyhint: 'search' });
   const chips = h('div', { class: 'chips scroll', role: 'tablist' }), listEl = h('div', { class: 'list', id: 'members' }), err = h('div', { class: 'err', role: 'alert' });
   const count = h('div', { class: 'hint', id: 'mem-count' });
@@ -104,7 +106,7 @@ export function membersScreen(start) {
       h('div', { class: 'hd' }, h('div', { class: 'tx' }, h('b', { dir: 'auto' }, m.name || t('someone')), h('small', { class: 'ltr-mixed' }, subLine(m))),
         h('span', { class: 'pill ' + st.pill }, st.label)),
       h('small', { dir: 'auto' }, [pkgName(m.package) || t('mem_nopkg'), m.ends ? t('ends_on', { d: fmtDate(m.ends) }) : null, m.visits_left != null ? t('imx_visits', { n: m.visits_left }) : null, m.joined || m.status !== 'listed' ? null : t('mem_notjoined')].filter(Boolean).join(' · ')),
-      m.balance_due ? h('small', { class: 'due' }, t('imx_due', { n: money(m.balance_due) })) : null,
+      dueEl(m),
       h('div', { class: 'hd' }, h('div', { class: 'tx' }, last), editBtn(m), ['guest', 'pending'].includes(m.status) ? null : checkinBtn(m, e, ok, last)), e, ok);
   }
   function table(rows) {
@@ -118,7 +120,7 @@ export function membersScreen(start) {
         const last = h('span', null, m.last_checkin ? fmtAgo(m.last_checkin) : t('mem_never'));
         return h('tr', { 'data-member': m.id },
           h('td', null, m.member_no ? '#' + m.member_no : '', m.card_code ? h('small', { class: 'mini ltr' }, m.card_code) : null),
-          h('td', null, h('b', { dir: 'auto' }, m.name || t('someone')), m.balance_due ? h('small', { class: 'due' }, t('imx_due', { n: money(m.balance_due) })) : null),
+          h('td', null, h('b', { dir: 'auto' }, m.name || t('someone')), dueEl(m)),
           h('td', { class: 'ltr' }, m.phone ? showPhone(m.phone) : h('small', { class: 'mini' }, t('me_nophone'))),
           h('td', { dir: 'auto' }, pkgName(m.package) || t('mem_nopkg'), m.visits_left != null ? h('small', { class: 'mini' }, t('imx_visits', { n: m.visits_left })) : null),
           h('td', null, m.ends ? fmtDate(m.ends) : ''),
@@ -143,6 +145,7 @@ export function membersScreen(start) {
     }
     const shownTotal = server ? total : rows.length;
     count.textContent = shownTotal ? t('mem_count2', { n: rows.length.toLocaleString('en-US'), t: shownTotal.toLocaleString('en-US') }) : '';
+    if (!loaded) return;   // still asking the server: keep the spinner, never "no members yet" on a slow line
     if (!rows.length) {
       const none = !q.value.trim() && filter === 'all' && !nx;
       return fill(listEl, h('div', { class: 'empty' }, h('b', null, t(none ? 'mem_empty' : 'mem_none')), h('span', null, t(none ? 'mem_empty_h' : 'mem_none_h')),
@@ -164,8 +167,10 @@ export function membersScreen(start) {
   async function load(more) {
     const my = ++seq;
     const f = Object.assign(filterArg(), { limit: PAGE, offset: more ? offset : 0 });
-    const r = await run(null, err, () => rpc('owner_members', { p_q: q.value.trim(), p_filter: f }));
+    // Arabic-Indic digits typed on an Arabic keyboard (٠١٠...) search like 010...
+    const r = await run(null, err, () => rpc('owner_members', { p_q: latinDigits(q.value).trim(), p_filter: f }));
     if (!alive || my !== seq) return;
+    loaded = true;
     if (!r.ok) return fill(listEl, h('button', { type: 'button', class: 'btn ghost full', onclick: () => load(false) }, t('retry')));
     const d = r.data;
     if (Array.isArray(d)) { server = false; all = d; counts = null; total = d.length; }
@@ -189,7 +194,7 @@ export function membersScreen(start) {
     const r = await run(exp, err, () => rpc('owner_export_members', { p_gym: S.gym.id, p_filter: f }));
     if (!r.ok) return;
     const rows = Array.isArray(r.data) ? r.data : (r.data && r.data.rows) || [];
-    const H = ['member_no', 'card_code', 'name', 'phone', 'gender', 'package', 'starts', 'ends', 'status', 'visits_left', 'balance_due', 'last_checkin'];
+    const H = ['member_no', 'card_code', 'name', 'phone', 'gender', 'package', 'starts', 'ends', 'status', 'visits_left', 'balance_due', 'last_checkin'].filter(k => k !== 'balance_due' || can('money'));
     downloadCsv(`refka-members-${gymDay()}.csv`, H.map(k => t('ex_' + k)), rows.map(m => H.map(k => k === 'package' ? pkgName(m.package) || m.package_name || '' : k === 'phone' ? showPhone(m.phone) : k === 'last_checkin' && m[k] ? String(m[k]).slice(0, 16).replace('T', ' ') : m[k] ?? '')));
     toast(t('ex_done', { n: rows.length.toLocaleString('en-US') }));
   });

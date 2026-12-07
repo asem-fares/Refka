@@ -1,7 +1,7 @@
 // Staff clock-in/out (contract v1.1 section 4). Opened by the phone camera from the desk's rotating code:
 //   /app/clock/?g=<slug>&t=<token>
 // Sign in once (phone + PIN, the session is remembered), share location, then staff_clock toggles in/out.
-import { t, errCode, errText, applyLang, lang, setLang, ftime } from '../m/i18n.js';
+import { t, errCode, errText, applyLang, lang, setLang, ftime, latin } from '../m/i18n.js';
 import { h, fill, icon, btn, field, act, applyGym, gymLogo, note, phoneInput } from '../m/ui.js';
 import { country, dialText, phoneExample, timeIn } from '../lib/region.js';
 
@@ -47,7 +47,9 @@ function authScreen() {
   const phoneBox = phoneInput({ name: 'phone', value: C.phone || '' }, dialText(cc()), phoneExample(cc())), phone = phoneBox.input;
   const pin = h('input', { class: 'in num', type: 'password', inputmode: 'numeric', autocomplete: 'current-password', name: 'pin', maxlength: '6', pattern: '[0-9]*' });
   const pin2 = h('input', { class: 'in num', type: 'password', inputmode: 'numeric', autocomplete: 'new-password', name: 'pin2', maxlength: '6', pattern: '[0-9]*' });
-  for (const el of [pin, pin2]) el.addEventListener('input', () => { const v = el.value.replace(/[^\d]/g, '').slice(0, 6); if (v !== el.value) el.value = v; });
+  for (const el of [pin, pin2]) el.addEventListener('input', () => { const v = latin(el.value).replace(/[^\d]/g, '').slice(0, 6); if (v !== el.value) el.value = v; });
+  const forgotBox = h('div', { class: 'col', id: 'forgotbox' });
+  const forgot = h('button', { type: 'button', class: 'linkb forgotb', id: 'forgotpin', onclick: () => fill(forgotBox, note(t('ckForgotP'), 'lock')) }, t('forgotPin'));
   const err = h('div', { class: 'err', role: 'alert' });
   const extra = h('div', { class: 'col' });
   const go = btn(t('ckSignIn'), null, 'wide', { type: 'submit' });
@@ -73,7 +75,7 @@ function authScreen() {
       } catch (x) { if (x && x.code === 'bad_login' && mode !== 'up') { setMode('offer'); return; } throw x; }
       await afterAuth();
     });
-  } }, field(t('phoneL'), phoneBox), field(t('pinL'), pin), extra, err, go);
+  } }, field(t('phoneL'), phoneBox), field(t('pinL'), pin), forgot, forgotBox, extra, err, go);
   page('ck-auth', h('div', { class: 'col' }, h('h1', { class: 'big' }, t('ckAuthH')), h('p', { class: 'mu' }, t('ckAuthP', { g: gymName() }))), form,
     note(t('ckRemember'), 'lock'));
 }
