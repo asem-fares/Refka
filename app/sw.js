@@ -13,7 +13,7 @@ const SHELL = [
   '../assets/css/fonts.css',
 ];
 const BASE = new URL('./', self.location).pathname;               // "/app/"
-const MINE = [/^m\//, /^clock\//, /^vendor\//, /^icons\//, /^lib\/(api|region|countries)\.js$/, /^config\.js$/, /^manifest\.webmanifest$/, /^index\.html$/, /^$/];
+const MINE = [/^m\//, /^clock\//, /^vendor\//, /^icons\//, /^lib\/(api|region|countries|brand)\.js$/, /^config\.js$/, /^manifest\.webmanifest$/, /^index\.html$/, /^$/];
 
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(VERSION).then(c => Promise.all(SHELL.map(u => c.add(new Request(u, { cache: 'reload' })).catch(() => null)))).then(() => self.skipWaiting()));
