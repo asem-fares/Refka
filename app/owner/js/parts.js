@@ -240,9 +240,11 @@ import { daysOf } from './packages.js';
 // ---------------------------------------------------------------- how members pay
 export function payEditor() {
   const p = payOf(S.gym);
-  let cash = !!p.cash;
-  const insta = h('input', { class: 'input ltr', dir: 'ltr', maxlength: 60, autocapitalize: 'none', spellcheck: 'false', value: p.instapay || '', placeholder: 'name@instapay' });
-  const wallet = h('input', { class: 'input ltr', dir: 'ltr', inputmode: 'tel', maxlength: 16, value: p.wallet || '', placeholder: '01012345678' });
+  // A gym still in setup that never saved a way to pay: cash at the desk starts on (the owner can turn it off).
+  const fresh = !(S.gym && S.gym.status === 'live') && !p.instapay && !p.wallet && !p.cash;
+  let cash = fresh ? true : !!p.cash;
+  const insta = h('input', { class: 'input ltr', dir: 'ltr', maxlength: 60, autocapitalize: 'none', spellcheck: 'false', value: p.instapay || '', placeholder: gymCountry() === 'EG' ? 'name@instapay' : 'IBAN / pay.link' });
+  const wallet = h('input', { class: 'input ltr', dir: 'ltr', inputmode: 'tel', maxlength: 16, value: p.wallet || '', placeholder: phoneEx() });
   const fI = field(t('pay_insta'), insta, { optional: true, hint: t('pay_insta_h') });
   const fW = field(t('pay_wallet'), wallet, { optional: true, hint: t('pay_wallet_h') });
   const el = h('div', { class: 'list' },

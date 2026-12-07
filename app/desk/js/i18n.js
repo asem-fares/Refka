@@ -1,6 +1,7 @@
 // Desk copy. English and Egyptian Arabic, same keys in both. Short, plain words for a busy front desk.
 const T = {
   en: {
+    m_bank: 'Transfer',
     lang_other: 'العربية', close: 'Close', cancel: 'Cancel', save: 'Save', saved: 'Saved.', done: 'Done', retry: 'Try again', refresh: 'Refresh',
     optional: '(optional)', oops: 'Something went wrong', nav: 'Desk menu', undo: 'Undo', undone: 'Undone.', waiting: 'Waiting', failed: 'Refused', sent: 'Sent',
     never: 'Not yet', owner: 'Owner', sign_out: 'Sign out', approve: 'Approve', approved: 'Approved.', reject: 'Reject', rejected: 'Rejected.', print: 'Print',
@@ -38,6 +39,7 @@ const T = {
     e_year: 'Write the year like 1998.', e_date: 'Pick a date.', e_note_other: 'Write what it was for.',
 
     desk_title: 'Reception desk', desk_sub: 'Check-in, renewals and cash. Keeps working when the internet drops.',
+    si_pin2: 'Write the PIN again', e_pin2: 'The two PINs are not the same.', si_new_h: 'First time at this desk?', si_new_p: 'If the owner added your number as staff, make your 6 digit PIN now. If you already have one, check the number and PIN.', si_new_btn: 'Make my PIN', si_new_up: 'Choose a 6 digit PIN you will remember, write it twice, then press Make my PIN.',
     si_staff: 'Staff (phone + PIN)', si_owner: 'Owner (email)', si_phone: 'Phone number', si_pin: 'PIN (6 digits)', si_email: 'Email', si_pw: 'Password',
     si_btn: 'Sign in', si_offline: 'Signing in needs internet. Connect once, then the desk keeps working offline.',
     pick_gym: 'Which gym is this desk for?', no_desk_t: 'No desk access', no_desk_l: 'This account cannot open the desk. Ask the owner to give you the desk permission.',
@@ -186,6 +188,7 @@ const T = {
     wa_miss: 'Hi {name}, we miss you at {g}. See you soon!', wa_bday: 'Happy birthday {name}! From everyone at {g}.',
   },
   ar: {
+    m_bank: 'تحويل',
     lang_other: 'English', close: 'اقفل', cancel: 'إلغاء', save: 'احفظ', saved: 'اتحفظ.', done: 'تمام', retry: 'جرّب تاني', refresh: 'حدّث',
     optional: '(مش لازم)', oops: 'حصلت مشكلة', nav: 'قايمة الاستقبال', undo: 'تراجع', undone: 'اتلغى.', waiting: 'مستني', failed: 'اترفض', sent: 'اتبعت',
     never: 'لسه', owner: 'صاحب الجيم', sign_out: 'خروج', approve: 'موافقة', approved: 'تمت الموافقة.', reject: 'رفض', rejected: 'اترفض.', print: 'اطبع',
@@ -223,6 +226,7 @@ const T = {
     e_year: 'اكتب السنة زي 1998.', e_date: 'اختار تاريخ.', e_note_other: 'اكتب كانت لإيه.',
 
     desk_title: 'الاستقبال', desk_sub: 'الدخول والتجديد والكاش. بيفضل شغال لو النت فصل.',
+    si_pin2: 'اكتب الرقم السري تاني', e_pin2: 'الرقمين السريين مش زي بعض.', si_new_h: 'أول مرة تدخل الاستقبال؟', si_new_p: 'لو صاحب الجيم ضاف رقمك كموظف، اعمل رقمك السري (٦ أرقام) دلوقتي. لو عندك رقم سري، راجع الرقم والرقم السري.', si_new_btn: 'اعمل رقمي السري', si_new_up: 'اختار رقم سري من ٦ أرقام تفتكره، اكتبه مرتين، ودوس اعمل رقمي السري.',
     si_staff: 'موظف (موبايل ورقم سري)', si_owner: 'صاحب الجيم (إيميل)', si_phone: 'رقم الموبايل', si_pin: 'الرقم السري (٦ أرقام)', si_email: 'الإيميل', si_pw: 'الباسورد',
     si_btn: 'دخول', si_offline: 'الدخول محتاج نت. ادخل مرة والنت شغال، وبعدها الاستقبال يشتغل من غير نت.',
     pick_gym: 'الاستقبال ده لأنهي جيم؟', no_desk_t: 'مالكش صلاحية الاستقبال', no_desk_l: 'الحساب ده ما يقدرش يفتح الاستقبال. اطلب من صاحب الجيم يديك صلاحية الاستقبال.',
@@ -384,7 +388,9 @@ export const lang = () => cur;
 export function setLang(l) { cur = l === 'ar' ? 'ar' : 'en'; try { localStorage.setItem(KEY, cur); } catch (e) { /* private mode */ } applyLang(); }
 export function applyLang() { const r = document.documentElement; r.lang = cur; r.dir = cur === 'ar' ? 'rtl' : 'ltr'; }
 /** t('key', {n: 3}). An unknown key comes back as the key itself. */
+const INTL = { m_instapay: 'm_bank' };
 export function t(k, v) {
+  if (k in INTL) { const c = (typeof window !== 'undefined' && window.rf && window.rf.country && window.rf.country()) || 'EG'; if (c !== 'EG') k = INTL[k]; }   // Egypt-only payment names elsewhere: generic words
   let s = T[cur][k]; if (s === undefined) s = T.en[k]; if (s === undefined) return k;
   if (v) for (const x in v) s = s.split('{' + x + '}').join(v[x]);
   return s;

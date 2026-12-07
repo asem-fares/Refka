@@ -61,7 +61,8 @@ export function setGym(g) {
 }
 
 export const memberLink = () => location.origin + '/app/?g=' + encodeURIComponent(S.gym ? S.gym.slug : '');
-export const deskLink = () => location.origin + '/app/desk/';
+// Outside Egypt the link carries the gym's country, so the first sign-in at a new desk already shows the right phone code.
+export const deskLink = () => location.origin + '/app/desk/' + (S.gym && S.gym.country && S.gym.country !== 'EG' ? '?country=' + encodeURIComponent(S.gym.country) : '');
 export const linkPrefix = () => location.host + '/app/?g=';
 
 export const brandOf = g => Object.assign({ primary: '#0D6B6E', accent: '#B07A1F', logo: null }, (g && g.brand) || {});

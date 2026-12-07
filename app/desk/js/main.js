@@ -47,7 +47,22 @@ function signInForm(onDone, opts = {}) {
   const email = h('input', { class: 'input ltr big', dir: 'ltr', type: 'email', autocomplete: 'username', maxlength: 120, name: 'email', placeholder: 'name@gmail.com' });
   const pw = h('input', { class: 'input ltr big', dir: 'ltr', type: 'password', autocomplete: 'current-password', maxlength: 72, name: 'password' });
   const fPh = field(t('si_phone'), phone, { wrap: pb.wrap }), fPin = field(t('si_pin'), pin), fEm = field(t('si_email'), email), fPw = field(t('si_pw'), pw);
-  const staffBox = h('div', { class: 'list' }, fPh, fPin), ownerBox = h('div', { class: 'list', hidden: true }, fEm, fPw);
+  // First time at the desk: the owner added this number as staff, but no PIN exists yet. Offer to make one here.
+  const pin2 = h('input', { class: 'input ltr big', dir: 'ltr', type: 'password', inputmode: 'numeric', autocomplete: 'new-password', maxlength: 6, name: 'pin2', placeholder: '••••••' });
+  const fPin2 = field(t('si_pin2'), pin2);
+  let creating = false;
+  const newBox = h('div', { class: 'card', id: 'si-new', hidden: true });
+  const showNew = on => {
+    creating = on === 'up';
+    if (!on) { newBox.hidden = true; return; }
+    if (on === 'offer') fill(newBox, h('b', null, t('si_new_h')), h('p', { class: 'muted' }, t('si_new_p')),
+      h('button', { type: 'button', class: 'btn', 'data-act': 'si-create', onclick: () => { err.textContent = ''; showNew('up'); pin2.focus(); } }, t('si_new_btn')));
+    else fill(newBox, h('p', { class: 'muted' }, t('si_new_up')), fPin2);
+    newBox.hidden = false;
+    btn.textContent = creating ? t('si_new_btn') : t('si_btn');
+  };
+  phone.addEventListener('input', () => { if (!creating) showNew(null); });
+  const staffBox = h('div', { class: 'list' }, fPh, fPin, newBox), ownerBox = h('div', { class: 'list', hidden: true }, fEm, fPw);
   const tabs = h('div', { class: 'seg', role: 'tablist' },
     h('button', { type: 'button', role: 'tab', class: 'on', 'data-mode': 'staff', onclick: () => setMode('staff') }, t('si_staff')),
     h('button', { type: 'button', role: 'tab', 'data-mode': 'owner', onclick: () => setMode('owner') }, t('si_owner')));
@@ -67,7 +82,14 @@ function signInForm(onDone, opts = {}) {
         if (!rf.validPhone(latinDigits(phone.value), cc)) { fPh.setErr(t('e_phone')); bad = true; }
         if (!rf.validPin(latinDigits(pin.value))) { fPin.setErr(t('e_pin')); bad = true; }
         if (bad) throw friendly(t('e_fix'));
-        await rf.memberSignIn(latinDigits(phone.value), latinDigits(pin.value), cc);
+        if (creating) {
+          if (latinDigits(pin2.value) !== latinDigits(pin.value)) { fPin2.setErr(t('e_pin2')); throw friendly(t('e_fix')); }
+          const d = await rf.memberSignUp(latinDigits(phone.value), latinDigits(pin.value), cc);
+          if (!d || !d.session) await rf.memberSignIn(latinDigits(phone.value), latinDigits(pin.value), cc);
+        } else {
+          try { await rf.memberSignIn(latinDigits(phone.value), latinDigits(pin.value), cc); }
+          catch (x) { if (x && x.code === 'bad_login') showNew('offer'); throw x; }
+        }
       } else {
         const em = email.value.trim().toLowerCase();
         if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(em)) { fEm.setErr(t('e_email')); throw friendly(t('e_fix')); }
@@ -306,6 +328,7 @@ window.addEventListener('desk-needs', () => paintNav());
 async function boot() {
   applyLang();
   registerSW();
+  try { const q = (new URLSearchParams(location.search).get('country') || '').toUpperCase(); if (rf && /^[A-Z]{2}$/.test(q) && rf.setCountry) rf.setCountry(q); } catch (e) { /* ignore */ }
   if (!rf) { fill(app(), h('main', { class: 'auth' }, h('h2', null, t('oops')), h('p', null, t('err_unknown')))); return; }
   let has = false;
   try { has = await loadDesk(); } catch (e) { console.warn('[desk]', e); }

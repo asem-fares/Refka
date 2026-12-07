@@ -141,6 +141,8 @@ async function runLang(browser, lang) {
   await next();
 
   await screen('setup-4');
+  must(await page.getAttribute('main .toggle', 'aria-checked') === 'true', 'cash at the desk should start on for a new gym');
+  await page.click('main .toggle');                                                            // off: no way to pay left
   await next(); await errShown('main > .list > .err'); await check('setup-4-empty');           // need_pay, said in plain words
   await page.fill('main .field >> nth=0 >> input', 'e2e@instapay'); await page.fill('main .field >> nth=1 >> input', '010 1234 5678');
   await page.click('main .toggle');
