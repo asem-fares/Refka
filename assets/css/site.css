@@ -1466,3 +1466,9 @@ footer .f-legal a::after, a.wa-link::after, footer a[href^="mailto:"]::after { c
 
 /* 4. The reassurance line under the last call to action */
 .ms-note { text-align: center; margin-top: var(--sp-16); }
+/* hero cards on smaller desktops: keep them clear of the headline and inside the screen */
+@media (min-width: 1241px) and (max-width: 1399px) {
+  .hk1 { display: none; }
+  .hk2 { inset-inline-end: -40px; }
+  .hk3 { inset-inline-start: -60px; }
+}
