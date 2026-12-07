@@ -1474,3 +1474,18 @@ footer .f-legal a::after, a.wa-link::after, footer a[href^="mailto:"]::after { c
 }
 .hk.hk-off { display: none !important; }
 :lang(ja) h1, :lang(ja) h2, :lang(ja) h3 { word-break: auto-phrase; }
+
+/* currency chips: a small flag before each code (SVG, so it shows on every system, Windows included) */
+#global .gl-cur span { display: inline-flex; align-items: center; gap: 6px; }
+#global .gl-flag { width: 18px; height: 12px; flex: none; border-radius: 2px; box-shadow: 0 0 0 1px rgba(255,255,255,.12); overflow: hidden; }
+/* wide screens: all fourteen currencies sit on one line; narrower screens wrap them as before */
+@media (min-width: 1200px) {
+  #global .gl-cur { flex-wrap: nowrap; gap: 6px; }
+  #global .gl-cur span { flex: 1 1 0; min-width: 0; justify-content: center; gap: 5px; padding: var(--sp-4) 6px; letter-spacing: .4px; }
+}
+/* every card whose title carries a "soon" badge gets the partners card's dashed border, in every language */
+.eco-card:has(h3 .soon), .app-card:has(h3 .soon), .x-card:has(h3 .soon) { border-style: dashed; border-color: color-mix(in srgb, var(--a) 45%, var(--bd)); }
+/* member app cards: gray border at rest, the page's usual soft hover ("soon" cards keep their dashed gold border at rest) */
+.app-card, .app-card.core { border-color: var(--bd); transition: border-color var(--dur-base) var(--ease-std); }
+.app-card:has(h3 .soon) { border-color: color-mix(in srgb, var(--a) 45%, var(--bd)); }
+.app-card:hover, .app-card.core:hover, .app-card:has(h3 .soon):hover { border-color: var(--p-line-40); }   /* same hover as the other cards on the page */
