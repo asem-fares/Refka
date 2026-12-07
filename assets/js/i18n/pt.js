@@ -142,7 +142,7 @@
   f_renewal: "Lembretes de renovação inteligentes no app de alunos",
   f_all_growth: "Tudo do Growth",
   f_unlim_p: "Descontos ilimitados de parceiros <span class=\"soon\">Em breve</span>",
-  f_api_wh: "Acesso à API e webhooks",
+  f_api_wh: "Acesso à API e webhooks <span class=\"soon\">Em breve</span>",
   f_priority: "Suporte prioritário",
   f_branding: "Identidade visual totalmente personalizada",
   ent_custom: "Sob medida",

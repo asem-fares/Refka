@@ -142,7 +142,7 @@
   f_renewal: "Pengingat perpanjangan cerdas di aplikasi member",
   f_all_growth: "Semua fitur Growth",
   f_unlim_p: "Diskon partner tanpa batas <span class=\"soon\">Segera hadir</span>",
-  f_api_wh: "Akses API dan webhook",
+  f_api_wh: "Akses API dan webhook <span class=\"soon\">Segera hadir</span>",
   f_priority: "Dukungan prioritas",
   f_branding: "Branding kustom sepenuhnya",
   ent_custom: "Kustom",

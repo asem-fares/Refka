@@ -142,7 +142,7 @@
   f_renewal: "Smarte Verlängerungs-Erinnerungen in der Mitglieder-App",
   f_all_growth: "Alles aus Growth",
   f_unlim_p: "Unbegrenzte Partnerrabatte <span class=\"soon\">Demnächst</span>",
-  f_api_wh: "API-Zugang und Webhooks",
+  f_api_wh: "API-Zugang und Webhooks <span class=\"soon\">Demnächst</span>",
   f_priority: "Bevorzugter Support",
   f_branding: "Vollständig individuelles Branding",
   ent_custom: "Individuell",

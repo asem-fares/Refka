@@ -142,7 +142,7 @@
   f_renewal: "Nhắc gia hạn thông minh trong ứng dụng hội viên",
   f_all_growth: "Mọi thứ trong Growth",
   f_unlim_p: "Ưu đãi đối tác không giới hạn <span class=\"soon\">Sắp ra mắt</span>",
-  f_api_wh: "Truy cập API và webhook",
+  f_api_wh: "Truy cập API và webhook <span class=\"soon\">Sắp ra mắt</span>",
   f_priority: "Hỗ trợ ưu tiên",
   f_branding: "Thương hiệu tùy chỉnh hoàn toàn",
   ent_custom: "Tùy chỉnh",

@@ -142,7 +142,7 @@
   f_renewal: "Recordatorios de renovación inteligentes en la app de socios",
   f_all_growth: "Todo lo de Growth",
   f_unlim_p: "Descuentos ilimitados de socios comerciales <span class=\"soon\">Próximamente</span>",
-  f_api_wh: "Acceso a API y webhooks",
+  f_api_wh: "Acceso a API y webhooks <span class=\"soon\">Próximamente</span>",
   f_priority: "Soporte prioritario",
   f_branding: "Imagen de marca totalmente personalizada",
   ent_custom: "A medida",

@@ -142,7 +142,7 @@
   f_renewal: "แจ้งเตือนต่ออายุอัจฉริยะในแอปสมาชิก",
   f_all_growth: "ทุกอย่างใน Growth",
   f_unlim_p: "ส่วนลดจากพาร์ตเนอร์ไม่จำกัด <span class=\"soon\">เร็วๆ นี้</span>",
-  f_api_wh: "เข้าถึง API และเว็บฮุก",
+  f_api_wh: "เข้าถึง API และเว็บฮุก <span class=\"soon\">เร็วๆ นี้</span>",
   f_priority: "ซัพพอร์ตแบบเร่งด่วน",
   f_branding: "แบรนด์แบบกำหนดเองทั้งหมด",
   ent_custom: "กำหนดเอง",

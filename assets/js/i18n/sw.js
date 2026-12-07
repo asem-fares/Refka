@@ -142,7 +142,7 @@
   f_renewal: "Vikumbusho mahiri vya uendelezaji kwenye programu ya wanachama",
   f_all_growth: "Kila kitu cha Growth",
   f_unlim_p: "Punguzo za washirika bila kikomo <span class=\"soon\">Hivi karibuni</span>",
-  f_api_wh: "Ufikiaji wa API na webhooks",
+  f_api_wh: "Ufikiaji wa API na webhooks <span class=\"soon\">Hivi karibuni</span>",
   f_priority: "Usaidizi wa kipaumbele",
   f_branding: "Chapa iliyobinafsishwa kikamilifu",
   ent_custom: "Maalum",

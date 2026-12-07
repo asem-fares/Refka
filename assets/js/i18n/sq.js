@@ -142,7 +142,7 @@
   f_renewal: "Kujtesa të zgjuara rinovimi në aplikacionin e anëtarëve",
   f_all_growth: "Gjithçka nga Growth",
   f_unlim_p: "Zbritje të pakufizuara nga partnerët <span class=\"soon\">Së shpejti</span>",
-  f_api_wh: "Qasje API dhe webhooks",
+  f_api_wh: "Qasje API dhe webhooks <span class=\"soon\">Së shpejti</span>",
   f_priority: "Mbështetje me përparësi",
   f_branding: "Markë plotësisht e personalizuar",
   ent_custom: "Me porosi",

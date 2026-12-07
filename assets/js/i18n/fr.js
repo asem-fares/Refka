@@ -142,7 +142,7 @@
   f_renewal: "Rappels de renouvellement intelligents dans l'appli adhérents",
   f_all_growth: "Tout ce qu'inclut Growth",
   f_unlim_p: "Réductions partenaires illimitées <span class=\"soon\">Bientôt</span>",
-  f_api_wh: "Accès API et webhooks",
+  f_api_wh: "Accès API et webhooks <span class=\"soon\">Bientôt</span>",
   f_priority: "Support prioritaire",
   f_branding: "Image de marque entièrement personnalisée",
   ent_custom: "Sur mesure",

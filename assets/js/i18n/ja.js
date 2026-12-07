@@ -142,7 +142,7 @@
   f_renewal: "会員アプリでのスマートな更新リマインダー",
   f_all_growth: "Growth のすべての機能",
   f_unlim_p: "パートナー割引 無制限 <span class=\"soon\">近日公開</span>",
-  f_api_wh: "API連携と Webhook",
+  f_api_wh: "API連携と Webhook <span class=\"soon\">近日公開</span>",
   f_priority: "優先サポート",
   f_branding: "完全カスタムブランディング",
   ent_custom: "個別見積もり",

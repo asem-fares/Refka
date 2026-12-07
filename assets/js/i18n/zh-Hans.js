@@ -142,7 +142,7 @@
   f_renewal: "会员应用内的智能续卡提醒",
   f_all_growth: "包含 Growth 全部功能",
   f_unlim_p: "无限合作伙伴折扣 <span class=\"soon\">即将推出</span>",
-  f_api_wh: "API 接入与 Webhook",
+  f_api_wh: "API 接入与 Webhook <span class=\"soon\">即将推出</span>",
   f_priority: "优先支持",
   f_branding: "完全定制品牌",
   ent_custom: "定制",

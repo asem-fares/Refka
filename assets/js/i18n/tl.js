@@ -142,7 +142,7 @@
   f_renewal: "Matalinong paalala sa renewal sa member app",
   f_all_growth: "Lahat ng nasa Growth",
   f_unlim_p: "Walang limitasyong diskwento ng partner <span class=\"soon\">Malapit na</span>",
-  f_api_wh: "Access sa API at webhooks",
+  f_api_wh: "Access sa API at webhooks <span class=\"soon\">Malapit na</span>",
   f_priority: "Priyoridad na suporta",
   f_branding: "Ganap na custom na branding",
   ent_custom: "Custom",

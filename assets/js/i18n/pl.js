@@ -142,7 +142,7 @@
   f_renewal: "Inteligentne przypomnienia o przedłużeniu w aplikacji klubowicza",
   f_all_growth: "Wszystko z Growth",
   f_unlim_p: "Nielimitowane zniżki partnerów <span class=\"soon\">Wkrótce</span>",
-  f_api_wh: "Dostęp do API i webhooki",
+  f_api_wh: "Dostęp do API i webhooki <span class=\"soon\">Wkrótce</span>",
   f_priority: "Priorytetowe wsparcie",
   f_branding: "W pełni własny branding",
   ent_custom: "Indywidualnie",

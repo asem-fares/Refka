@@ -142,7 +142,7 @@
   f_renewal: "회원 앱의 스마트 재등록 알림",
   f_all_growth: "Growth의 모든 기능",
   f_unlim_p: "무제한 파트너 할인 <span class=\"soon\">출시 예정</span>",
-  f_api_wh: "API 연동 및 웹훅",
+  f_api_wh: "API 연동 및 웹훅 <span class=\"soon\">출시 예정</span>",
   f_priority: "우선 지원",
   f_branding: "완전 맞춤 브랜딩",
   ent_custom: "맞춤형",

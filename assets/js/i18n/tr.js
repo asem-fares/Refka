@@ -142,7 +142,7 @@
   f_renewal: "Üye uygulamasında akıllı yenileme hatırlatmaları",
   f_all_growth: "Growth'taki her şey",
   f_unlim_p: "Sınırsız partner indirimleri <span class=\"soon\">Yakında</span>",
-  f_api_wh: "API erişimi ve webhook'lar",
+  f_api_wh: "API erişimi ve webhook'lar <span class=\"soon\">Yakında</span>",
   f_priority: "Öncelikli destek",
   f_branding: "Tamamen özel marka kimliği",
   ent_custom: "Size özel",

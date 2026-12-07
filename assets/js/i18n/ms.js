@@ -142,7 +142,7 @@
   f_renewal: "Peringatan pembaharuan pintar dalam aplikasi ahli",
   f_all_growth: "Semua dalam Growth",
   f_unlim_p: "Diskaun rakan kongsi tanpa had <span class=\"soon\">Akan datang</span>",
-  f_api_wh: "Akses API dan webhook",
+  f_api_wh: "Akses API dan webhook <span class=\"soon\">Akan datang</span>",
   f_priority: "Sokongan keutamaan",
   f_branding: "Penjenamaan tersuai sepenuhnya",
   ent_custom: "Tersuai",

@@ -142,7 +142,7 @@
   f_renewal: "會員 App 內的智慧續約提醒",
   f_all_growth: "包含 Growth 全部功能",
   f_unlim_p: "無限合作夥伴折扣 <span class=\"soon\">即將推出</span>",
-  f_api_wh: "API 串接與 Webhook",
+  f_api_wh: "API 串接與 Webhook <span class=\"soon\">即將推出</span>",
   f_priority: "優先支援",
   f_branding: "完全客製品牌",
   ent_custom: "客製",

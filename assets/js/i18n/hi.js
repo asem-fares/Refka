@@ -142,7 +142,7 @@
   f_renewal: "सदस्य ऐप में स्मार्ट रिन्यूअल रिमाइंडर",
   f_all_growth: "Growth की सभी सुविधाएँ",
   f_unlim_p: "असीमित पार्टनर डिस्काउंट <span class=\"soon\">जल्द आ रहा है</span>",
-  f_api_wh: "API एक्सेस और वेबहुक",
+  f_api_wh: "API एक्सेस और वेबहुक <span class=\"soon\">जल्द आ रहा है</span>",
   f_priority: "प्राथमिकता सहायता",
   f_branding: "पूरी तरह कस्टम ब्रांडिंग",
   ent_custom: "कस्टम",

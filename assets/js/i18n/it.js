@@ -142,7 +142,7 @@
   f_renewal: "Promemoria di rinnovo intelligenti nell'app iscritti",
   f_all_growth: "Tutto di Growth",
   f_unlim_p: "Sconti dei partner illimitati <span class=\"soon\">In arrivo</span>",
-  f_api_wh: "Accesso API e webhook",
+  f_api_wh: "Accesso API e webhook <span class=\"soon\">In arrivo</span>",
   f_priority: "Assistenza prioritaria",
   f_branding: "Branding completamente personalizzato",
   ent_custom: "Su misura",
