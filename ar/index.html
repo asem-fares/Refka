@@ -65,11 +65,11 @@
 <meta name="twitter:image" content="https://refka.tech/assets/images/og-image.jpg?v=6">
 
 <!-- Fonts (self-hosted) and styles -->
-<script src="/assets/js/boot.js?v=04adf85116"></script>
+<script src="/assets/js/boot.js?v=dc35dd3e32"></script>
 <link rel="preload" as="font" type="font/woff2" href="/assets/fonts/sora-latin-800-normal.woff2" crossorigin>
 <link rel="preload" as="font" type="font/woff2" href="/assets/fonts/inter-latin-400-normal.woff2" crossorigin>
-<link rel="stylesheet" href="/assets/css/fonts.css?v=04adf85116">
-<link rel="stylesheet" href="/assets/css/site.css?v=04adf85116">
+<link rel="stylesheet" href="/assets/css/fonts.css?v=dc35dd3e32">
+<link rel="stylesheet" href="/assets/css/site.css?v=dc35dd3e32">
 
 <!-- Structured data -->
 <script type="application/ld+json">
@@ -211,6 +211,14 @@
   "mainEntity": [
     {
       "@type": "Question",
+      "name": "أستخدم واتساب وExcel، أو نظاماً آخر للجيم. لماذا أنتقل؟",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "لأن ملف Excel لا يذكّر العضو قبل أن يرحل، ونظام الاستقبال وحده لا يعطي الأعضاء سبباً للبقاء. Refka تفعل الاثنين على منصة واحدة: الاستقبال والمدفوعات والفريق لك، وتطبيق باسم جيمك يُبقي أعضاءك على تواصل. وفريقنا ينقل أعضاءك مجاناً، فتبدأ دون أن تفقد سجلاً واحداً."
+      }
+    },
+    {
+      "@type": "Question",
       "name": "هل تعمل Refka مع الكروت والسكانر الموجودين عندي؟",
       "acceptedAnswer": {
         "@type": "Answer",
@@ -239,6 +247,14 @@
       "acceptedAnswer": {
         "@type": "Answer",
         "text": "لك. تستخدم Refka بياناتك لتشغيل الخدمة لك فقط، ولا تبيعها أبداً، وتستطيع تحميل نسخة كاملة منها متى شئت."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "هل بيانات جيمي في أمان؟",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "نعم. تعمل Refka على خوادم سحابية آمنة باتصالات مشفّرة، وبيانات كل جيم منفصلة تماماً عن غيرها، وكل شيء يُنسخ احتياطياً كل ليلة في نسخة مشفّرة منفصلة. وكل فرد في فريقك يرى فقط ما تسمح به صلاحياته."
       }
     },
     {
@@ -883,7 +899,7 @@
 
     <!-- GROWTH -->
     <div class="p-card featured fade d2" data-plan-card="growth">
-      <div class="p-pop" data-i18n="popular">الأكثر اختياراً</div>
+      <div class="p-pop" data-i18n="popular">موصى بها</div>
       <div class="p-tier">GROWTH</div>
       <span class="p-fit" data-i18n="pf_fit" hidden>مناسبة لجيمك ✓</span>
       <div class="p-price"><s class="was billing-an" data-plan="growth" style="display:none"></s><span class="pv" data-plan="growth">$99</span></div>
@@ -913,7 +929,7 @@
       <ul class="p-feats">
         <li data-i18n="f_all_growth">كل مزايا Growth</li>
         <li data-i18n-html="f_unlim_p">خصومات شركاء بلا حدود <span class="soon">قريباً</span></li>
-        <li data-i18n="f_api_wh">ربط برمجي (API و Webhooks)</li>
+        <li data-i18n-html="f_api_wh">ربط برمجي (API و Webhooks) <span class="soon">قريباً</span></li>
         <li data-i18n="f_priority">دعم بأولوية</li>
         <li data-i18n="f_branding">هوية بصرية مخصصة بالكامل</li>
       </ul>
@@ -987,10 +1003,12 @@
   <div class="eye fade" data-i18n="faq_eye">أسئلة</div>
   <h2 class="fade" data-i18n="faq_h2">ما يسألنا عنه أصحاب الجيمات</h2>
   <div class="faq-list fade">
+    <details class="faq"><summary data-i18n="faq_q9">أستخدم واتساب وExcel، أو نظاماً آخر للجيم. لماذا أنتقل؟</summary><p data-i18n="faq_a9">لأن ملف Excel لا يذكّر العضو قبل أن يرحل، ونظام الاستقبال وحده لا يعطي الأعضاء سبباً للبقاء. Refka تفعل الاثنين على منصة واحدة: الاستقبال والمدفوعات والفريق لك، وتطبيق باسم جيمك يُبقي أعضاءك على تواصل. وفريقنا ينقل أعضاءك مجاناً، فتبدأ دون أن تفقد سجلاً واحداً.</p></details>
     <details class="faq"><summary data-i18n="faq_q1">هل تعمل Refka مع الكروت والسكانر الموجودين عندي؟</summary><p data-i18n="faq_a1">نعم. يقرأ Refka كروت الباركود التي يحملها أعضاؤك بقارئ USB عادي، ويمكن للأعضاء أيضاً الدخول بكود QR من تطبيقهم. وإن كنت تستخدم نظاماً آخر اليوم، ينقل فريقنا أعضاءك إلى Refka نيابةً عنك، دون أي تكلفة إضافية.</p></details>
     <details class="faq"><summary data-i18n="faq_q2">هل تمر فلوس الأعضاء عبر Refka؟</summary><p data-i18n="faq_a2">لا. أعضاؤك يدفعون لك مباشرة في حساباتك، بوسائل الدفع المعتادة في بلدك: نقداً أو بالبطاقة أو بالتحويل البنكي أو بالمحافظ الإلكترونية. يسجّل Refka كل دفعة ويذكّر الأعضاء في تطبيقهم، لكن أموالك لا تمر عبره أبداً.</p></details>
     <details class="faq"><summary data-i18n="faq_q3">هل أحتاج إلى إنترنت في الاستقبال؟</summary><p data-i18n="faq_a3">لا. يواصل الاستقبال العمل عند انقطاع الإنترنت: الدخول والتجديدات والمدفوعات تُحفظ على الجهاز وتُزامن تلقائياً عند عودة الاتصال. وتكفي باقة إنترنت الموبايل.</p></details>
     <details class="faq"><summary data-i18n="faq_q4">لمن تعود بيانات جيمي وأعضائي؟</summary><p data-i18n="faq_a4">لك. تستخدم Refka بياناتك لتشغيل الخدمة لك فقط، ولا تبيعها أبداً، وتستطيع تحميل نسخة كاملة منها متى شئت.</p></details>
+    <details class="faq"><summary data-i18n="faq_q10">هل بيانات جيمي في أمان؟</summary><p data-i18n="faq_a10">نعم. تعمل Refka على خوادم سحابية آمنة باتصالات مشفّرة، وبيانات كل جيم منفصلة تماماً عن غيرها، وكل شيء يُنسخ احتياطياً كل ليلة في نسخة مشفّرة منفصلة. وكل فرد في فريقك يرى فقط ما تسمح به صلاحياته.</p></details>
     <details class="faq"><summary data-i18n="faq_q5">ماذا يحدث إذا توقفت عن الدفع؟</summary><p data-i18n="faq_a5">لا يوجد عقد. بعد مهلة 7 أيام يتوقف حسابك مؤقتاً. وتُحفظ بيانات أعضائك 90 يوماً، فتعود متى شئت وتجد كل شيء كما تركته، أو تحمّل نسخة كاملة منها، ثم تُحذف.</p></details>
     <details class="faq"><summary data-i18n="faq_q6">من يجهّز النظام، وهل هو بالعربي؟</summary><p><span data-i18n="faq_a6">جهّزه بنفسك في دقائق، أو يجهّزه فريقنا معك دون أي تكلفة إضافية. يعمل Refka بالعربية والإنجليزية لك ولفريقك ولأعضائك، ولغات أخرى قادمة، وفريق الدعم يرد على واتساب 24/7، في كل المناطق الزمنية.</span></p></details>
     <details class="faq"><summary data-i18n="faq_q7">هل يمكنني التجربة قبل الدفع؟</summary><p data-i18n="faq_a7">نعم. 30 يوماً مجاناً بكل المميزات ودون بطاقة ائتمانية. وإذا اخترت باقة أثناء التجربة، تحتفظ بالأيام المجانية المتبقية.</p></details>
@@ -1466,9 +1484,9 @@
   </div>
 </div>
 
-<script src="/assets/js/i18n/en.js?v=04adf85116" defer></script>
-<script src="/assets/js/app.js?v=04adf85116" defer></script>
-<script src="/assets/js/form.js?v=04adf85116" defer></script>
-<script src="/assets/js/motion.js?v=04adf85116" defer></script>
+<script src="/assets/js/i18n/en.js?v=dc35dd3e32" defer></script>
+<script src="/assets/js/app.js?v=dc35dd3e32" defer></script>
+<script src="/assets/js/form.js?v=dc35dd3e32" defer></script>
+<script src="/assets/js/motion.js?v=dc35dd3e32" defer></script>
 </body>
 </html>
