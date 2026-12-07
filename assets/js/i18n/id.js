@@ -10,6 +10,7 @@
   n3: "Harga",
   cta: "Mulai gratis",
   hero_chip: "Ekosistem gym 360° · Dibangun untuk setiap negara",
+  hero_chip_m: "Ekosistem gym 360°",
   h1: "Seluruh gym Anda.<br><span class=\"c-teal\">Satu ekosistem.</span> <span class=\"c-gold\">360°.</span>",
   body: "Refka menjalankan setiap bagian gym Anda dalam satu platform: resepsionis, membership dan pembayaran, tim Anda, angka-angka Anda, serta aplikasi untuk member yang memakai nama gym Anda. <strong>Semuanya terhubung. Tidak ada yang dibiarkan kebetulan.</strong>",
   ctaM: "Mulai gratis selama 30 hari",

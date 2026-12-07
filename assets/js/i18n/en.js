@@ -10,6 +10,7 @@
   n3: "Pricing",
   cta: "Start free",
   hero_chip: "The 360° gym ecosystem · Built for every country",
+  hero_chip_m: "The 360° gym ecosystem",
   h1: "Your entire gym.<br><span class=\"c-teal\">One ecosystem.</span> <span class=\"c-gold\">360°.</span>",
   body: "Refka runs every part of your gym on one platform: the front desk, memberships and payments, your team, your numbers, and an app for your members with your gym's name on it. <strong>Everything connected. Nothing left to chance.</strong>",
   ctaM: "Start free for 30 days",

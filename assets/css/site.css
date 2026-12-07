@@ -1373,3 +1373,48 @@ s.was.drawn { background-size: 100% 2px; }
 li .soon { margin-inline-start: 6px; }
 footer .f-tag { max-width: var(--max, 1240px); margin: 0 auto var(--sp-16); color: var(--t3); font-size: var(--fs-sm); }
 footer .f-tag b { color: var(--t1); font-family: var(--font-display); margin-inline-end: 6px; }
+
+/* DESIGN REVIEW FIXES (Dec 2026) ========================================================== */
+/* 1. Phones and tablets: the hero leads with the owner. The member phone mockup pushed the
+      retention numbers (the owner's problem) four screens down; the member app is still shown
+      in the features section. */
+@media (max-width: 900px) {
+  #hero .hero-devices { display: none; }
+}
+
+/* 6. Hero badge: one short line on phones */
+.hero-chip .chip-s { display: none; }
+@media (max-width: 600px) {
+  .hero-chip .chip-l { display: none; }
+  .hero-chip .chip-s { display: inline; }
+}
+
+/* 3. Payback: the plain sentence under the claim, and boxes that never clip */
+.pb-head { flex: 1 1 320px; min-width: 0; }
+@media (max-width: 900px) { .pb-head { flex: 0 0 auto; } }
+.pb-sub { margin: var(--sp-8) 0 0; color: var(--t2); font-size: var(--fs-md); line-height: 1.6; max-width: 560px; }
+.pb-strip .pb-v { white-space: nowrap; }
+@media (max-width: 420px) {
+  .pb-strip .pb-eq { flex-direction: column; }
+  .pb-strip .pb-box { flex: 1 1 auto; width: 100%; flex-direction: row; justify-content: space-between; align-items: center; gap: var(--sp-12); }
+  .pb-strip .pb-sign { align-self: center; line-height: 1; }
+}
+
+/* 2. Swipe rails: dots under each rail, so it is clear there are more cards */
+.rail-dots { display: none; }
+@media (max-width: 900px) {
+  .rail-dots { display: flex; justify-content: center; gap: 2px; margin-top: calc(-1 * var(--sp-8)); }
+  .rail-dots button { width: 28px; height: 28px; padding: 0; border: 0; background: none; cursor: pointer; display: flex; align-items: center; justify-content: center; }
+  .rail-dots button::before { content: ''; width: 8px; height: 8px; border-radius: 50%; background: var(--bd); transition: background var(--dur-fast) var(--ease-std), width var(--dur-fast) var(--ease-std); }
+  .rail-dots button.on::before { width: 20px; border-radius: 4px; background: var(--p-soft); }
+}
+
+/* 5. Tap targets of at least 44px, without moving the layout */
+footer .f-legal a, a.wa-link, footer a[href^="mailto:"] { position: relative; }
+footer .f-legal a::after, a.wa-link::after, footer a[href^="mailto:"]::after { content: ''; position: absolute; inset: -12px -4px; }
+.lang-btn-nav { min-height: 44px; }
+
+/* Merge polish (Dec 2026): long words in the 360° grid never push the page wider on 320px phones;
+   prices keep their reading order inside Arabic text. */
+@media (max-width: 720px) { #eco360 .x-node { min-width: 0; overflow-wrap: anywhere; hyphens: auto; } }
+[dir="rtl"] .pv, [dir="rtl"] .pb-v { direction: ltr; unicode-bidi: isolate; }

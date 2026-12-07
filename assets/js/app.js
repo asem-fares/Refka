@@ -703,9 +703,16 @@ function fitText() {
   var phone = window.matchMedia('(max-width: 900px)');
   var r = ctas.getBoundingClientRect();   // decide before the first animation frame, so it never flashes over the buttons
   if (phone.matches && r.top < window.innerHeight && r.bottom > 0) fab.classList.add('away');
+  // It also steps aside over the plan cards, where it would cover a card and its button;
+  // the pricing section has its own WhatsApp link right below the cards.
+  var heroOn = phone.matches && r.top < window.innerHeight && r.bottom > 0, plansOn = false;
+  function place() { fab.classList.toggle('away', phone.matches && (heroOn || plansOn)); }
+  var plans = document.querySelector('.price-grid');
+  if (plans) new IntersectionObserver(function (es) { es.forEach(function (e) { plansOn = e.isIntersecting; place(); }); },
+    { rootMargin: '0px 0px -90px 0px' }).observe(plans);
   new IntersectionObserver(function (es) {
     es.forEach(function (e) {
-      fab.classList.toggle('away', e.isIntersecting && phone.matches);
+      heroOn = e.isIntersecting; place();
       var said = false; try { said = sessionStorage.getItem('rfk_wah') === '1'; } catch (x) {}
       if (!e.isIntersecting && phone.matches && !said) {
         try { sessionStorage.setItem('rfk_wah', '1'); } catch (x) {}
@@ -828,4 +835,45 @@ var CF_ANALYTICS_TOKEN = '';
   sc.defer = true; sc.src = 'https://static.cloudflareinsights.com/beacon.min.js';
   sc.setAttribute('data-cf-beacon', JSON.stringify({ token: CF_ANALYTICS_TOKEN }));
   document.head.appendChild(sc);
+})();
+
+
+// Swipe rails (phones and tablets): dots under each rail show there are more cards and where you are.
+// The plan rail opens on the highlighted plan, so "Most popular" is the first plan an owner sees.
+(function () {
+  var narrow = window.matchMedia('(max-width: 900px)');
+  function centre(rail, card, smooth) {
+    var rr = rail.getBoundingClientRect(), cr = card.getBoundingClientRect();
+    var reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    rail.scrollBy({ left: (cr.left + cr.width / 2) - (rr.left + rr.width / 2), behavior: smooth && !reduce ? 'smooth' : 'auto' });
+  }
+  document.querySelectorAll('.rail').forEach(function (rail) {
+    var cards = Array.prototype.filter.call(rail.children, function (c) { return c.nodeType === 1; });
+    if (cards.length < 2) return;
+    var dots = document.createElement('div');
+    dots.className = 'rail-dots';
+    cards.forEach(function (card, i) {
+      var b = document.createElement('button');
+      b.type = 'button';
+      b.setAttribute('aria-label', (i + 1) + ' / ' + cards.length);
+      b.addEventListener('click', function () { centre(rail, card, true); });
+      dots.appendChild(b);
+    });
+    rail.insertAdjacentElement('afterend', dots);
+    function mark() {
+      var rr = rail.getBoundingClientRect(), mid = rr.left + rr.width / 2, best = 0, bd = Infinity;
+      cards.forEach(function (c, i) { var r = c.getBoundingClientRect(), d = Math.abs(r.left + r.width / 2 - mid); if (d < bd) { bd = d; best = i; } });
+      Array.prototype.forEach.call(dots.children, function (b, i) { b.classList.toggle('on', i === best); b.setAttribute('aria-current', i === best ? 'true' : 'false'); });
+    }
+    var raf = 0;
+    rail.addEventListener('scroll', function () { cancelAnimationFrame(raf); raf = requestAnimationFrame(mark); }, { passive: true });
+    window.addEventListener('resize', mark);
+    var featured = rail.classList.contains('price-grid') && rail.querySelector('.p-card.featured');
+    if (featured && narrow.matches && !window.PF_PICK) {
+      // before the owner reaches pricing, so the rail is already resting on the highlighted plan
+      var once = function () { if (!window.PF_PICK && rail.scrollLeft === 0) centre(rail, featured, false); mark(); };
+      if (document.fonts && document.fonts.ready) document.fonts.ready.then(once); else once();
+    }
+    mark();
+  });
 })();

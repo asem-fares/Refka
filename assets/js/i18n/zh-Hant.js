@@ -10,6 +10,7 @@
   n3: "價格",
   cta: "免費開始",
   hero_chip: "360° 健身房生態系 · 為每個國家打造",
+  hero_chip_m: "360° 健身房生態系",
   h1: "您的整間健身房。<br><span class=\"c-teal\">一個生態系。</span> <span class=\"c-gold\">360°。</span>",
   body: "Refka 在同一個平台上經營健身房的每個環節：櫃台、會籍與收款、團隊、營運數字，以及一款印著您健身房名稱的會員 App。<strong>一切互聯，不留任何僥倖。</strong>",
   ctaM: "免費試用 30 天",

@@ -10,6 +10,7 @@
   n3: "Presyo",
   cta: "Magsimula nang libre",
   hero_chip: "Ang 360° gym ecosystem · Para sa bawat bansa",
+  hero_chip_m: "Ang 360° gym ecosystem",
   h1: "Ang buong gym ninyo.<br><span class=\"c-teal\">Iisang ecosystem.</span> <span class=\"c-gold\">360°.</span>",
   body: "Pinapatakbo ng Refka ang bawat bahagi ng inyong gym sa iisang platform: ang front desk, membership at bayad, ang inyong team, ang inyong mga numero, at isang app para sa inyong mga miyembro na may pangalan ng inyong gym. <strong>Lahat ay konektado. Walang iniiwan sa tsamba.</strong>",
   ctaM: "Magsimula nang libre sa loob ng 30 araw",

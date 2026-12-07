@@ -10,6 +10,7 @@
   n3: "Cennik",
   cta: "Zacznij za darmo",
   hero_chip: "Ekosystem 360° dla klubów fitness · Stworzony dla każdego kraju",
+  hero_chip_m: "Ekosystem 360° dla klubów fitness",
   h1: "Cały Twój klub.<br><span class=\"c-teal\">Jeden ekosystem.</span> <span class=\"c-gold\">360°.</span>",
   body: "Refka prowadzi każdy obszar Twojego klubu na jednej platformie: recepcję, karnety i płatności, Twój zespół, Twoje liczby oraz aplikację dla klubowiczów z nazwą Twojego klubu. <strong>Wszystko połączone. Nic nie zostaje przypadkowi.</strong>",
   ctaM: "Zacznij za darmo na 30 dni",

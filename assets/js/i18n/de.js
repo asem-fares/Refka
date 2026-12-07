@@ -10,6 +10,7 @@
   n3: "Preise",
   cta: "Kostenlos starten",
   hero_chip: "Das 360°-Ökosystem für Studios · Für jedes Land gebaut",
+  hero_chip_m: "Das 360°-Ökosystem für Studios",
   h1: "Ihr ganzes Studio.<br><span class=\"c-teal\">Ein Ökosystem.</span> <span class=\"c-gold\">360°.</span>",
   body: "Refka steuert jeden Bereich Ihres Studios auf einer Plattform: den Empfang, Mitgliedschaften und Zahlungen, Ihr Team, Ihre Zahlen und eine App für Ihre Mitglieder mit dem Namen Ihres Studios. <strong>Alles verbunden. Nichts dem Zufall überlassen.</strong>",
   ctaM: "30 Tage kostenlos testen",

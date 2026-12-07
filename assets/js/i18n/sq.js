@@ -10,6 +10,7 @@
   n3: "Çmimet",
   cta: "Filloni falas",
   hero_chip: "Ekosistemi 360° për palestrat · Ndërtuar për çdo vend",
+  hero_chip_m: "Ekosistemi 360° për palestrat",
   h1: "E gjithë palestra juaj.<br><span class=\"c-teal\">Një ekosistem.</span> <span class=\"c-gold\">360°.</span>",
   body: "Refka drejton çdo pjesë të palestrës suaj në një platformë: recepsionin, abonimet dhe pagesat, ekipin tuaj, shifrat tuaja dhe një aplikacion për anëtarët me emrin e palestrës suaj. <strong>Gjithçka e lidhur. Asgjë në dorë të rastësisë.</strong>",
   ctaM: "Filloni falas për 30 ditë",

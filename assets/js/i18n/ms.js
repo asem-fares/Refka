@@ -10,6 +10,7 @@
   n3: "Harga",
   cta: "Mulakan percuma",
   hero_chip: "Ekosistem gim 360° · Dibina untuk setiap negara",
+  hero_chip_m: "Ekosistem gim 360°",
   h1: "Seluruh gim anda.<br><span class=\"c-teal\">Satu ekosistem.</span> <span class=\"c-gold\">360°.</span>",
   body: "Refka menguruskan setiap bahagian gim anda dalam satu platform: kaunter, keahlian dan bayaran, pasukan anda, angka anda, dan aplikasi untuk ahli yang membawa nama gim anda. <strong>Semuanya bersambung. Tiada yang dibiarkan secara kebetulan.</strong>",
   ctaM: "Mulakan percuma selama 30 hari",

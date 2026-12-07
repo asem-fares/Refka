@@ -10,6 +10,7 @@
   n3: "Preços",
   cta: "Comece grátis",
   hero_chip: "O ecossistema 360° para academias · Feito para qualquer país",
+  hero_chip_m: "O ecossistema 360° para academias",
   h1: "Sua academia inteira.<br><span class=\"c-teal\">Um só ecossistema.</span> <span class=\"c-gold\">360°.</span>",
   body: "A Refka gerencia cada parte da sua academia em uma só plataforma: a recepção, os planos e pagamentos, sua equipe, seus números e um app para seus alunos com o nome da sua academia. <strong>Tudo conectado. Nada por acaso.</strong>",
   ctaM: "Comece grátis por 30 dias",

@@ -10,6 +10,7 @@
   n3: "Prezzi",
   cta: "Inizi gratis",
   hero_chip: "L'ecosistema 360° per palestre · Pensato per ogni paese",
+  hero_chip_m: "L'ecosistema 360° per palestre",
   h1: "Tutta la Sua palestra.<br><span class=\"c-teal\">Un unico ecosistema.</span> <span class=\"c-gold\">360°.</span>",
   body: "Refka gestisce ogni parte della Sua palestra su un'unica piattaforma: la reception, abbonamenti e pagamenti, il Suo team, i Suoi numeri e un'app per i Suoi iscritti con il nome della Sua palestra. <strong>Tutto connesso. Niente lasciato al caso.</strong>",
   ctaM: "Inizi gratis per 30 giorni",

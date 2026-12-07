@@ -10,6 +10,7 @@
   n3: "Precios",
   cta: "Empiece gratis",
   hero_chip: "El ecosistema 360° para gimnasios · Hecho para cualquier país",
+  hero_chip_m: "El ecosistema 360° para gimnasios",
   h1: "Todo su gimnasio.<br><span class=\"c-teal\">Un solo ecosistema.</span> <span class=\"c-gold\">360°.</span>",
   body: "Refka gestiona cada parte de su gimnasio en una sola plataforma: la recepción, las membresías y los pagos, su equipo, sus números y una app para sus socios con el nombre de su gimnasio. <strong>Todo conectado. Nada al azar.</strong>",
   ctaM: "Empiece gratis durante 30 días",

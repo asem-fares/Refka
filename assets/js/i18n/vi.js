@@ -10,6 +10,7 @@
   n3: "Bảng giá",
   cta: "Bắt đầu miễn phí",
   hero_chip: "Hệ sinh thái phòng tập 360° · Xây dựng cho mọi quốc gia",
+  hero_chip_m: "Hệ sinh thái phòng tập 360°",
   h1: "Toàn bộ phòng tập.<br><span class=\"c-teal\">Một hệ sinh thái.</span> <span class=\"c-gold\">360°.</span>",
   body: "Refka vận hành mọi phần của phòng tập trên một nền tảng: quầy lễ tân, gói tập và thanh toán, đội ngũ, các con số, và một ứng dụng cho hội viên mang tên phòng tập của quý vị. <strong>Mọi thứ kết nối. Không gì phó mặc cho may rủi.</strong>",
   ctaM: "Bắt đầu miễn phí 30 ngày",

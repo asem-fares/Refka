@@ -10,6 +10,7 @@
   n3: "Fiyatlar",
   cta: "Ücretsiz başlayın",
   hero_chip: "Salonlar için 360° ekosistem · Her ülke için geliştirildi",
+  hero_chip_m: "Salonlar için 360° ekosistem",
   h1: "Salonunuzun tamamı.<br><span class=\"c-teal\">Tek ekosistem.</span> <span class=\"c-gold\">360°.</span>",
   body: "Refka, salonunuzun her parçasını tek platformda yönetir: resepsiyon, üyelikler ve ödemeler, ekibiniz, rakamlarınız ve üyeleriniz için salonunuzun adını taşıyan bir uygulama. <strong>Her şey bağlantılı. Hiçbir şey şansa kalmaz.</strong>",
   ctaM: "30 gün ücretsiz başlayın",

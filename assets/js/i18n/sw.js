@@ -10,6 +10,7 @@
   n3: "Bei",
   cta: "Anza bure",
   hero_chip: "Mfumo ikolojia wa 360° kwa gym · Umejengwa kwa kila nchi",
+  hero_chip_m: "Mfumo ikolojia wa 360° kwa gym",
   h1: "Gym yako yote.<br><span class=\"c-teal\">Mfumo mmoja.</span> <span class=\"c-gold\">360°.</span>",
   body: "Refka inaendesha kila sehemu ya gym yako kwenye jukwaa moja: mapokezi, uanachama na malipo, timu yako, takwimu zako, na programu kwa wanachama wako yenye jina la gym yako. <strong>Kila kitu kimeunganishwa. Hakuna kinachoachwa kwa bahati.</strong>",
   ctaM: "Anza bure kwa siku 30",

@@ -10,6 +10,7 @@
   n3: "Tarifs",
   cta: "Commencer gratuitement",
   hero_chip: "L'écosystème 360° des salles de sport · Conçu pour tous les pays",
+  hero_chip_m: "L'écosystème 360° des salles de sport",
   h1: "Toute votre salle.<br><span class=\"c-teal\">Un seul écosystème.</span> <span class=\"c-gold\">360°.</span>",
   body: "Refka pilote chaque partie de votre salle sur une seule plateforme : l'accueil, les abonnements et les paiements, votre équipe, vos chiffres, et une appli pour vos adhérents au nom de votre salle. <strong>Tout est connecté. Rien n'est laissé au hasard.</strong>",
   ctaM: "Commencer l'essai gratuit de 30 jours",
