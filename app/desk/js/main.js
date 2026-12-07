@@ -1,4 +1,5 @@
 // Refka reception desk: boot, sign in, the shell (nav + status pill), routing and keyboard shortcuts.
+import { palette } from '../../lib/brand.js';
 import { t, lang, setLang, applyLang } from './i18n.js';
 import { h, fill, icon, logoMark, run, field, friendly, sheet, confirmSheet, closeTopSheet, closeAllSheets, sheetOpen, toast, latinDigits, nameOf, fmtAgo, fmtTime, errText, phoneBox } from './ui.js';
 import { D, loadDesk, saveDesk, forgetDesk, refreshSnapshot, startLoops, onChange, waiting, failed, kick, ping, clearAuth, can, setNet } from './core.js';
@@ -226,10 +227,17 @@ function authBanner() {
       : h('button', { type: 'button', class: 'btn sm light', onclick: signOutFlow }, t('sign_out')));
 }
 
+/** The gym's logo when it has one (a safe raster image), else the Refka mark. */
+function gymMark() {
+  const l = D.gym && D.gym.brand && D.gym.brand.logo;
+  const ok = typeof l === 'string' && (/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(l) || /^https:\/\/[^\s"'<>]+$/.test(l));
+  return ok ? h('img', { src: l, alt: '', class: 'gym-logo' }) : logoMark();
+}
+
 function paintTop() {
   const top = document.getElementById('top'); if (!top) return;
   fill(top,
-    h('div', { class: 'brand' }, h('span', { class: 'logo' }, logoMark()), h('div', { class: 'tx' }, h('b', null, nameOf(D.gym)), h('small', null, t('desk_title')))),
+    h('div', { class: 'brand' }, h('span', { class: 'logo' }, gymMark()), h('div', { class: 'tx' }, h('b', null, nameOf(D.gym)), h('small', null, t('desk_title')))),
     pill(),
     h('div', { class: 'sp' }),
     h('span', { class: 'who' }, D.desk && D.desk.name ? D.desk.name : ''),
@@ -277,8 +285,9 @@ function shell() {
     h('header', { class: 'top', id: 'top' }),
     h('div', { id: 'banner-slot' }),
     h('div', { class: 'body' }, h('nav', { class: 'side', id: 'nav', 'aria-label': t('nav') }), h('main', { class: 'main', id: 'main' })));
-  const br = D.gym && D.gym.brand && D.gym.brand.primary;
-  if (br && /^#[0-9a-fA-F]{6}$/.test(br)) document.documentElement.style.setProperty('--brand', br);
+  // The desk is a staff tool: it always runs on the Refka palette. The gym shows as its logo and a thin stripe in
+  // the colour the brand engine lets run (Refka teal when the gym's own colour is black, white or grey).
+  document.documentElement.style.setProperty('--brand', palette((D.gym && D.gym.brand) || {}, false).primary);
   paintTop(); renderMain();
   document.title = nameOf(D.gym) + ' · ' + t('desk_title');
 }

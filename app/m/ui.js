@@ -1,5 +1,6 @@
 // DOM helpers. Rule: data from people or the server only ever enters the page as text nodes or
 // vetted attributes. innerHTML is used for the static icon set below and nothing else.
+import { palette } from '../lib/brand.js';
 import { t, errText, errCode } from './i18n.js';
 
 export function h(tag, props, ...kids) {
@@ -82,19 +83,14 @@ let brandNow = null;
 const darkMq = window.matchMedia('(prefers-color-scheme: dark)');
 export function applyGym(brand) {
   brandNow = brand || brandNow || {};
-  const p = hexOk(brandNow.primary) ? hex6(brandNow.primary) : '#0d6b6e';
-  const a = hexOk(brandNow.accent) ? hex6(brandNow.accent) : '#c9973a';
-  const dark = darkMq.matches;
-  const bg = dark ? '#0b0b0c' : '#f7f7f5';
-  // the primary used as text or icons has to stay readable on the page background
-  let gt = p, i = 0;
-  while (contrast(gt, bg) < 4.5 && i++ < 12) gt = mix(gt, dark ? '#ffffff' : '#000000', .15);
+  // The brand engine decides: the gym's colours when they work, Refka teal and gold when they don't (lib/brand.js).
+  const pal = palette(brandNow, darkMq.matches);
   const st = document.documentElement.style;
-  st.setProperty('--g', p); st.setProperty('--g2', a); st.setProperty('--gt', gt);
-  st.setProperty('--gon', contrast(p, '#ffffff') >= contrast(p, '#111111') ? '#fff' : '#111');
-  // the browser bar and the installed app's status bar take the gym's color once the gym is known
+  st.setProperty('--g', pal.primary); st.setProperty('--g2', pal.accent); st.setProperty('--gt', pal.text); st.setProperty('--gon', pal.onPrimary);
+  document.documentElement.dataset.theme = pal.mode;
+  // the browser bar and the installed app's status bar take the colour that runs
   const meta = document.querySelector('meta[name="theme-color"]');
-  if (meta) meta.setAttribute('content', hexOk(brandNow.primary) ? p : bg);
+  if (meta) meta.setAttribute('content', pal.primary);
   const logo = safeImg(brandNow.logo);
   const apple = document.querySelector('link[rel="apple-touch-icon"]');
   if (apple && logo) apple.setAttribute('href', logo);

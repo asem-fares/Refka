@@ -2,6 +2,7 @@
 // save() checks the form, calls the RPC, and throws a friendly error when something is wrong.
 import { t, lang } from './i18n.js';
 import { h, fill, field, toggle, friendly, errText, sheet, confirmSheet, run, toast, today, addMonths, fmtDate, money, latinDigits, nameOf, initial, debounce, icon, gymCountry, showPhone, phoneBox, currencySign, phoneEx } from './ui.js';
+import { palette, logoColors, themeOf, THEMES } from '../../lib/brand.js';
 import * as R from '../../lib/region.js';
 const { e164 } = R;
 import { S, rpc, loadGym, setGym, brandOf, payOf, linkPrefix, activePackages } from './state.js';
@@ -184,51 +185,82 @@ function shrinkLogo(file) {
 
 export function brandEditor() {
   const b = brandOf(S.gym);
-  let primary = safeColor(b.primary), accent = safeColor(b.accent), logo = safeLogo(b.logo);
+  let primary = safeColor(b.primary), accent = safeColor(b.accent), logo = safeLogo(b.logo), theme = themeOf(b);
+  let fromLogo = [], logoNote = '';
   const lz = h('div', { class: 'lz' }), prev = h('div', { class: 'mprev' });
   const logoErr = h('div', { class: 'err', role: 'alert' });
   const file = h('input', { type: 'file', accept: 'image/png,image/jpeg,image/webp', hidden: true });
-  const removeBtn = h('button', { type: 'button', class: 'btn link', onclick: () => { logo = null; paint(); } }, t('logo_remove'));
+  const removeBtn = h('button', { type: 'button', class: 'btn link', onclick: () => { logo = null; fromLogo = []; logoNote = ''; paint(); } }, t('logo_remove'));
   const pickBtn = h('button', { type: 'button', class: 'btn ghost sm', onclick: () => file.click() });
+  const noteEl = h('div', { class: 'hint', id: 'logo-colors' });
   file.addEventListener('change', async () => {
     const f = file.files[0]; file.value = ''; if (!f) return;
     const r = await run(pickBtn, logoErr, () => shrinkLogo(f));
-    if (r.ok) { logo = r.data; paint(); }
+    if (!r.ok) return;
+    logo = r.data;
+    // The gym's identity starts from its logo: take its real colours when it has some.
+    const lc = await logoColors(logo);
+    fromLogo = lc.colors;
+    if (!lc.muted && lc.colors.length) { primary = lc.colors[0].toUpperCase(); if (lc.colors[1]) accent = lc.colors[1].toUpperCase(); logoNote = t('logo_cols'); }
+    else logoNote = t('logo_mono');
+    paint();
   });
-  const sw = (list, get, set, label) => h('div', { class: 'swatches', role: 'radiogroup', 'aria-label': label }, list.map(([n, hex]) => {
+  const swBtn = (n, hex, get, set) => {
     const btn = h('button', { type: 'button', class: 'sw', role: 'radio', 'aria-label': n, 'data-c': hex, style: { background: hex }, onclick: () => { set(hex); paint(); } });
     btn._get = get; return btn;
-  }));
-  const prim = sw(COLORS, () => primary, v => { primary = v; }, t('color_primary'));
-  const acc = sw(ACCENTS, () => accent, v => { accent = v; }, t('color_accent'));
+  };
+  const prim = h('div', { class: 'swatches', role: 'radiogroup', 'aria-label': t('color_primary') });
+  const acc = h('div', { class: 'swatches', role: 'radiogroup', 'aria-label': t('color_accent') });
+  const withExtra = (list, cur) => {
+    const extra = [...fromLogo, cur].map(x => x.toUpperCase()).filter((x, i, a) => a.indexOf(x) === i && !list.some(([, hx]) => hx.toUpperCase() === x));
+    return [...extra.map(x => [t('logo') + ' ' + x, x]), ...list];
+  };
+  const themeSeg = h('div', { class: 'seg', role: 'radiogroup', 'aria-label': t('th_label'), id: 'theme-seg' });
+  const themeHint = h('div', { class: 'hint' }), themeNow = h('div', { class: 'pill', id: 'theme-now' });
+  const colorFields = h('div', { class: 'list' });
   function paint() {
+    fill(prim, withExtra(COLORS, primary).map(([n, hx]) => swBtn(n, hx, () => primary, v => { primary = v; })));
+    fill(acc, withExtra(ACCENTS, accent).map(([n, hx]) => swBtn(n, hx, () => accent, v => { accent = v; })));
     for (const grp of [prim, acc]) for (const x of grp.children) { const on = x.dataset.c.toLowerCase() === x._get().toLowerCase(); x.classList.toggle('on', on); x.setAttribute('aria-checked', String(on)); }
+    fill(themeSeg, THEMES.map(v => {
+      const bt = h('button', { type: 'button', class: theme === v ? 'on' : '', role: 'radio', 'aria-checked': String(theme === v), 'data-theme': v, onclick: () => { theme = v; paint(); } }, t('th_' + v));
+      return bt;
+    }));
+    themeHint.textContent = t('th_' + theme + '_h');
+    colorFields.hidden = theme === 'refka';
+    const pal = palette({ primary, accent, theme }, false);
+    // Say it only when Automatic falls back to Refka colours: the one case the owner might not expect.
+    themeNow.textContent = t('th_now_refka'); themeNow.hidden = !(pal.mode === 'refka' && theme !== 'refka');
+    noteEl.textContent = logoNote; noteEl.hidden = !logoNote;
     const gname = nameOf(S.gym) || 'Gym';
     const mark = () => (logo ? h('img', { src: logo, alt: '' }) : initial(gname));
-    fill(lz, mark()); lz.style.background = logo ? '#fff' : primary;
+    fill(lz, mark()); lz.style.background = logo ? '#fff' : pal.primary;
     fill(pickBtn, logo ? t('logo_change') : t('logo_add'));
     removeBtn.hidden = !logo;
     const p = activePackages()[0];
     fill(prev,
-      h('div', { class: 'cov', style: { background: primary } }),
+      h('div', { class: 'cov', style: { background: pal.primary } }),
       h('div', { class: 'bd' },
-        h('div', { class: 'lg', style: { background: logo ? '#fff' : primary } }, mark()),
+        h('div', { class: 'lg', style: { background: logo ? '#fff' : pal.primary, color: pal.onPrimary } }, mark()),
         h('div', { class: 'nm' }, gname),
-        h('div', { class: 'pr', style: { color: accent } }, p ? nameOf(p) + ' · ' + money(p.price) : t('prev_price')),
-        h('div', { class: 'mb', style: { background: primary } }, t('prev_btn'))));
+        h('div', { class: 'pr', style: { color: pal.accent } }, p ? nameOf(p) + ' · ' + money(p.price) : t('prev_price')),
+        h('div', { class: 'mb', style: { background: pal.primary, color: pal.onPrimary } }, t('prev_btn'))));
   }
+  fill(colorFields,
+    h('div', { class: 'field' }, h('div', { class: 'label' }, t('color_primary')), h('div', { class: 'hint' }, t('color_primary_h')), prim),
+    h('div', { class: 'field' }, h('div', { class: 'label' }, t('color_accent')), h('div', { class: 'hint' }, t('color_accent_h')), acc));
   paint();
   const el = h('div', { class: 'list' },
-    h('div', { class: 'field' }, h('div', { class: 'label' }, t('color_primary')), h('div', { class: 'hint' }, t('color_primary_h')), prim),
-    h('div', { class: 'field' }, h('div', { class: 'label' }, t('color_accent')), h('div', { class: 'hint' }, t('color_accent_h')), acc),
     h('div', { class: 'field' }, h('div', { class: 'label' }, t('logo'), h('span', { class: 'optl' }, ' ' + t('optional'))),
-      h('div', { class: 'logo-zone' }, lz, h('div', { class: 'col' }, pickBtn, removeBtn, file)), logoErr,
+      h('div', { class: 'logo-zone' }, lz, h('div', { class: 'col' }, pickBtn, removeBtn, file)), logoErr, noteEl,
       h('div', { class: 'hint' }, t('logo_h'))),
-    h('div', { class: 'field' }, h('div', { class: 'label' }, t('prev_title')), prev));
+    h('div', { class: 'field' }, h('div', { class: 'label' }, t('th_label')), themeSeg, themeHint),
+    colorFields,
+    h('div', { class: 'field' }, h('div', { class: 'label' }, t('prev_title')), themeNow, prev));
   async function save() {
     const cur = brandOf(S.gym);
-    if (cur.primary === primary && cur.accent === accent && (cur.logo || null) === logo && S.gym.brand && S.gym.brand.primary) return;
-    setGym(await rpc('owner_update_gym', { p_patch: { brand: { primary, accent, logo } } }));
+    if (cur.primary === primary && cur.accent === accent && (cur.logo || null) === logo && themeOf(cur) === theme && S.gym.brand && S.gym.brand.primary) return;
+    setGym(await rpc('owner_update_gym', { p_patch: { brand: { primary, accent, logo, theme } } }));
   }
   return { el, save };
 }
