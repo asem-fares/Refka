@@ -19,7 +19,7 @@ export function gymEditor() {
   const name = h('input', { class: 'input ltr', dir: 'ltr', maxlength: 60, autocomplete: 'organization', value: g ? g.name || '' : '', placeholder: 'Atlas Gym' });
   const nameAr = h('input', { class: 'input', dir: 'rtl', lang: 'ar', maxlength: 60, value: g ? g.name_ar || '' : '', placeholder: 'أطلس جيم' });
   const fName = field(t('gym_name_en'), name);
-  const fNameAr = field(t('gym_name_ar'), nameAr);
+  const fNameAr = field(t('gym_name_ar') + ' ' + t('optional'), nameAr);
   const kids = [fName, fNameAr];
   let slug, fSlug, slugTouched = false, known = {};
 
@@ -43,6 +43,14 @@ export function gymEditor() {
     const remote = debounce(async v => {
       if (known[v] === undefined) { try { known[v] = !!(await rf.rpc('gym_public', { p_slug: v })); } catch (e) { return; } }
       if (slug.value.replace(/-+$/, '') !== v) return;
+      if (known[v] && !slugTouched) {
+        // a link made from his name is taken: take the first free variant quietly instead of showing red
+        const b = v.slice(0, 24).replace(/-+$/, '');
+        for (const alt of [b + '-gym', b + '-eg', b + '2', b + '3'].filter(slugOk)) {
+          if (known[alt] === undefined) { try { known[alt] = !!(await rf.rpc('gym_public', { p_slug: alt })); } catch (e) { return; } }
+          if (!known[alt]) { slug.value = alt; show('good', t('slug_ok')); return; }
+        }
+      }
       if (known[v]) { show('bad', t('err_slug_taken')); suggest(v); } else show('good', t('slug_ok'));
     }, 450);
     const check = () => {
@@ -67,10 +75,10 @@ export function gymEditor() {
   }
 
   async function save() {
-    const n = name.value.trim(), na = nameAr.value.trim();
+    const n = name.value.trim(), na = nameAr.value.trim() || name.value.trim();   // one name is enough
     let bad = false;
     if (n.length < 2) { fName.setErr(t('e_gname')); bad = true; }
-    if (na.length < 2) { fNameAr.setErr(t('e_gname_ar')); bad = true; }
+    if (na.length === 1) { fNameAr.setErr(t('e_gname_ar')); bad = true; }
     if (!S.gym) {
       const v = slug.value.replace(/-+$/, ''); slug.value = v;
       if (!slugOk(v)) { fSlug.markBad(); bad = true; }

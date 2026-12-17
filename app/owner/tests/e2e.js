@@ -374,6 +374,7 @@ async function runV11(browser, lang, viewport) {
   const m2 = ms.find(m => m.name === L.m2);
   const sync = await page.evaluate(async ([g, mid, pk, note, close]) => {
     const op = (kind, data) => ({ op_id: crypto.randomUUID(), kind, at: new Date(Date.now() - 6e4).toISOString(), data });
+    const day = new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Cairo' }).format(new Date());   // the gym's today, not UTC's
     const a = await window.rf.rpc('desk_sync', { p_gym: g, p_ops: [op('renew', { membership_id: mid, package_id: pk, amount: 450, method: 'cash' }), op('cash_in', { amount: 150, method: 'cash', category: 'supplements', note }), op('cash_out', { amount: 80, method: 'cash', category: 'electricity', note: null })] });
     const b = await window.rf.rpc('desk_sync', { p_gym: g, p_ops: [op('close_day', { counted_cash: 500, note: close })] });
     return [a, b];
@@ -450,7 +451,7 @@ async function runV11(browser, lang, viewport) {
   log('staff added');
 
   // ---------- attendance: the desk marks the cleaner in 30 minutes after the shift start (late)
-  const markAt = new Date(Date.now() - 60 * 6e4).toISOString();
+  const markAt = new Date(Date.now() - Math.min(60, Math.max(0, now.min - 1)) * 6e4).toISOString();   // still today in Cairo, even just after midnight
   const mk = await page.evaluate(async ([g, sid, at]) => window.rf.rpc('desk_sync', { p_gym: g, p_ops: [{ op_id: crypto.randomUUID(), kind: 'staff_mark', at, data: { staff_id: sid, kind: 'in' } }] }), [gym.id, S('cl').id, markAt]);
   must(mk.results[0].ok, 'staff_mark refused: ' + JSON.stringify(mk));
   const lateOk = now.min >= 120;    // a shift that started 90 minutes ago (or a bit more) is still today in Cairo
@@ -698,12 +699,13 @@ async function runV12(browser, lang, viewport) {
   const sara = ms.find(m => m.name === 'Sara Due'), hany = ms.find(m => m.name === 'Hany Freeze');
   const ops = await page.evaluate(async ([G, sara, hany]) => {
     const op = (kind, data) => ({ op_id: crypto.randomUUID(), kind, at: new Date(Date.now() - 6e4).toISOString(), data });
+    const day = new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Cairo' }).format(new Date());   // the gym's today, not UTC's
     return window.rf.rpc('desk_sync', { p_gym: G.id, p_ops: [
-      op('renew', { membership_id: sara, package_id: G.m30, amount: 300, discount: 50, method: 'cash', due_date: new Date().toISOString().slice(0, 10) }),
+      op('renew', { membership_id: sara, package_id: G.m30, amount: 300, discount: 50, method: 'cash', due_date: day }),
       op('refund', { membership_id: sara, amount: 40, method: 'cash', reason: 'Double paid' }),   // at most what was paid
       op('pt_sell', { membership_id: hany, staff_id: G.tr, package_id: G.pt8, amount: 1200, discount: 0, method: 'cash', commission_pct: 30 }),
       op('guest_visit', { membership_id: sara, guest_name: 'Mona Guest', guest_phone: null }),
-      op('freeze', { membership_id: hany, from: new Date().toISOString().slice(0, 10), days: 7, note: 'Travel' }),   // beyond the package days: owner with a note
+      op('freeze', { membership_id: hany, from: day, days: 7, note: 'Travel' }),   // beyond the package days: owner with a note
     ] });
   }, [G, sara.id, hany.id]);
   must(ops.results.every(r => r.ok), 'desk ops: ' + JSON.stringify(ops.results.map(r => [r.ok, r.code])));

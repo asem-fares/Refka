@@ -23,7 +23,7 @@ export function teamQuick() {
   const roleRow = h('div', { class: 'chips', role: 'radiogroup', 'aria-label': t('sf_role') });
   const name = h('input', { class: 'input', dir: 'auto', maxlength: 60, name: 'name', autocomplete: 'off' });
   const pb = phoneBox({ name: 'phone' }), phone = pb.input;
-  const fName = field(t('sf_name'), name), fPhone = field(t('sf_phone'), phone, { wrap: pb.wrap, hint: t('wzt_phone_h') });
+  const fName = field(t('sf_name'), name), fPhone = field(t('sf_phone'), phone, { wrap: pb.wrap, hint: '' });
   let picker = shiftPicker([]);
   const pickBox = h('div', null, picker.el);
   const add = h('button', { type: 'button', class: 'btn ghost full', 'data-act': 'team-add' }, '+ ' + t('wzt_add'));
@@ -55,6 +55,7 @@ export function teamQuick() {
     fill(roleRow, QUICK.map(k => h('button', { type: 'button', role: 'radio', class: 'chip' + (role === k ? ' on' : ''), 'aria-checked': String(role === k), 'data-role': k,
       onclick: () => { role = k; paintRoles(); } }, t('role_' + k))));
     fPhone.querySelector('label').firstChild.textContent = t('sf_phone') + (login() ? '' : ' ' + t('optional'));
+    const hint = fPhone.querySelector('.hint'); if (hint) hint.textContent = login() ? t('wzt_phone_h') : '';
   }
   async function load() {
     try { const r = await A.staffList(); list = (Array.isArray(r) ? r : (r && r.staff) || []).filter(s => s.active !== false); }
@@ -68,7 +69,7 @@ export function teamQuick() {
         h('small', null, (lang() === 'ar' ? s.role_label_ar || s.role_label : s.role_label || s.role_label_ar) + (s.phone ? ' · ' : ''), s.phone ? h('span', { class: 'ltr' }, showPhone(s.phone)) : null),
         h('small', null, shiftText(s.shift))), h('span', { class: 'pill todo' }, t('edit')))) : h('p', { class: 'hint' }, t('wzt_none')));
   }
-  add.addEventListener('click', async () => {
+  async function submit() {
     const r = await run(add, err, async () => {
       let bad = false;
       const nm = name.value.trim(), ph = latinDigits(phone.value).replace(/[^\d+]/g, '');
@@ -84,10 +85,11 @@ export function teamQuick() {
       if (editing && !sameRole) Object.assign(p, { role_key: role, role_label: label('en', role), role_label_ar: label('ar', role), perms: permsOf(tp), needs_login: tp.login });
       return A.staffUpsert(p).catch(e => { throw e && e.code === 'dup' ? friendly(t('err_staff_dup')) : e; });
     });
-    if (!r.ok) return;
+    if (!r.ok) return false;
     toast(t(editing ? 'saved' : 'wzt_added', { n: name.value.trim() }));
-    clearForm(); load();
-  });
+    clearForm(); load(); return true;
+  }
+  add.addEventListener('click', submit);
   paintRoles(); load();
   const el = h('div', { class: 'list', id: 'team-quick' },
     listEl,
@@ -96,5 +98,5 @@ export function teamQuick() {
       fName, fPhone,
       h('div', { class: 'field' }, h('div', { class: 'label' }, t('sh_t')), pickBox),
       err, add, h('div', { class: 'row-actions' }, cancel, removeBtn)));
-  return { el, count: () => list.length, pending: () => name.value.trim().length > 1 };
+  return { el, count: () => list.length, pending: () => name.value.trim().length > 1, addNow: submit };
 }

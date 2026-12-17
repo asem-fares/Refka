@@ -53,6 +53,9 @@ function printPoster() {
 export function liveScreen(fresh) {
   const link = memberLink(), qr = qrSvg(link);
   const share = navigator.share ? h('button', { type: 'button', class: 'btn ghost full', onclick: () => navigator.share({ title: nameOf(S.gym), text: t('share_text', { g: nameOf(S.gym) }), url: link }).catch(() => {}) }, t('share')) : null;
+  // WhatsApp is how gyms talk to members here: the first and biggest way to send the link
+  const wa = h('a', { class: 'btn primary full', 'data-act': 'share-wa', target: '_blank', rel: 'noopener',
+    href: 'https://wa.me/?text=' + encodeURIComponent(t('share_wa', { g: nameOf(S.gym), l: link })) }, t('share_wa_btn'));
   frame({ title: fresh ? t('live_bar') : t('set_link'), back: fresh ? null : 'settings', name: 'live' },
     fresh ? h('div', { class: 'party' }, h('span', null, '✓')) : null,
     h('h2', { class: fresh ? 'center' : '' }, fresh ? t('live_t') : t('link_t')),
@@ -60,9 +63,9 @@ export function liveScreen(fresh) {
     h('div', { class: 'field' }, h('div', { class: 'label' }, t('live_link')), linkBox()),
     qr ? h('div', { class: 'qrw', id: 'qr' }, qr) : h('div', { class: 'notice warn' }, t('qr_fail')),
     h('p', { class: 'hint center' }, t('live_qr_h')),
-    share,
+    wa, share,
     h('button', { type: 'button', class: 'btn ghost full', 'data-act': 'poster', onclick: () => go('poster') }, t('poster_open')),
-    fresh ? h('button', { type: 'button', class: 'btn primary full', 'data-act': 'to-home', onclick: () => go('home') }, t('live_next')) : null,
+    fresh ? h('button', { type: 'button', class: 'btn ghost full', 'data-act': 'to-home', onclick: () => go('home') }, t('live_next')) : null,
     fresh && !S.counts.members ? h('div', { class: 'notice' }, t('live_tip')) : null);
 }
 export function posterScreen() {

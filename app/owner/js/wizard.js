@@ -14,7 +14,16 @@ import { A } from './api11.js';
 export const STEPS = 8;
 // 1 gym, 2 look, 3 hours and shifts, 4 packages, 5 payment, 6 team, 7 members, 8 review
 const stepKey = () => 'step_' + (S.gym ? S.gym.id : 'new');
-export const savedStep = () => (S.gym ? Math.min(STEPS, Math.max(2, parseInt(mem.get(stepKey()), 10) || 2)) : 1);
+// The first step the server says is not done yet (works on a new phone or laptop); this device's own memory can only move it forward.
+const serverStep = () => {
+  const g = S.gym, st = g.settings || {};
+  if (!(g.brand && g.brand.primary)) return 2;
+  if (!(st.hours && st.hours.length)) return 3;
+  if (!activePackages().length) return 4;
+  if (!hasPay(g)) return 5;
+  return 6;
+};
+export const savedStep = () => (S.gym ? Math.min(STEPS, Math.max(serverStep(), parseInt(mem.get(stepKey()), 10) || 2)) : 1);
 const remember = n => { if (S.gym) mem.set(stepKey(), String(n)); };
 
 let lastNext = 0;   // when the last step was saved
@@ -79,7 +88,8 @@ export function wizard(n) {
     const tm = teamQuick();
     const cont = h('button', { type: 'button', class: 'btn primary full', 'data-act': 'next', onclick: async e => {
       if (e.detail > 1 && Date.now() - lastNext < 800) return;
-      if (tm.pending() && !await confirmSheet(t('wzt_pending_q'), t('wzt_pending_h'), t('wz5_pending_go'))) return;
+      // a typed name that was never added: add it and continue (or stay to finish it)
+      if (tm.pending()) { if (!await confirmSheet(t('wzt_pending_q'), t('wzt_pending_h'), t('wzt_pending_go'))) return; if (!await tm.addNow()) return; }
       lastNext = Date.now(); go(to(7));
     } }, t('continue'));
     return frame(opts, h('h2', null, t('wzt_t')), h('p', { class: 'lead' }, t('wzt_l')), tm.el, cont,
