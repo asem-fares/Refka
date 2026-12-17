@@ -2,7 +2,7 @@
 import { palette } from '../../lib/brand.js';
 import { t, lang, setLang, applyLang } from './i18n.js';
 import { h, fill, icon, logoMark, run, field, friendly, sheet, confirmSheet, closeTopSheet, closeAllSheets, sheetOpen, toast, latinDigits, nameOf, fmtAgo, fmtTime, errText, phoneBox } from './ui.js';
-import { D, loadDesk, saveDesk, forgetDesk, refreshSnapshot, startLoops, onChange, waiting, othersWaiting, failed, kick, ping, clearAuth, can, setNet } from './core.js';
+import { D, loadDesk, saveDesk, forgetDesk, refreshSnapshot, startLoops, onChange, waiting, othersWaiting, failed, kick, ping, clearAuth, can, setNet, now as deskNow } from './core.js';
 import { persist, isMemoryOnly } from './store.js';
 import { checkinScreen, focusCheckin, currentMember, takeKey, showFresh } from './checkin.js';
 import { membersScreen, sheetMemberId } from './members.js';
@@ -244,7 +244,7 @@ function womenNow() {
   if (st.audience !== 'mixed' || !Array.isArray(st.women_hours) || !st.women_hours.length) return false;
   let now;
   try {
-    const p = new Intl.DateTimeFormat('en-US', { timeZone: D.gym.timezone || 'Africa/Cairo', weekday: 'short', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(new Date());
+    const p = new Intl.DateTimeFormat('en-US', { timeZone: D.gym.timezone || 'Africa/Cairo', weekday: 'short', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(new Date(deskNow()));
     const g = k => (p.find(x => x.type === k) || {}).value;
     now = { d: ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].indexOf(g('weekday')), m: Number(g('hour')) * 60 + Number(g('minute')) };
   } catch (e) { return false; }

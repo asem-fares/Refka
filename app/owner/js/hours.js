@@ -118,11 +118,14 @@ export function suggestShifts(hours) {
     { name: n2 === n1 ? n2 + ' 2' : n2, name_ar: a2 === a1 ? a2 + ' 2' : a2, start: at(mid) === '24:00' ? '00:00' : at(mid), end: endTxt },
   ];
 }
+const newId = () => Math.random().toString(36).slice(2, 8);
+/** every shift carries a short stable id (kept when its name or times change) */
+const withIds = list => list.map(x => (x.id ? x : Object.assign({ id: newId() }, x)));
 export const shiftName = s => (lang() === 'ar' ? s.name_ar || s.name : s.name || s.name_ar) || '';
 
 /** The gym's named shifts: name, from, to. Returns { el, value(), set(list) }. */
 function shiftsEditor(initial) {
-  let list = (initial || []).map(x => Object.assign({}, x));
+  let list = withIds((initial || []).map(x => Object.assign({}, x)));
   const wrap = h('div', { class: 'list', id: 'gym-shifts' });
   function paint() {
     fill(wrap, list.map((x, i) => {
@@ -143,20 +146,21 @@ function shiftsEditor(initial) {
     }), list.length < 6 ? h('button', { type: 'button', class: 'btn ghost full', 'data-act': 'shift-new', onclick: () => {
       const last = list[list.length - 1];
       const st0 = last ? (last.end === '24:00' ? '00:00' : last.end) : '08:00';
-      list.push({ name: '', name_ar: '', start: st0, end: fromMin((toMin(st0) + 480) % 1440 || 1440) }); paint();
+      list.push({ id: newId(), name: '', name_ar: '', start: st0, end: fromMin((toMin(st0) + 480) % 1440 || 1440) }); paint();
       const inputs = wrap.querySelectorAll('[data-k="shift-name"]'); if (inputs.length) inputs[inputs.length - 1].focus();
     } }, '+ ' + t('hr_shift_add')) : null);
   }
   paint();
   return {
     el: wrap,
-    set(l) { list = l.map(x => Object.assign({}, x)); paint(); },
+    // new suggestions keep the ids of the shifts they replace, so their people stay on them
+    set(l) { const old = list; list = withIds(l.map((x, i) => Object.assign({}, x, old[i] && old[i].id ? { id: old[i].id } : {}))); paint(); },
     value() {
       return list.map(x => {
         const n = (x.name || '').trim(), na = (x.name_ar || '').trim();
         if (!n && !na) throw friendly(t('e_shift_name'));
         if (x.start === x.end) throw friendly(t('e_sh_order'));
-        const o = { start: x.start, end: x.end === '00:00' ? '24:00' : x.end };
+        const o = { id: x.id || newId(), start: x.start, end: x.end === '00:00' ? '24:00' : x.end };
         if (n) o.name = n.slice(0, 30); if (na) o.name_ar = na.slice(0, 30);
         if (!o.name) o.name = o.name_ar; if (!o.name_ar) o.name_ar = o.name;
         return o;
@@ -286,7 +290,9 @@ export function shiftPicker(initial) {
  */
 async function moveStaff(before, after) {
   const n = v => (v === '00:00' ? '24:00' : String(v || '').slice(0, 5));
-  const changed = before.map((o, i) => ({ o, x: after[i] })).filter(c => c.x && (n(c.o.start) !== n(c.x.start) || n(c.o.end) !== n(c.x.end)));
+  // the same shift before and after: by its id; a shift saved before ids existed is matched by its place in the list
+  const twin = (o, i) => (o.id ? after.find(x => x.id === o.id) : !after[i] || after[i].id && before.some(b => b.id === after[i].id) ? null : after[i]);
+  const changed = before.map((o, i) => ({ o, x: twin(o, i) })).filter(c => c.x && (n(c.o.start) !== n(c.x.start) || n(c.o.end) !== n(c.x.end)));
   if (!changed.length) return;
   let list;
   try { const r = await A.staffList(); list = Array.isArray(r) ? r : (r && r.staff) || []; } catch (e) { return; }
@@ -304,10 +310,12 @@ async function moveStaff(before, after) {
   if (!moves.length) return;
   const names = changed.map(c => shiftName(c.x)).join('، ');
   if (!await confirmSheet(t('hr_move_q', { n: moves.length, s: names }), t('hr_move_h'), t('hr_move_go'))) return;
+  let ok = 0;
   for (const { s, nb } of moves) {
     const p = { id: s.id, name: s.name, phone: s.phone || null, role_key: s.role_key, role_label: s.role_label, role_label_ar: s.role_label_ar,
       perms: s.perms || {}, shift: nb, show_to_members: s.show_to_members !== false, gender: s.gender || null, needs_login: s.needs_login !== false, active: s.active !== false };
-    try { await A.staffUpsert(p); } catch (e) { /* the rest still move; this one keeps its old hours */ }
+    try { await A.staffUpsert(p); ok++; } catch (e) { /* the rest still move; this one keeps its old hours and is counted as not moved */ }
   }
-  toast(t('hr_moved', { n: moves.length }));
+  // say exactly what happened: all moved, or how many of them
+  toast(ok === moves.length ? t('hr_moved', { n: ok }) : t('hr_moved_part', { n: ok, of: moves.length }));
 }

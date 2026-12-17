@@ -57,7 +57,8 @@ export function teamQuick() {
     fPhone.querySelector('label').firstChild.textContent = t('sf_phone') + (login() ? '' : ' ' + t('optional'));
   }
   async function load() {
-    try { const r = await A.staffList(); list = (Array.isArray(r) ? r : (r && r.staff) || []).filter(s => s.active !== false); } catch (e) { list = []; }
+    try { const r = await A.staffList(); list = (Array.isArray(r) ? r : (r && r.staff) || []).filter(s => s.active !== false); }
+    catch (e) { fill(listEl, h('div', { class: 'notice warn' }, t('wzt_load_err'))); return; }   // never an empty team that invites duplicates
     paintList();
   }
   function paintList() {

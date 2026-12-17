@@ -3,7 +3,7 @@ const T = {
   en: {
     sf_more: 'More options', sf_more_h: 'Role name, gender, sign in and what they can do. Set by the role already.',
     hr_range: '{a} to {b}', e_pick_shift: 'Pick a shift for this person, or set custom hours.',
-    hr_move_q: 'Move {n} staff to the new times of {s}?', hr_move_h: 'They are on this shift now. Moving them keeps their late and absent counts right.', hr_move_go: 'Move them', hr_moved: 'Shift times updated for {n} staff.',
+    hr_move_q: 'Move {n} staff to the new times of {s}?', hr_move_h: 'They are on this shift now. Moving them keeps their late and absent counts right.', hr_move_go: 'Move them', hr_moved: 'Shift times updated for {n} staff.', hr_moved_part: 'Updated {n} of {of} staff. Open Staff to fix the others.', wzt_load_err: 'Could not load your team. Check the internet and try again.',
     hr_24: 'Open 24 hours',
     hr_am: 'AM', hr_pm: 'PM', hr_midnight: 'Midnight', hr_noon: 'Noon', hr_sep: ', ', hr_from: 'From', hr_to: 'To',
     wzh_t: 'Hours and shifts', wzh_l: 'When you are open and how your team\'s day is split. Staff then get their shift with one tap.',
@@ -393,7 +393,7 @@ const T = {
   ar: {
     sf_more: 'خيارات أكتر', sf_more_h: 'اسم الدور والنوع والدخول والصلاحيات. الدور بيحددهم لوحده.',
     hr_range: 'من {a} لـ {b}', e_pick_shift: 'اختار شيفت للشخص ده، أو حدد مواعيد خاصة.',
-    hr_move_q: 'تنقل {n} موظفين لمواعيد {s} الجديدة؟', hr_move_h: 'هما على الشيفت ده دلوقتي. لو نقلتهم التأخير والغياب هيتحسبوا صح.', hr_move_go: 'انقلهم', hr_moved: 'اتعدلت مواعيد الشيفت لـ {n} موظفين.',
+    hr_move_q: 'تنقل {n} موظفين لمواعيد {s} الجديدة؟', hr_move_h: 'هما على الشيفت ده دلوقتي. لو نقلتهم التأخير والغياب هيتحسبوا صح.', hr_move_go: 'انقلهم', hr_moved: 'اتعدلت مواعيد الشيفت لـ {n} موظفين.', hr_moved_part: 'اتعدّل {n} من {of}. افتح الموظفين وظبّط الباقي.', wzt_load_err: 'ما قدرناش نجيب الفريق. اتأكد من النت وجرّب تاني.',
     hr_24: 'مفتوح 24 ساعة',
     hr_am: 'ص', hr_pm: 'م', hr_midnight: '12 بالليل', hr_noon: '12 الضهر', hr_sep: '، ', hr_from: 'من', hr_to: 'لحد',
     wzh_t: 'المواعيد والشيفتات', wzh_l: 'إمتى الجيم فاتح وإزاي يوم الفريق متقسم. بعد كده كل موظف ياخد شيفته بضغطة.',
