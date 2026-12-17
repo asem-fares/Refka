@@ -90,10 +90,16 @@ export function applyGym(brand) {
   // gradients on brand surfaces deepen away from the text colour: towards black under white text, towards white under
   // dark text (a yellow brand turned olive under black text and the small labels on it faded)
   st.setProperty('--gshade', pal.onPrimary === '#ffffff' ? '#000' : '#fff');
+  // the brand card has its own colour in some looks (a black card with gold buttons)
+  st.setProperty('--gh', pal.hero); st.setProperty('--ghon', pal.onHero);
+  st.setProperty('--ghshade', pal.onHero === '#ffffff' ? '#000' : '#fff');
   document.documentElement.dataset.theme = pal.mode;
+  // a look may pin the page dark or light whatever the phone is set to
+  document.documentElement.dataset.surface = pal.surface;
+  document.documentElement.classList.toggle('hero-own', !!pal.heroOwn);
   // the browser bar and the installed app's status bar take the colour that runs
   const meta = document.querySelector('meta[name="theme-color"]');
-  if (meta) meta.setAttribute('content', pal.primary);
+  if (meta) meta.setAttribute('content', pal.heroOwn ? pal.bg : pal.primary);
   const logo = safeImg(brandNow.logo);
   const apple = document.querySelector('link[rel="apple-touch-icon"]');
   if (apple && logo) apple.setAttribute('href', logo);

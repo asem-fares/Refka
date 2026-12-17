@@ -121,49 +121,77 @@ async function runLang(browser, lang) {
   await next();
 
   await screen('setup-2');
-  await page.click('.swatches >> nth=0 >> .sw >> nth=2'); await page.click('.swatches >> nth=1 >> .sw >> nth=3');
+  // no logo yet: Refka first, picked; a logo brings looks made from it; his own colours open on demand
+  must(await page.locator('.lk-card').count() >= 3, 'expected ready looks before a logo');
+  must(await page.getAttribute('.lk-card >> nth=0', 'data-look') === 'refka' && await page.getAttribute('.lk-card >> nth=0', 'aria-checked') === 'true', 'Refka should be first and picked without a logo');
   await page.setInputFiles('main input[type="file"]', { name: 'logo.png', mimeType: 'image/png', buffer: PNG });
-  await page.waitForSelector('.lz img'); await check('setup-2-logo');
-  await next();
+  await page.waitForSelector('.lk-logo img'); await check('setup-2-logo');
+  await page.click('.lk-card[data-look="noir"]');
+  must(await page.getAttribute('.lk-card[data-look="noir"]', 'aria-checked') === 'true', 'black edition not picked');
+  await page.click('[data-act="lk-custom"]'); await page.waitForSelector('.lk-custom .swatches');
+  await page.click('.lk-custom .swatches >> nth=0 >> .sw >> nth=2'); await check('setup-2-custom');
+  must(await page.locator('.lk-card.on').count() === 0, 'a ready look stays picked after choosing own colours');
+  await page.click('.lk-card[data-look="noir"]');
+  await next(); await screen('setup-3');
+  const gb = (await rpc('owner_get_gym', {})) || {};
+  const br = (gb.gym || gb).brand || {};
+  must(br.look === 'noir' && br.surface === 'dark' && br.hero && br.theme === 'gym', 'black edition not saved: ' + JSON.stringify(Object.assign({}, br, { logo: !!br.logo })));
 
-  await screen('setup-3');
+  // hours: open every day 06:00 to midnight by default, two shifts suggested from them; women's hours on
+  must(await page.locator('#gym-hours [data-block]').count() === 1 && await page.locator('#gym-shifts [data-shift]').count() === 2, 'hours and suggested shifts');
+  await page.click('#audience [data-audience="women"]'); must(await page.isHidden('[data-act="women-hours"]'), "women's hours must hide for a women-only gym");
+  await page.click('#audience [data-audience="mixed"]'); await page.click('[data-act="women-hours"]');
+  await page.waitForSelector('#women-hours [data-block]'); await check('setup-3-hours');
+  await next(); await screen('setup-4');
+  const gh = (await rpc('owner_get_gym', {})) || {};
+  const sg = (gh.gym || gh).settings || {};
+  must(sg.audience === 'mixed' && sg.hours.length === 1 && sg.women_hours.length === 1 && sg.shifts.length === 2 && sg.shifts[0].name && sg.shifts[0].name_ar, 'hours not saved: ' + JSON.stringify(sg));
+
   must(await page.locator('.pkg').count() === 4, 'expected 4 suggested packages');
-  await next(); await errShown('main > .list > .err'); await check('setup-3-empty');           // no price yet
+  await next(); await errShown('main > .list > .err'); await check('setup-4-empty');           // no price yet
   await page.fill('.pkg[data-months="1"] [data-k="price"]', '500');
   await page.fill('.pkg[data-months="3"] [data-k="price"]', '1300');
   await page.click('.pkg[data-months="3"] .row .btn.link >> nth=0');                            // add an offer
   await page.fill('.pkg[data-months="3"] [data-k="before"]', '1500');
-  await next(); await errShown('.pkg[data-months="3"] .field .err'); await check('setup-3-offer-needs-date');
+  await next(); await errShown('.pkg[data-months="3"] .field .err'); await check('setup-4-offer-needs-date');
   await page.fill('.pkg[data-months="3"] [data-k="until"]', iso(20));
   await page.click('.pkg[data-months="12"] .iconbtn');                                         // remove a suggestion
   await page.click('[data-act="pk-add"]');                                                    // add a package
   await page.fill('.pkg >> nth=3 >> [data-k="days"]', '60'); await page.fill('.pkg >> nth=3 >> [data-k="price"]', '950');
   await next();
 
-  await screen('setup-4');
+  await screen('setup-5');
   must(await page.getAttribute('main .toggle', 'aria-checked') === 'true', 'cash at the desk should start on for a new gym');
   await page.click('main .toggle');                                                            // off: no way to pay left
-  await next(); await errShown('main > .list > .err'); await check('setup-4-empty');           // need_pay, said in plain words
+  await next(); await errShown('main > .list > .err'); await check('setup-5-empty');           // need_pay, said in plain words
   await page.fill('main .field >> nth=0 >> input', 'e2e@instapay'); await page.fill('main .field >> nth=1 >> input', '010 1234 5678');
   await page.click('main .toggle');
   await next();
 
-  await screen('setup-5');
+  await screen('setup-6');
+  // the team: one receptionist on the morning shift, from the wizard
+  await page.click('#team-quick [data-role="reception"]'); await page.fill('#team-quick input[name="name"]', L.m1 + (lang === 'ar' ? ' استقبال' : ' Desk'));
+  await page.fill('#team-quick input[name="phone"]', '0109' + String(Date.now() % 1e7).padStart(7, '0') .slice(0, 7));
+  await page.click('#team-quick [data-gshift="0"]'); await page.click('[data-act="team-add"]'); await toast();
+  await page.waitForSelector('#team-list [data-staff]'); await check('setup-6-team');
+  await next();
+
+  await screen('setup-7');
   const ph = n => '0100' + String(Date.now() % 1e6).padStart(6, '0').slice(0, 5) + (lang === 'ar' ? 5 : 1) + n;
   const pk3 = lang === 'ar' ? '3 شهور' : '3 months';
   await page.fill('main textarea', [`${L.m1}\t${ph(1)}\t${pk3}\t31/12/2027`, `${L.m2}\t${ph(2).slice(1)}\t${lang === 'ar' ? 'ست' : 'f'}`, `${L.m3}\t12345`].join('\n'));
   await page.click('[data-act="imp-read"]');
   await page.waitForSelector('.irow.bad'); must(await page.locator('.irow').count() === 3, 'expected 3 rows in the preview');
-  must(await page.locator('.irow.bad').count() === 1, 'expected exactly one row with an error'); await check('setup-5-preview');
-  await page.click('.irow.bad .btn'); await page.waitForSelector('#layer .sheet'); await check('setup-5-fix-sheet');
+  must(await page.locator('.irow.bad').count() === 1, 'expected exactly one row with an error'); await check('setup-7-preview');
+  await page.click('.irow.bad .btn'); await page.waitForSelector('#layer .sheet'); await check('setup-7-fix-sheet');
   await page.fill('#layer .sheet input.ltr', ph(3)); await page.click('[data-act="row-ok"]');
   await page.click('[data-act="imp-hand"]'); await page.fill('#layer .sheet input >> nth=0', L.m4); await page.fill('#layer .sheet input.ltr', ph(4)); await page.click('[data-act="row-ok"]');
   must(await page.locator('.irow.bad').count() === 0, 'rows should be clean after the fix');
   await page.click('[data-act="imp-send"]'); await page.waitForSelector('#imp-result:not([hidden])');
-  must(await page.locator('.irow').count() === 0, 'imported rows should leave the preview'); await check('setup-5-done');
+  must(await page.locator('.irow').count() === 0, 'imported rows should leave the preview'); await check('setup-7-done');
   await next();
 
-  await screen('setup-6');
+  await screen('setup-8');
   must(await page.locator('.navrow .pill.bad').count() === 0, 'review shows a missing required step');
   await page.click('[data-act="golive"]');
 
@@ -303,7 +331,7 @@ async function runV11(browser, lang, viewport) {
     await rf.ownerSignUp(e, p, L.owner);
     const g = await rf.rpc('owner_create_gym', { p_name: L.gym, p_name_ar: L.gymAr, p_slug: slug });
     const pk = await rf.rpc('owner_upsert_package', { p: { name: '1 month', name_ar: 'شهر', months: 1, price: 500, active: true, sort: 1 } });
-    await rf.rpc('owner_update_gym', { p_patch: { pay: { cash: true } } });
+    await rf.rpc('owner_update_gym', { p_patch: { pay: { cash: true }, settings: { hours: [{ days: [0, 1, 2, 3, 4, 5, 6], start: '06:00', end: '24:00' }], shifts: [{ name: 'Morning', name_ar: 'صباحي', start: '06:00', end: '15:00' }, { name: 'Evening', name_ar: 'مسائي', start: '15:00', end: '24:00' }] } } });
     await rf.rpc('owner_import_members', { p_rows: [{ phone: P.m1, name: L.m1, gender: 'm', package_id: pk.id, ends: iso(3) }, { phone: P.m2, name: L.m2, gender: 'f', package_id: pk.id, ends: iso(20) }, { phone: P.m3, name: L.m3, gender: 'm' }] });
     await rf.rpc('owner_go_live');
     return { id: g.id, pk: pk.id };
@@ -374,22 +402,27 @@ async function runV11(browser, lang, viewport) {
     await page.click(`[data-role="${role}"]`);
     await page.fill('input[name="name"]', name);
     if (phone) await page.fill('input[name="phone"]', phone);
-    if (shift) {
-      await page.click('[data-act="shift-add"]');
+    if (shift && shift.gym != null) {
+      // one tap on one of the gym's shifts
+      await page.click(`#shift-pick [data-gshift="${shift.gym}"]`);
+    } else if (shift) {
+      // custom hours instead of the gym's shifts
+      await page.click('[data-act="shift-custom"]'); await page.click('#shift [data-act="block-add"]');
       for (const d of [0, 1, 2, 3, 4, 5, 6]) {
-        const on = await page.getAttribute(`[data-block="0"] [data-day="${d}"]`, 'aria-pressed') === 'true';
-        if (on !== shift.days.includes(d)) await page.click(`[data-block="0"] [data-day="${d}"]`);
+        const on = await page.getAttribute(`#shift [data-block="0"] [data-day="${d}"]`, 'aria-pressed') === 'true';
+        if (on !== shift.days.includes(d)) await page.click(`#shift [data-block="0"] [data-day="${d}"]`);
       }
-      await page.fill('[data-block="0"] input[data-k="start"]', shift.start); await page.fill('[data-block="0"] input[data-k="end"]', shift.end);
+      await page.selectOption('#shift [data-block="0"] select[data-k="start"]', shift.start);
+      await page.selectOption('#shift [data-block="0"] select[data-k="end"]', shift.end === '00:00' ? '24:00' : shift.end);
     }
     await check('staff-new-' + role);
     await page.click('[data-act="save"]'); await toast(); await screen('staff');
   };
-  const now = cairo(), start = Math.max(0, now.min - 90);
+  const now = cairo(), start = Math.max(0, Math.floor((now.min - 90) / 30) * 30);   // shift times are in half hours
   await addStaff('reception', L.rec, P.rec);
   await addStaff('cleaner', L.cl, null, { days: [0, 1, 2, 3, 4, 5, 6], start: hhmm(start), end: '00:00' });
   await addStaff('trainer', L.tr, P.tr, { days: [6, 1, 3], start: '10:00', end: '14:00' });
-  await addStaff('hr', L.hr, P.hr);
+  await addStaff('hr', L.hr, P.hr, { gym: 1 });
   const staff = await rpc('staff_list', { p_gym: gym.id }); learn(staff);
   const S = k => staff.find(x => x.name === L[k]);
   must(S('cl') && S('cl').needs_login === false && !Object.values(S('cl').perms || {}).some(Boolean), 'cleaner should have no login and no permissions');
@@ -398,6 +431,7 @@ async function runV11(browser, lang, viewport) {
   must(S('tr').shift && S('tr').shift[0].start === '10:00' && S('tr').shift[0].days.length === 3, 'trainer shift not saved: ' + JSON.stringify(S('tr').shift));
   must(S('rec').perms.desk && S('rec').perms.expenses && !S('rec').perms.money, 'reception permissions');
   must(S('hr').perms.staff && S('hr').perms.attendance && S('hr').perms.members && !S('hr').perms.money, 'HR permissions');
+  must(S('hr').shift && S('hr').shift.length === 1 && S('hr').shift[0].start === '15:00' && S('hr').shift[0].end === '24:00', 'HR on the evening shift: ' + JSON.stringify(S('hr').shift));
   must(await page.locator('[data-staff]').count() === 4, 'staff list should show 4');
   await check('staff-list');
   // edit: the editor opens with the saved values and explains each permission
@@ -410,7 +444,7 @@ async function runV11(browser, lang, viewport) {
   const markAt = new Date(Date.now() - 60 * 6e4).toISOString();
   const mk = await page.evaluate(async ([g, sid, at]) => window.rf.rpc('desk_sync', { p_gym: g, p_ops: [{ op_id: crypto.randomUUID(), kind: 'staff_mark', at, data: { staff_id: sid, kind: 'in' } }] }), [gym.id, S('cl').id, markAt]);
   must(mk.results[0].ok, 'staff_mark refused: ' + JSON.stringify(mk));
-  const lateOk = now.min >= 100;    // a shift that started 90 minutes ago is still today in Cairo
+  const lateOk = now.min >= 120;    // a shift that started 90 minutes ago (or a bit more) is still today in Cairo
   await page.click('[data-sub="attendance"]'); await screen('attendance');
   await page.waitForSelector(`#in-now [data-in="${S('cl').id}"]`);
   const card = `[data-att-staff="${S('cl').id}"]`;

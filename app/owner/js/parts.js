@@ -2,7 +2,7 @@
 // save() checks the form, calls the RPC, and throws a friendly error when something is wrong.
 import { t, lang } from './i18n.js';
 import { h, fill, field, toggle, friendly, errText, sheet, confirmSheet, run, toast, today, addMonths, fmtDate, money, latinDigits, nameOf, initial, debounce, icon, gymCountry, showPhone, phoneBox, currencySign, phoneEx } from './ui.js';
-import { palette, logoColors, themeOf, THEMES } from '../../lib/brand.js';
+import { palette, logoColors, themeOf, looks } from '../../lib/brand.js';
 import * as R from '../../lib/region.js';
 const { e164 } = R;
 import { S, rpc, loadGym, setGym, brandOf, payOf, linkPrefix, activePackages } from './state.js';
@@ -157,128 +157,212 @@ export function regionEditor() {
   return { el, save, value: () => Object.assign({}, v) };
 }
 
-// ---------------------------------------------------------------- brand
+// ---------------------------------------------------------------- brand (v1.4: ready looks made from the logo)
 export const COLORS = [['teal', '#0D6B6E'], ['gold', '#B07A1F'], ['red', '#B3261E'], ['orange', '#C2410C'], ['green', '#2E7D32'], ['blue', '#1D4ED8'],
   ['navy', '#1E3A5F'], ['purple', '#6D28D9'], ['magenta', '#A21CAF'], ['charcoal', '#2B2F33'], ['olive', '#5B6B1F'], ['brown', '#7C4A2D']];
 const ACCENTS = [['gold', '#B07A1F'], ['amber', '#D97706'], ['lime', '#65A30D'], ['sky', '#0284C7'], ['rose', '#E11D48'], ['silver', '#8A9499']];
-const safeColor = c => (/^#[0-9a-fA-F]{6}$/.test(c || '') ? c : '#0D6B6E');
+const hex6u = c => (/^#[0-9a-fA-F]{6}$/.test(c || '') ? c.toUpperCase() : null);
 /** Only data URLs of images may be shown as a logo. */
 export const safeLogo = u => (typeof u === 'string' && /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(u) ? u : null);
 
-/** Shrink a picked image to a small square data URL (about 10 to 25 KB). */
-function shrinkLogo(file) {
+/**
+ * A picked image to a clean square logo (a data URL, about 15 to 60 KB):
+ *  - empty margins around the mark are cut, so a logo with a lot of white around it is not tiny in the app;
+ *  - a transparent logo is laid on a plate that makes it readable: white under a dark mark, near black under a light one;
+ *  - a logo with its own background keeps it (a black badge stays black), the square's sides take that colour.
+ */
+export function shrinkLogo(file) {
   return new Promise((res, rej) => {
     if (!/^image\/(png|jpeg|webp)$/.test(file.type)) return rej(friendly(t('e_logo_type')));
+    if (file.size > 8 * 1024 * 1024) return rej(friendly(t('e_logo_big')));
     const url = URL.createObjectURL(file), img = new Image();
     img.onload = () => {
       URL.revokeObjectURL(url);
-      // The whole logo fits in the square (a wide "EGO GYM" word mark is never cut); the empty sides take the colour
-      // of the logo's own corner, so a logo on a yellow card stays on yellow.
-      const side = 192, cv = document.createElement('canvas'); cv.width = cv.height = side;
-      const x = cv.getContext('2d'), s = Math.min(side / img.width, side / img.height), w = img.width * s, hh = img.height * s;
-      let bg = '#fff';
-      try {
-        const c1 = document.createElement('canvas'); c1.width = c1.height = 1;
-        const g1 = c1.getContext('2d'); g1.drawImage(img, 0, 0, 1, 1, 0, 0, 1, 1);
-        const px = g1.getImageData(0, 0, 1, 1).data;
-        if (px[3] > 200) bg = `rgb(${px[0]},${px[1]},${px[2]})`;
-      } catch (e) { /* white */ }
-      x.fillStyle = bg; x.fillRect(0, 0, side, side);
-      x.drawImage(img, (side - w) / 2, (side - hh) / 2, w, hh);
-      let out = cv.toDataURL('image/jpeg', 0.82);
-      if (out.length > 40000) out = cv.toDataURL('image/jpeg', 0.6);
-      res(out);
+      try { res(cleanLogo(img)); } catch (e) { rej(friendly(t('e_logo_type'))); }
     };
     img.onerror = () => { URL.revokeObjectURL(url); rej(friendly(t('e_logo_type'))); };
     img.src = url;
   });
 }
+function cleanLogo(img) {
+  // read the picture at a working size
+  const W0 = img.naturalWidth || img.width, H0 = img.naturalHeight || img.height;
+  const k = Math.min(1, 640 / Math.max(W0, H0)), W = Math.max(1, Math.round(W0 * k)), H = Math.max(1, Math.round(H0 * k));
+  const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+  const x = cv.getContext('2d'); x.drawImage(img, 0, 0, W, H);
+  const d = x.getImageData(0, 0, W, H).data;
+  const at = (i, j) => (j * W + i) * 4;
+  // the background: transparent when the corners are, else the colour the four corners share
+  const cs = [at(0, 0), at(W - 1, 0), at(0, H - 1), at(W - 1, H - 1)];
+  const clear = cs.filter(o => d[o + 3] < 40).length >= 3;
+  const bg = clear ? null : [0, 1, 2].map(c => Math.round(cs.reduce((s, o) => s + d[o + c], 0) / 4));
+  const isInk = o => clear ? d[o + 3] > 40 : d[o + 3] > 40 && Math.abs(d[o] - bg[0]) + Math.abs(d[o + 1] - bg[1]) + Math.abs(d[o + 2] - bg[2]) > 60;
+  let x0 = W, y0 = H, x1 = -1, y1 = -1, inkL = 0, inkN = 0;
+  for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) {
+    const o = at(i, j);
+    if (!isInk(o)) continue;
+    if (i < x0) x0 = i; if (i > x1) x1 = i; if (j < y0) y0 = j; if (j > y1) y1 = j;
+    if (clear) { inkL += (0.2126 * d[o] + 0.7152 * d[o + 1] + 0.0722 * d[o + 2]) / 255; inkN++; }
+  }
+  if (x1 < 0) { x0 = 0; y0 = 0; x1 = W - 1; y1 = H - 1; }
+  // the plate behind the logo
+  let plate;
+  if (clear) plate = inkN && inkL / inkN > 0.72 ? '#141414' : '#ffffff';
+  else plate = 'rgb(' + bg.join(',') + ')';
+  const bw = x1 - x0 + 1, bh = y1 - y0 + 1, pad = Math.round(Math.max(bw, bh) * 0.12);
+  const side = 256, out = document.createElement('canvas'); out.width = out.height = side;
+  const o2 = out.getContext('2d');
+  o2.fillStyle = plate; o2.fillRect(0, 0, side, side);
+  const box = Math.max(bw, bh) + pad * 2, sc = side / box;
+  o2.imageSmoothingQuality = 'high';
+  o2.drawImage(cv, x0, y0, bw, bh, (side - bw * sc) / 2, (side - bh * sc) / 2, bw * sc, bh * sc);
+  let data = out.toDataURL('image/jpeg', 0.9);
+  if (data.length > 60000) data = out.toDataURL('image/jpeg', 0.78);
+  return data;
+}
+
+/** The colours a look runs with in a light page, for the cards and the preview. */
+const lookKey = l => [l.look, l.primary, l.accent, l.hero || '', l.surface || 'auto'].join('|');
+
+/** A small member-app screen painted with one look: the owner sees his own gym, not a colour swatch. */
+function lookScreen(look, logo, big) {
+  const pal = palette(look, false);
+  const g = S.gym, gname = nameOf(g) || 'Gym', p = activePackages()[0];
+  const card = pal.dark ? '#161718' : '#ffffff', fg = pal.dark ? '#F2F2F2' : '#141414', mut = pal.dark ? '#A3A3A3' : '#5F5F5F';
+  const mark = logo ? h('img', { src: logo, alt: '' }) : initial(gname);
+  return h('div', { class: 'lk-screen' + (big ? ' big' : ''), style: { background: pal.bg, color: fg }, 'aria-hidden': 'true' },
+    h('div', { class: 'lk-hero', style: { color: pal.onHero, boxShadow: pal.heroOwn ? `inset 0 0 0 1px ${pal.primary}66` : 'none',
+      // the accent circle in the card's top corner, as in the members' app (a background, so it never leaves the card)
+      background: `radial-gradient(circle at ${lang() === 'ar' ? '0' : '100%'} 0, color-mix(in srgb, ${pal.accent} 24%, transparent) 0 ${big ? 92 : 44}px, transparent ${big ? 93 : 45}px), linear-gradient(150deg, ${pal.hero}, ${mixDark(pal.hero, pal.onHero)})` } },
+      h('span', { class: 'lk-lg', style: { background: logo ? 'transparent' : pal.primary, color: pal.onPrimary, boxShadow: pal.heroOwn ? `0 0 0 2px ${pal.primary}` : '0 0 0 2px rgba(255,255,255,.25)' } }, mark),
+      h('b', { class: 'lk-nm' }, gname),
+      big ? h('small', { style: { opacity: .8 } }, t('lk_prev_sub')) : null),
+    h('div', { class: 'lk-row', style: { background: card, color: fg } },
+      h('span', null, p ? nameOf(p) : t('prev_price')), h('b', { style: { color: pal.accent } }, p ? money(p.price) : '')),
+    h('div', { class: 'lk-btn', style: { background: pal.primary, color: pal.onPrimary } }, t('prev_btn')),
+    big ? h('div', { class: 'lk-chips' },
+      h('span', { class: 'on', style: { background: pal.primary, color: pal.onPrimary } }, t('lk_chip1')),
+      h('span', { style: { color: mut, borderColor: pal.dark ? '#2A2B2E' : '#E2E2DE' } }, t('lk_chip2'))) : null);
+}
+const mixDark = (c, on) => (on === '#ffffff' ? `color-mix(in srgb, ${c} 50%, #000)` : `color-mix(in srgb, ${c} 70%, #fff)`);
 
 export function brandEditor() {
   const b = brandOf(S.gym);
-  let primary = safeColor(b.primary), accent = safeColor(b.accent), logo = safeLogo(b.logo), theme = themeOf(b);
-  let fromLogo = [], logoNote = '', fromLogoPicked = false;   // fromLogoPicked: the colours came from the last logo, not from him
-  const DEF = { primary: COLORS[0][1], accent: ACCENTS[0][1] };
-  const lz = h('div', { class: 'lz' }), prev = h('div', { class: 'mprev' });
+  let logo = safeLogo(b.logo);
+  let info = { colors: [], muted: true, dark: false, none: true };   // what the logo says (logoColors)
+  let options = [];                                            // the ready looks for this logo
+  // the brand being edited: one of the looks, or his own colours
+  const raw = (S.gym && S.gym.brand) || {};                     // what he saved (brandOf fills defaults)
+  let cur = { look: raw.look || (raw.theme === 'refka' ? 'refka' : raw.primary ? 'custom' : null), theme: themeOf(b),
+    primary: hex6u(b.primary) || '#0D6B6E', accent: hex6u(b.accent) || '#C9973A', hero: hex6u(b.hero), surface: b.surface || 'auto' };
+  let touched = false;                                          // he picked something in this visit
+  let showCustom = cur.look === 'custom';
+
   const logoErr = h('div', { class: 'err', role: 'alert' });
-  const file = h('input', { type: 'file', accept: 'image/png,image/jpeg,image/webp', hidden: true });
-  const removeBtn = h('button', { type: 'button', class: 'btn link', onclick: () => { logo = null; fromLogo = []; logoNote = ''; if (fromLogoPicked) { primary = DEF.primary; accent = DEF.accent; fromLogoPicked = false; } paint(); } }, t('logo_remove'));
-  const pickBtn = h('button', { type: 'button', class: 'btn ghost sm', onclick: () => file.click() });
-  const noteEl = h('div', { class: 'hint', id: 'logo-colors' });
+  const file = h('input', { type: 'file', accept: 'image/png,image/jpeg,image/webp', hidden: true, 'data-k': 'logo-file' });
+  const drop = h('button', { type: 'button', class: 'lk-drop', 'data-act': 'logo-pick', onclick: () => file.click() });
+  const removeBtn = h('button', { type: 'button', class: 'btn link', 'data-act': 'logo-remove', onclick: async () => { logo = null; await readLogo(); pickBest(); paint(); } }, t('logo_remove'));
+  const grid = h('div', { class: 'lk-grid', role: 'radiogroup', 'aria-label': t('lk_pick') });
+  const pickHint = h('div', { class: 'hint' });
+  const big = h('div', { class: 'lk-big' });
+  const customBox = h('div', { class: 'list lk-custom' });
+  const customBtn = h('button', { type: 'button', class: 'btn ghost full', 'data-act': 'lk-custom', 'aria-expanded': 'false', onclick: () => {
+    showCustom = !showCustom;
+    if (showCustom && cur.look !== 'custom') { cur = Object.assign({}, cur, { look: 'custom', theme: 'gym' }); touched = true; }
+    paint();
+  } });
+
+  async function readLogo() {
+    info = logo ? await logoColors(logo) : { colors: [], muted: true, dark: false, none: true };
+    options = looks(info);
+  }
+  const pickBest = () => { const o = options[0]; cur = Object.assign({}, o); touched = true; showCustom = false; };
+
   file.addEventListener('change', async () => {
     const f = file.files[0]; file.value = ''; if (!f) return;
-    const r = await run(pickBtn, logoErr, () => shrinkLogo(f));
+    const r = await run(drop, logoErr, () => shrinkLogo(f));
     if (!r.ok) return;
     logo = r.data;
-    // The gym's identity starts from its logo: take its real colours when it has some.
-    const lc = await logoColors(logo);
-    fromLogo = lc.colors;
-    if (!lc.muted && lc.colors.length) { primary = lc.colors[0].toUpperCase(); if (lc.colors[1]) accent = lc.colors[1].toUpperCase(); logoNote = t('logo_cols'); fromLogoPicked = true; }
-    else {
-      // A black and white logo after a colourful one: the old logo's colours go too, as the note promises.
-      if (fromLogoPicked) { primary = DEF.primary; accent = DEF.accent; fromLogoPicked = false; }
-      logoNote = t('logo_mono');
-    }
+    await readLogo();
+    pickBest();                                                 // a new logo: start from the look that suits it best
     paint();
   });
-  const swBtn = (n, hex, get, set) => {
-    const btn = h('button', { type: 'button', class: 'sw', role: 'radio', 'aria-label': n, 'data-c': hex, style: { background: hex }, onclick: () => { set(hex); fromLogoPicked = false; paint(); } });
-    btn._get = get; return btn;
-  };
-  const prim = h('div', { class: 'swatches', role: 'radiogroup', 'aria-label': t('color_primary') });
-  const acc = h('div', { class: 'swatches', role: 'radiogroup', 'aria-label': t('color_accent') });
-  const withExtra = (list, cur) => {
-    const extra = [...fromLogo, cur].map(x => x.toUpperCase()).filter((x, i, a) => a.indexOf(x) === i && !list.some(([, hx]) => hx.toUpperCase() === x));
-    return [...extra.map(x => [t('logo') + ' ' + x, x]), ...list];
-  };
-  const themeSeg = h('div', { class: 'seg', role: 'radiogroup', 'aria-label': t('th_label'), id: 'theme-seg' });
-  const themeHint = h('div', { class: 'hint' }), themeNow = h('div', { class: 'pill', id: 'theme-now' });
-  const colorFields = h('div', { class: 'list' });
-  function paint() {
-    fill(prim, withExtra(COLORS, primary).map(([n, hx]) => swBtn(n, hx, () => primary, v => { primary = v; })));
-    fill(acc, withExtra(ACCENTS, accent).map(([n, hx]) => swBtn(n, hx, () => accent, v => { accent = v; })));
-    for (const grp of [prim, acc]) for (const x of grp.children) { const on = x.dataset.c.toLowerCase() === x._get().toLowerCase(); x.classList.toggle('on', on); x.setAttribute('aria-checked', String(on)); }
-    fill(themeSeg, THEMES.map(v => {
-      const bt = h('button', { type: 'button', class: theme === v ? 'on' : '', role: 'radio', 'aria-checked': String(theme === v), 'data-theme': v, onclick: () => { theme = v; paint(); } }, t('th_' + v));
-      return bt;
+
+  const sw = (list, get, set, extra) => h('div', { class: 'swatches', role: 'radiogroup' },
+    [...extra.filter(x => !list.some(([, c]) => c === x)).map(x => [t('logo') + ' ' + x, x]), ...list].map(([n, hx]) => {
+      const on = get() === hx.toUpperCase();
+      return h('button', { type: 'button', class: 'sw' + (on ? ' on' : ''), role: 'radio', 'aria-checked': String(on), 'aria-label': n, 'data-c': hx, style: { background: hx },
+        onclick: () => { set(hx.toUpperCase()); touched = true; paint(); } });
     }));
-    themeHint.textContent = t('th_' + theme + '_h');
-    colorFields.hidden = theme === 'refka';
-    const pal = palette({ primary, accent, theme }, false);
-    // Say it only when Automatic falls back to Refka colours: the one case the owner might not expect.
-    themeNow.textContent = t('th_now_refka'); themeNow.hidden = !(pal.mode === 'refka' && theme !== 'refka');
-    noteEl.textContent = logoNote; noteEl.hidden = !logoNote;
-    const gname = nameOf(S.gym) || 'Gym';
-    const mark = () => (logo ? h('img', { src: logo, alt: '' }) : initial(gname));
-    fill(lz, mark()); lz.style.background = logo ? '#fff' : pal.primary;
-    fill(pickBtn, logo ? t('logo_change') : t('logo_add'));
+  const picker = (get, set, label) => {
+    const inp = h('input', { type: 'color', class: 'lk-color', value: get().toLowerCase(), 'aria-label': label });
+    inp.addEventListener('input', () => { set(inp.value.toUpperCase()); touched = true; paintSoft(); });
+    inp.addEventListener('change', () => paint());
+    return h('label', { class: 'lk-pick' }, inp, h('span', null, t('lk_any')));
+  };
+
+  function paintCustom() {
+    const logoCols = info.colors.map(x => x.toUpperCase());
+    const set = (k, v) => { cur[k] = v; cur.look = 'custom'; cur.theme = 'gym'; };
+    const surf = h('div', { class: 'seg', role: 'radiogroup', 'aria-label': t('lk_page') }, ['auto', 'light', 'dark'].map(v =>
+      h('button', { type: 'button', class: cur.surface === v ? 'on' : '', role: 'radio', 'aria-checked': String(cur.surface === v), 'data-surface': v,
+        onclick: () => { set('surface', v); if (v === 'dark' && !cur.hero) cur.hero = '#141414'; if (v !== 'dark' && cur.hero === '#141414') cur.hero = null; touched = true; paint(); } }, t('lk_page_' + v))));
+    fill(customBox,
+      h('div', { class: 'field' }, h('div', { class: 'label' }, t('color_primary')), h('div', { class: 'hint' }, t('color_primary_h')),
+        sw(COLORS, () => cur.primary, v => set('primary', v), logoCols), picker(() => cur.primary, v => set('primary', v), t('color_primary'))),
+      h('div', { class: 'field' }, h('div', { class: 'label' }, t('color_accent')), h('div', { class: 'hint' }, t('color_accent_h')),
+        sw(ACCENTS, () => cur.accent, v => set('accent', v), logoCols), picker(() => cur.accent, v => set('accent', v), t('color_accent'))),
+      h('div', { class: 'field' }, h('div', { class: 'label' }, t('lk_page')), h('div', { class: 'hint' }, t('lk_page_h')), surf));
+  }
+  // while he drags a colour picker only the previews change, so the picker keeps its place
+  function paintSoft() { fill(big, lookScreen(cur, logo, true)); for (const c of grid.children) c.classList.remove('on'); }
+
+  function paint() {
+    fill(drop, logo ? h('span', { class: 'lk-logo' }, h('img', { src: logo, alt: t('logo') })) : h('span', { class: 'lk-plus' }, '+'),
+      h('span', { class: 'tx' }, h('b', null, logo ? t('logo_change') : t('logo_add')), h('small', null, t('lk_drop_h'))));
     removeBtn.hidden = !logo;
-    const p = activePackages()[0];
-    fill(prev,
-      h('div', { class: 'cov', style: { background: pal.primary } }),
-      h('div', { class: 'bd' },
-        h('div', { class: 'lg', style: { background: logo ? '#fff' : pal.primary, color: pal.onPrimary } }, mark()),
-        h('div', { class: 'nm' }, gname),
-        h('div', { class: 'pr', style: { color: pal.accent } }, p ? nameOf(p) + ' · ' + money(p.price) : t('prev_price')),
-        h('div', { class: 'mb', style: { background: pal.primary, color: pal.onPrimary } }, t('prev_btn'))));
+    pickHint.textContent = t(logo ? 'lk_pick_h' : 'lk_pick_h0');
+    const selKey = cur.look === 'custom' ? null : lookKey(cur);
+    fill(grid, options.map((o, i) => {
+      const on = selKey === lookKey(o) || (cur.look === o.look && cur.look === 'refka');
+      return h('button', { type: 'button', class: 'lk-card' + (on ? ' on' : ''), role: 'radio', 'aria-checked': String(on), 'data-look': o.look,
+        onclick: () => { cur = Object.assign({}, o); touched = true; showCustom = false; paint(); } },
+        lookScreen(o, logo, false),
+        h('span', { class: 'lk-name' }, h('b', null, t('lk_' + o.look + (o.look === 'noir' && info.muted ? '_m' : ''))), i === 0 && logo ? h('em', null, t('lk_best')) : null),
+        h('small', null, t('lk_' + o.look + '_h')));
+    }));
+    fill(big, lookScreen(cur, logo, true));
+    customBox.hidden = !showCustom;
+    customBtn.setAttribute('aria-expanded', String(showCustom));
+    fill(customBtn, t(showCustom ? 'lk_custom_hide' : 'lk_custom'));
+    if (showCustom) paintCustom();
   }
-  fill(colorFields,
-    h('div', { class: 'field' }, h('div', { class: 'label' }, t('color_primary')), h('div', { class: 'hint' }, t('color_primary_h')), prim),
-    h('div', { class: 'field' }, h('div', { class: 'label' }, t('color_accent')), h('div', { class: 'hint' }, t('color_accent_h')), acc));
-  paint();
-  const el = h('div', { class: 'list' },
+
+  const el = h('div', { class: 'list', id: 'brand-editor' },
     h('div', { class: 'field' }, h('div', { class: 'label' }, t('logo'), h('span', { class: 'optl' }, ' ' + t('optional'))),
-      h('div', { class: 'logo-zone' }, lz, h('div', { class: 'col' }, pickBtn, removeBtn, file)), logoErr, noteEl,
-      h('div', { class: 'hint' }, t('logo_h'))),
-    h('div', { class: 'field' }, h('div', { class: 'label' }, t('th_label')), themeSeg, themeHint),
-    colorFields,
-    h('div', { class: 'field' }, h('div', { class: 'label' }, t('prev_title')), themeNow, prev));
+      drop, file, removeBtn, logoErr),
+    h('div', { class: 'field' }, h('div', { class: 'label' }, t('lk_pick')), pickHint, grid),
+    customBtn, customBox,
+    h('div', { class: 'field' }, h('div', { class: 'label' }, t('prev_title')), big));
+
+  // first paint: the looks for the saved logo; a gym that never chose starts on the best one
+  readLogo().then(() => {
+    if (!cur.look) pickBest(); else touched = false;
+    if (cur.look && cur.look !== 'custom' && cur.look !== 'refka' && !options.some(o => lookKey(o) === lookKey(cur))) { cur.look = 'custom'; showCustom = true; }
+    paint();
+  });
+  options = looks(info); if (!cur.look) pickBest(); paint();
+
   async function save() {
-    const cur = brandOf(S.gym);
-    if (cur.primary === primary && cur.accent === accent && (cur.logo || null) === logo && themeOf(cur) === theme && S.gym.brand && S.gym.brand.primary) return;
-    setGym(await rpc('owner_update_gym', { p_patch: { brand: { primary, accent, logo, theme } } }));
+    const was = brandOf(S.gym);
+    const brand = { logo, primary: cur.primary, accent: cur.accent, theme: cur.look === 'refka' ? 'refka' : 'gym',
+      surface: cur.surface || 'auto', hero: cur.hero || null, look: cur.look || 'custom' };
+    const same = (was.logo || null) === logo && hex6u(was.primary) === brand.primary && hex6u(was.accent) === brand.accent && themeOf(was) === brand.theme
+      && (was.surface || 'auto') === brand.surface && (hex6u(was.hero) || null) === brand.hero && (was.look || null) === brand.look;
+    if (same && S.gym.brand && S.gym.brand.primary) return;
+    setGym(await rpc('owner_update_gym', { p_patch: { brand } }));
   }
-  return { el, save };
+  return { el, save, touched: () => touched };
 }
 
 // ---------------------------------------------------------------- packages (v2 editor lives in packages.js)

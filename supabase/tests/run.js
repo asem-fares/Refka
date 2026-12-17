@@ -145,6 +145,26 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   const th = await ok('brand theme refka is kept with the colours', ug({ brand: { theme: 'refka' } }));
   check('brand keeps primary and gains theme', th && th.brand && th.brand.theme === 'refka' && th.brand.primary === '#112233', th && th.brand);
   await ok('brand theme back to auto', ug({ brand: { theme: 'auto' } }));
+  // v1.4 (0026): looks keep a page, a card colour and a look name; hours, shifts, audience
+  const lk = await ok('black edition: surface, hero and look', ug({ brand: { surface: 'dark', hero: '#141414', look: 'noir', theme: 'gym' } }));
+  check('look saved with the colours', lk && lk.brand.surface === 'dark' && lk.brand.hero === '#141414' && lk.brand.look === 'noir' && lk.brand.primary === '#112233', lk && lk.brand);
+  await rejects('surface "dim" -> bad_input', ug({ brand: { surface: 'dim' } }), 'bad_input');
+  await rejects('hero "black" -> bad_input', ug({ brand: { hero: 'black' } }), 'bad_input');
+  await rejects('look "fancy" -> bad_input', ug({ brand: { look: 'fancy' } }), 'bad_input');
+  await ok('look keys cleared with null', ug({ brand: { surface: null, hero: null, look: null } }));
+  const hs = await ok('hours, women hours, shifts, audience', ug({ settings: { audience: 'mixed',
+    hours: [{ days: [6, 0, 1, 2, 3, 4], start: '06:00', end: '24:00' }, { days: [5], start: '14:00', end: '23:00' }],
+    women_hours: [{ days: [6, 1, 3], start: '10:00', end: '13:00' }],
+    shifts: [{ name: 'Morning', name_ar: 'صباحي', start: '06:00', end: '15:00' }, { name_ar: 'مسائي', start: '15:00', end: '24:00' }] } }));
+  check('settings keep cross and posts beside the new keys', hs && hs.settings.cross !== undefined && hs.settings.hours.length === 2 && hs.settings.shifts.length === 2 && hs.settings.audience === 'mixed', hs && hs.settings);
+  await rejects('audience "kids" -> bad_input', ug({ settings: { audience: 'kids' } }), 'bad_input');
+  await rejects('hours with a bad day -> bad_input', ug({ settings: { hours: [{ days: [7], start: '06:00', end: '10:00' }] } }), 'bad_input');
+  await rejects('hours with 25:00 -> bad_input', ug({ settings: { hours: [{ days: [1], start: '06:00', end: '25:00' }] } }), 'bad_input');
+  await rejects('shift without a name -> bad_input', ug({ settings: { shifts: [{ start: '06:00', end: '10:00' }] } }), 'bad_input');
+  await rejects('seven shifts -> bad_input', ug({ settings: { shifts: Array.from({ length: 7 }, (_, i) => ({ name: 'S' + i, start: '06:00', end: '10:00' })) } }), 'bad_input');
+  await rejects('shift with an extra key -> bad_input', ug({ settings: { shifts: [{ name: 'A', start: '06:00', end: '10:00', pay: 5 }] } }), 'bad_input');
+  await rejects('shift name of 40 letters -> bad_input', ug({ settings: { shifts: [{ name: 'x'.repeat(40), start: '06:00', end: '10:00' }] } }), 'bad_input');
+  await ok('women hours cleared with null', ug({ settings: { women_hours: null } }));
   const live = await ok('go live', as('oA', 'owner_go_live'));
   check('gym is live', live && live.status === 'live');
   const pubA = await anon('gym_public', { p_slug: 'ALPHA' });

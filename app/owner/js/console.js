@@ -6,6 +6,7 @@ import { S, rpc, loadGym, setGym, memberLink, deskLink, brandOf, settingsOf, pay
 import { go, render, onLeave, route } from './nav.js';
 import { frame, setNeedsDot } from './shell.js';
 import { gymEditor, brandEditor, packagesEditor, payEditor, importer, safeLogo } from './parts.js';
+import { hoursEditor, blocksText } from './hours.js';
 import { A, amt, amtIn, amtOut } from './api11.js';
 import { svgEl, gymHour } from './ui.js';
 import { palette } from '../../lib/brand.js';
@@ -34,7 +35,7 @@ function posterEl() {
   const g = S.gym, b = brandOf(g), logo = safeLogo(b.logo), name = nameOf(g);
   // Same colours as the members' app (theme, contrast): white text on a yellow brand is unreadable when printed.
   const pal = palette(b, false);
-  return h('div', { class: 'poster', style: { background: pal.primary, color: pal.onPrimary } },
+  return h('div', { class: 'poster', style: { background: pal.hero, color: pal.onHero } },
     h('div', { class: 'center', style: { display: 'flex', flexDirection: 'column', gap: '8px', width: '100%' } },
       h('div', { class: 'plogo' }, logo ? h('img', { src: logo, alt: '' }) : initial(name)),
       h('div', { class: 'pname', dir: 'auto' }, name)),
@@ -443,6 +444,7 @@ export function settingsScreen() {
         navCard('settings/location', 'pin', t('loc_t'), geoSet ? t('loc_set', { r: geo.radius_m || 120 }) : t('loc_unset')),
         navCard('settings/region', 'globe', t('rg_t'), regionSummary()),
         navCard('settings/brand', 'brush', t('wz2_t'), t('set_brand_h')),
+        navCard('settings/hours', 'clock', t('set_hours'), (S.gym.settings && S.gym.settings.hours && S.gym.settings.hours.length) ? blocksText(S.gym.settings.hours) : t('set_hours_h')),
         navCard('settings/packages', 'tag', t('wz3_t'), t('set_pk_h', { n: activePackages().length })),
         navCard('settings/pay', 'cash', t('wz4_t'), payBits || t('rv_no_pay')),
         can('members') ? navCard('members/add', 'users', t('mem_add'), t('rv_members', { n: S.counts.members || 0 })) : null,
@@ -465,6 +467,7 @@ export function settingsEdit(which) {
   const map = {
     gym: [t('set_name'), gymEditor, t('wz1_l')],
     brand: [t('wz2_t'), brandEditor, t('wz2_l')],
+    hours: [t('set_hours'), hoursEditor, t('wzh_l')],
     packages: [t('wz3_t'), () => packagesEditor({ showActive: true }), t('wz3_l2')],
     pay: [t('wz4_t'), payEditor, t('wz4_l')],
   };

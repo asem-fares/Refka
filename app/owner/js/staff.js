@@ -7,6 +7,7 @@ import { go, onLeave, render } from './nav.js';
 import { frame } from './shell.js';
 import { A, shiftBlocks } from './api11.js';
 import { rangePicker, rangeOf, periodText } from './money.js';
+import { shiftPicker, blocksText, shiftName, daysLine } from './hours.js';
 
 // Role templates from the contract. The owner can rename any role or make a new one.
 export const TEMPLATES = {
@@ -33,10 +34,15 @@ const hm = s => String(s || '').slice(0, 5);
 export function shiftText(shift) {
   const bl = shiftBlocks(shift);
   if (!bl.length) return t('sh_none');
-  return bl.map(b => {
-    const days = b.days.length === 7 ? t('sh_every') : b.days.slice().sort((a, c) => ((a + 1) % 7) - ((c + 1) % 7)).map(dayShort).join(' ');
-    return t('sh_line', { d: days, a: hm(b.start), b: hm(b.end) === '24:00' ? '00:00' : hm(b.end) });
-  }).join(' · ');
+  // a staff shift that is one of the gym's shifts reads by its name: "Morning · Sat, Sun, Mon"
+  const gs = (S.gym && S.gym.settings && S.gym.settings.shifts) || [];
+  const n = v => (hm(v) === '00:00' ? '24:00' : hm(v));
+  const names = bl.map(b => gs.find(x => n(x.start) === n(b.start) && n(x.end) === n(b.end)));
+  const sameDays = bl.every(b => b.days.slice().sort().join() === bl[0].days.slice().sort().join());
+  if (names.every(Boolean) && sameDays) {
+    return names.map(x => shiftName(x)).join(' + ') + ' · ' + daysLine(bl[0].days);
+  }
+  return blocksText(bl.map(b => ({ days: b.days, start: hm(b.start), end: n(b.end) })));
 }
 const flagList = f => {
   if (!f) return [];
@@ -99,41 +105,6 @@ function teamScreen(seg) {
 }
 
 // ---------------------------------------------------------------- add / edit staff
-function shiftEditor(initial) {
-  let blocks = shiftBlocks(initial).map(b => ({ days: b.days.slice(), start: hm(b.start), end: hm(b.end) === '24:00' ? '00:00' : hm(b.end) }));
-  const wrap = h('div', { class: 'list', id: 'shift' });
-  function paint() {
-    fill(wrap, blocks.map((b, i) => {
-      const st = h('input', { class: 'input ltr', dir: 'ltr', type: 'time', value: b.start, 'data-k': 'start', 'aria-label': t('sh_start') });
-      const en = h('input', { class: 'input ltr', dir: 'ltr', type: 'time', value: b.end, 'data-k': 'end', 'aria-label': t('sh_end') });
-      const night = h('div', { class: 'hint', 'data-k': 'overnight' });
-      const paintNight = () => { const on = b.end && b.start && b.end !== '00:00' && b.end < b.start; night.textContent = on ? t('sh_overnight') : ''; night.hidden = !on; };
-      st.addEventListener('input', () => { b.start = st.value; paintNight(); });
-      en.addEventListener('input', () => { b.end = en.value; paintNight(); });
-      paintNight();
-      return h('div', { class: 'card soft shift-block', 'data-block': i },
-        h('div', { class: 'hd' }, h('b', { class: 'tx' }, t('sh_block', { n: i + 1 })),
-          h('button', { type: 'button', class: 'iconbtn', 'aria-label': t('sh_remove'), 'data-act': 'shift-remove', onclick: () => { blocks.splice(i, 1); paint(); } }, '✕')),
-        h('div', { class: 'days', role: 'group', 'aria-label': t('sh_days') }, [6, 0, 1, 2, 3, 4, 5].map(d =>
-          h('button', { type: 'button', class: 'chip day' + (b.days.includes(d) ? ' on' : ''), 'aria-pressed': String(b.days.includes(d)), 'data-day': d,
-            onclick: () => { b.days = b.days.includes(d) ? b.days.filter(x => x !== d) : b.days.concat(d); paint(); } }, dayShort(d)))),
-        h('div', { class: 'grid2' }, field(t('sh_start'), st), field(t('sh_end'), en, { hint: t('sh_end_h') })), night);
-    }), h('button', { type: 'button', class: 'btn ghost full', 'data-act': 'shift-add', onclick: () => { const last = blocks[blocks.length - 1]; blocks.push(last ? { days: [], start: last.start, end: last.end } : { days: [6, 0, 1, 2, 3], start: '16:00', end: '00:00' }); paint(); } }, '+ ' + t('sh_add')));
-  }
-  paint();
-  return {
-    el: wrap,
-    value() {
-      for (const b of blocks) {
-        if (!b.days.length) throw friendly(t('e_sh_days'));
-        if (!/^\d\d:\d\d$/.test(b.start) || !/^\d\d:\d\d$/.test(b.end)) throw friendly(t('e_sh_time'));
-        if (b.end === b.start) throw friendly(t('e_sh_order'));   // an end before the start runs past midnight (16:00 to 01:00)
-      }
-      return blocks.map(b => ({ days: DAYS.filter(d => b.days.includes(d)), start: b.start, end: b.end === '00:00' ? '24:00' : b.end }));
-    },
-  };
-}
-
 export function staffEditScreen(id) {
   const isNew = !id || id === 'new';
   const box = h('div', { class: 'list' }, h('div', { class: 'boot', style: { minHeight: '160px' } }, h('span', { class: 'spin big' })));
@@ -202,7 +173,7 @@ function editor(s) {
   const paintG = () => fill(gSeg, [['m', t('g_m')], ['f', t('g_f')], [null, t('g_none')]].map(([v, l]) =>
     h('button', { type: 'button', class: gender === v ? 'on' : '', 'data-gender': v || 'none', onclick: () => { gender = v; paintG(); } }, l)));
   paintRoles(); paintPerms(); paintG(); phoneHint();
-  const shift = shiftEditor(d.shift);
+  const shift = shiftPicker(shiftBlocks(d.shift).map(b => ({ days: b.days, start: hm(b.start), end: hm(b.end) })));
 
   const err = h('div', { class: 'err', role: 'alert' });
   const save = h('button', { type: 'button', class: 'btn primary full', 'data-act': 'save' }, t(s ? 'save' : 'sf_add'));
@@ -237,14 +208,18 @@ function editor(s) {
   return [lockNote,
     h('div', { class: 'edit-grid' },
       h('div', { class: 'list' },
-        h('div', { class: 'section-label' }, t('sf_role')), roleChips, h('div', { class: 'grid2' }, fEn, fAr), h('p', { class: 'hint' }, t('sf_role_h')),
+        h('div', { class: 'section-label' }, t('sf_role')), roleChips,
         h('div', { class: 'section-label' }, t('sf_who')), fName, fPhone,
-        h('div', { class: 'field' }, h('div', { class: 'label' }, t('m_gender'), h('span', { class: 'optl' }, ' ' + t('optional'))), gSeg),
-        h('div', { class: 'card' }, h('div', { class: 'trow' }, h('div', { class: 'tx' }, h('b', null, t('sf_login')), h('small', null, t('sf_login_h'))), loginT)),
-        h('div', { class: 'card' }, h('div', { class: 'trow' }, h('div', { class: 'tx' }, h('b', null, t('sf_show')), h('small', null, t('sf_show_h'))), showT))),
-      h('div', { class: 'list' },
-        h('div', { class: 'section-label' }, t('sf_perms')), h('div', { class: 'card' }, permBox),
-        h('div', { class: 'section-label' }, t('sh_t')), h('p', { class: 'hint' }, t('sh_h')), shift.el)),
+        h('div', { class: 'section-label' }, t('sh_t')), shift.el),
+      // the rest has good defaults from the role: open it only to change them
+      h('details', { class: 'more', id: 'staff-more', open: s ? true : null },
+        h('summary', null, h('b', null, t('sf_more')), h('small', null, t('sf_more_h'))),
+        h('div', { class: 'list' },
+          h('div', { class: 'grid2' }, fEn, fAr), h('p', { class: 'hint' }, t('sf_role_h')),
+          h('div', { class: 'field' }, h('div', { class: 'label' }, t('m_gender'), h('span', { class: 'optl' }, ' ' + t('optional'))), gSeg),
+          h('div', { class: 'card' }, h('div', { class: 'trow' }, h('div', { class: 'tx' }, h('b', null, t('sf_login')), h('small', null, t('sf_login_h'))), loginT)),
+          h('div', { class: 'card' }, h('div', { class: 'trow' }, h('div', { class: 'tx' }, h('b', null, t('sf_show')), h('small', null, t('sf_show_h'))), showT)),
+          h('div', { class: 'section-label' }, t('sf_perms')), h('div', { class: 'card' }, permBox)))),
     err, save, extra];
 }
 // Template label in a given language (labels are saved in both).

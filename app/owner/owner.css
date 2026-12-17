@@ -448,3 +448,55 @@ svg.chart.hours .bar-now{fill:var(--gold)}
 .toggle:disabled{opacity:.45;cursor:not-allowed}
 .trow.perm.locked .tx b{color:var(--muted)}
 .map-row .tx{display:flex;flex-direction:column;gap:2px}
+
+/* v1.4 identity step: the logo, then ready looks shown as the gym's own app (not colour swatches) */
+.lk-drop{display:flex;align-items:center;gap:14px;width:100%;padding:12px;border:1.5px dashed var(--line);border-radius:18px;background:var(--surface2);cursor:pointer;text-align:start;min-height:84px}
+.lk-drop:hover{border-color:var(--accent)}
+.lk-drop .tx{display:flex;flex-direction:column;gap:2px;min-width:0}
+.lk-drop .tx small{color:var(--muted);font-size:13px;line-height:1.4}
+.lk-plus{width:60px;height:60px;border-radius:16px;display:grid;place-items:center;background:var(--accent-soft);color:var(--accent);font:700 28px var(--display);flex-shrink:0}
+.lk-logo{width:60px;height:60px;border-radius:16px;overflow:hidden;flex-shrink:0;box-shadow:0 0 0 1px var(--line)}
+.lk-logo img{width:100%;height:100%;object-fit:cover;display:block}
+.lk-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.lk-card{display:flex;flex-direction:column;gap:6px;padding:8px 8px 10px;border-radius:18px;border:1.5px solid var(--line);background:var(--surface);cursor:pointer;text-align:start;min-width:0;position:relative}
+.lk-card.on{border-color:var(--accent);box-shadow:0 0 0 2px var(--accent)}
+.lk-card.on::after{content:"✓";position:absolute;top:14px;inset-inline-end:14px;width:22px;height:22px;border-radius:50%;background:var(--accent);color:var(--accent-ink);display:grid;place-items:center;font-size:13px;font-weight:800}
+.lk-name{display:flex;align-items:center;gap:6px;flex-wrap:wrap;padding:0 4px;font-size:14px}
+.lk-name em{font-style:normal;font-size:11px;font-weight:700;color:var(--ok);background:var(--ok-soft);padding:2px 7px;border-radius:999px}
+.lk-card small{color:var(--muted);font-size:12px;line-height:1.35;padding:0 4px}
+.lk-screen{border-radius:12px;padding:8px;display:flex;flex-direction:column;gap:6px;overflow:hidden;font-size:11px;line-height:1.3}
+.lk-hero{border-radius:10px;padding:10px;display:flex;flex-direction:column;align-items:flex-start;gap:6px;position:relative;overflow:hidden;min-height:78px}
+.lk-lg{width:30px;height:30px;border-radius:9px;overflow:hidden;display:grid;place-items:center;font:800 14px var(--display);position:relative}
+.lk-lg img{width:100%;height:100%;object-fit:cover;display:block}
+.lk-nm{font:700 13px var(--display);position:relative;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+[dir=rtl] .lk-nm{font-family:var(--ar)}
+.lk-row{display:flex;justify-content:space-between;gap:6px;border-radius:8px;padding:6px 8px}
+.lk-row span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lk-row b{white-space:nowrap}
+.lk-btn{border-radius:8px;padding:7px;text-align:center;font-weight:700}
+.lk-screen.big{border-radius:20px;padding:14px;gap:10px;font-size:14px;box-shadow:0 0 0 1px var(--line)}
+.lk-screen.big .lk-hero{border-radius:16px;padding:16px;min-height:132px;gap:8px}
+.lk-screen.big .lk-lg{width:52px;height:52px;border-radius:14px;font-size:22px}
+.lk-screen.big .lk-nm{font-size:19px}
+.lk-screen.big .lk-row{border-radius:12px;padding:12px 14px}
+.lk-screen.big .lk-btn{border-radius:12px;padding:12px}
+.lk-chips{display:flex;gap:8px}
+.lk-chips span{border-radius:999px;padding:6px 12px;font-size:12px;font-weight:600;border:1px solid transparent}
+.lk-pick{display:inline-flex;align-items:center;gap:10px;margin-top:10px;cursor:pointer;color:var(--accent);font-weight:600;font-size:14px;min-height:44px}
+.lk-color{width:44px;height:44px;border:1px solid var(--line);border-radius:12px;padding:3px;background:var(--surface);cursor:pointer}
+.lk-custom{padding:4px 0}
+@media (max-width:360px){.lk-grid{grid-template-columns:1fr}}
+.gmark{width:32px;height:32px;border-radius:9px;overflow:hidden;flex-shrink:0;box-shadow:0 0 0 1px var(--line);display:block}
+.gmark img{width:100%;height:100%;object-fit:cover;display:block}
+/* v1.4 hours, shifts, staff */
+details.more{border:1px solid var(--line);border-radius:var(--r);background:var(--surface);padding:0}
+details.more>summary{list-style:none;cursor:pointer;padding:14px 16px;display:flex;flex-direction:column;gap:2px;min-height:44px;position:relative;padding-inline-end:40px}
+details.more>summary::-webkit-details-marker{display:none}
+details.more>summary::after{content:"⌄";position:absolute;inset-inline-end:16px;top:12px;font-size:20px;color:var(--muted);transition:transform .2s}
+details.more[open]>summary::after{transform:rotate(180deg)}
+details.more>summary small{color:var(--muted);font-size:13px}
+details.more>.list{padding:0 16px 16px}
+.hr-block .hd,.hr-shift .hd{display:flex;align-items:center;gap:8px;justify-content:space-between}
+.hr-shift .hd .input{flex:1;min-width:0}
+#shift-pick .chip small{color:inherit;opacity:.75;font-weight:500}
+#shift-pick .chip{display:inline-flex;align-items:baseline;gap:4px}

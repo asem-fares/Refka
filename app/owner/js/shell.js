@@ -4,6 +4,13 @@ import { h, fill, icon, logoMark, nameOf } from './ui.js';
 import { go, render, route } from './nav.js';
 import { S, can, canManage } from './state.js';
 
+// The gym's own logo where the gym is named (Refka is the skeleton, the gym is the skin); Refka's mark before there is one.
+const gymMark = () => {
+  const l = S.gym && S.gym.brand && S.gym.brand.logo;
+  return typeof l === 'string' && /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(l)
+    ? h('span', { class: 'gmark' }, h('img', { src: l, alt: '' })) : logoMark();
+};
+
 export function langButton() {
   return h('button', { type: 'button', class: 'chip-btn', 'data-act': 'lang', lang: lang() === 'ar' ? 'en' : 'ar',
     onclick: () => { setLang(lang() === 'ar' ? 'en' : 'ar'); render(); } }, t('lang_other'));
@@ -30,7 +37,7 @@ export function frame(opts, ...content) {
   app.className = 'shell' + (side ? ' wide' : '');
   const bar = h('header', { class: 'bar' },
     opts.back ? h('button', { type: 'button', class: 'back', 'aria-label': t('back'), onclick: () => (typeof opts.back === 'function' ? opts.back() : go(opts.back)) }, '←') : null,
-    opts.brand ? h('div', { class: 'brand' }, logoMark(), h('span', { dir: 'auto' }, opts.title || 'Refka')) : h('h1', { dir: 'auto' }, opts.title || ''),
+    opts.brand ? h('div', { class: 'brand' }, gymMark(), h('span', { dir: 'auto' }, opts.title || 'Refka')) : h('h1', { dir: 'auto' }, opts.title || ''),
     opts.step ? h('span', { class: 'steps-mini' }, t('step_of', { n: opts.step[0], t: opts.step[1] })) : null,
     opts.right || null);
   const screen = h('main', { class: 'screen' + (opts.tabs ? ' has-tabs' : ''), 'data-screen': opts.name || '' }, content);
@@ -51,7 +58,7 @@ const who = () => {
 function tabs(sideOnly) {
   const cur = route()[0] || 'home';
   return h('div', { class: 'tabs' + (sideOnly ? ' side-only' : '') }, h('nav', { 'aria-label': t('nav') },
-    h('div', { class: 'side-brand' }, logoMark(), h('span', { dir: 'auto' }, nameOf(S.gym) || 'Refka')),
+    h('div', { class: 'side-brand' }, gymMark(), h('span', { dir: 'auto' }, nameOf(S.gym) || 'Refka')),
     ALL_TABS.filter(x => x[3]() && !x[4]).map(([path, ic, key]) =>
       h('button', { type: 'button', class: cur === path ? 'on' : '', 'data-tab': path, 'aria-current': cur === path ? 'page' : null, onclick: () => go(path) },
         icon(ic), h('span', null, t(key)),
