@@ -252,137 +252,78 @@ function lookScreen(look, logo, big) {
 const samplePrice = () => { const c = (S.gym && S.gym.currency) || 'EGP'; return c === 'EGP' ? 1000 : ['SAR', 'AED', 'QAR', 'TRY'].includes(c) ? 300 : ['KWD', 'BHD', 'OMR', 'JOD'].includes(c) ? 25 : 60; };
 const mixDark = (c, on) => (on === '#ffffff' ? `color-mix(in srgb, ${c} 50%, #000)` : `color-mix(in srgb, ${c} 70%, #fff)`);
 
+/**
+ * The gym's look. No palette to choose from: Refka reads the logo and makes ONE look for the gym (the best one for that
+ * logo, see looks()), shown at once as the members' app. The only choice is: the gym's look, or Refka's colours.
+ */
 export function brandEditor() {
   const b = brandOf(S.gym);
-  let logo = safeLogo(b.logo);
-  let info = { colors: [], muted: true, dark: false, none: true };   // what the logo says (logoColors)
-  let options = [];                                            // the ready looks for this logo
-  // the brand being edited: one of the looks, or his own colours
   const raw = (S.gym && S.gym.brand) || {};                     // what he saved (brandOf fills defaults)
-  let cur = { look: raw.look || (raw.theme === 'refka' ? 'refka' : raw.primary ? 'custom' : null), theme: themeOf(b),
-    primary: hex6u(b.primary) || '#0D6B6E', accent: hex6u(b.accent) || '#C9973A', hero: hex6u(b.hero), surface: b.surface || 'auto' };
-  let touched = false;                                          // something changed in this visit (save needed)
-  let touchedByOwner = false;                                   // he picked a look himself
-  let showCustom = cur.look === 'custom';
+  let logo = safeLogo(b.logo);
+  let best = null;                                              // the look made from the logo (null without a logo)
+  // gym: his look from the logo; refka: Refka colours. An older gym with its own saved colours keeps them until he changes something.
+  let mode = raw.look === 'refka' || raw.theme === 'refka' ? 'refka' : 'gym';
+  let saved = raw.primary ? { look: raw.look || 'custom', theme: themeOf(b), primary: hex6u(b.primary), accent: hex6u(b.accent) || '#C9973A', hero: hex6u(b.hero), surface: b.surface || 'auto' } : null;
+  let touched = false, wide = false, seq = 0, choseRefka = false;
+  const REFKA_LOOK = { look: 'refka', theme: 'refka', surface: 'auto', hero: null, primary: '#0D6B6E', accent: '#C9973A' };
 
   const logoErr = h('div', { class: 'err', role: 'alert' });
   const file = h('input', { type: 'file', accept: 'image/png,image/jpeg,image/webp', hidden: true, 'data-k': 'logo-file' });
   const drop = h('button', { type: 'button', class: 'lk-drop', 'data-act': 'logo-pick', onclick: () => file.click() });
-  const removeBtn = h('button', { type: 'button', class: 'btn link', 'data-act': 'logo-remove', onclick: async () => { logo = null; wide = false; if (await readLogo()) { keepLook(); paint(); } } }, t('logo_remove'));
-  let wide = false;
   const wideNote = h('div', { class: 'notice', id: 'logo-wide' });
-  const grid = h('div', { class: 'lk-grid', role: 'radiogroup', 'aria-label': t('lk_pick') });
-  const pickHint = h('div', { class: 'hint' });
+  const removeBtn = h('button', { type: 'button', class: 'btn link', 'data-act': 'logo-remove', onclick: async () => { logo = null; wide = false; saved = null; touched = true; await readLogo(); paint(); } }, t('logo_remove'));
+  const seg = h('div', { class: 'seg', role: 'radiogroup', 'aria-label': t('lk_which'), id: 'look-seg' });
+  const note = h('div', { class: 'hint', id: 'look-note' });
   const big = h('div', { class: 'lk-big' });
-  const customBox = h('div', { class: 'list lk-custom' });
-  const customBtn = h('button', { type: 'button', class: 'btn ghost full', 'data-act': 'lk-custom', 'aria-expanded': 'false', onclick: () => {
-    showCustom = !showCustom;
-    if (showCustom && cur.look !== 'custom') { cur = Object.assign({}, cur, { look: 'custom', theme: 'gym' }); touched = true; touchedByOwner = true; }
-    paint();
-  } });
 
-  let seq = 0;                                                  // only the latest logo read may set the looks
   async function readLogo() {
     const my = ++seq;
-    const inf = logo ? await logoColors(logo) : { colors: [], muted: true, dark: false, none: true };
+    const inf = logo ? await logoColors(logo) : null;
     if (my !== seq) return false;
-    info = inf; options = looks(info); return true;
+    best = inf ? looks(inf).find(x => x.look !== 'refka') || null : null;
+    return true;
   }
-  const pickBest = () => { const o = options[0]; cur = Object.assign({}, o); touched = true; showCustom = false; };
-  // a new or removed logo keeps the kind of look he chose (black edition stays black, own colours stay his)
-  const keepLook = () => {
-    if (cur.look === 'custom') { touched = true; return; }
-    const same = options.find(o => o.look === cur.look);
-    if (same) { cur = Object.assign({}, same); touched = true; showCustom = false; } else pickBest();
-  };
+  /** what runs now */
+  const current = () => (mode === 'refka' || !logo && !saved ? REFKA_LOOK : (!touched && saved && saved.look !== 'refka') ? saved : best || saved || REFKA_LOOK);
 
   file.addEventListener('change', async () => {
     const f = file.files[0]; file.value = ''; if (!f) return;
     const r = await run(drop, logoErr, () => shrinkLogo(f));
     if (!r.ok) return;
-    logo = r.data; wide = wideLast;
+    logo = r.data; wide = wideLast; touched = true; saved = null;
     if (!await readLogo()) return;
-    // a first logo: start from the look that suits it best; a changed logo keeps the kind of look he chose
-    if (touchedByOwner) keepLook(); else pickBest();
+    if (!choseRefka) mode = 'gym';                               // a new logo shows his own look, unless he chose Refka's colours
     paint();
   });
-
-  const sw = (list, get, set, extra) => h('div', { class: 'swatches', role: 'radiogroup' },
-    [...extra.filter(x => !list.some(([, c]) => c === x)).map(x => [t('logo') + ' ' + x, x]), ...list].map(([n, hx]) => {
-      const on = get() === hx.toUpperCase();
-      return h('button', { type: 'button', class: 'sw' + (on ? ' on' : ''), role: 'radio', 'aria-checked': String(on), 'aria-label': n, 'data-c': hx, style: { background: hx },
-        onclick: () => { set(hx.toUpperCase()); touched = true; paint(); } });
-    }));
-  const picker = (get, set, label) => {
-    const inp = h('input', { type: 'color', class: 'lk-color', value: get().toLowerCase(), 'aria-label': label });
-    inp.addEventListener('input', () => { set(inp.value.toUpperCase()); touched = true; paintSoft(); });
-    inp.addEventListener('change', () => paint());
-    return h('label', { class: 'lk-pick' }, inp, h('span', null, t('lk_any')));
-  };
-
-  function paintCustom() {
-    const logoCols = info.colors.map(x => x.toUpperCase());
-    const set = (k, v) => { cur[k] = v; cur.look = 'custom'; cur.theme = 'gym'; touchedByOwner = true; };
-    const surf = h('div', { class: 'seg', role: 'radiogroup', 'aria-label': t('lk_page') }, ['auto', 'light', 'dark'].map(v =>
-      h('button', { type: 'button', class: cur.surface === v ? 'on' : '', role: 'radio', 'aria-checked': String(cur.surface === v), 'data-surface': v,
-        onclick: () => { set('surface', v); if (v === 'dark' && !cur.hero) cur.hero = '#141414'; if (v !== 'dark' && cur.hero === '#141414') cur.hero = null; touched = true; paint(); } }, t('lk_page_' + v))));
-    fill(customBox,
-      h('div', { class: 'field' }, h('div', { class: 'label' }, t('color_primary')), h('div', { class: 'hint' }, t('color_primary_h')),
-        sw(COLORS, () => cur.primary, v => set('primary', v), logoCols), picker(() => cur.primary, v => set('primary', v), t('color_primary'))),
-      h('div', { class: 'field' }, h('div', { class: 'label' }, t('color_accent')), h('div', { class: 'hint' }, t('color_accent_h')),
-        sw(ACCENTS, () => cur.accent, v => set('accent', v), logoCols), picker(() => cur.accent, v => set('accent', v), t('color_accent'))),
-      h('div', { class: 'field' }, h('div', { class: 'label' }, t('lk_page')), h('div', { class: 'hint' }, t('lk_page_h')), surf));
-  }
-  // while he drags a colour picker only the previews change, so the picker keeps its place
-  function paintSoft() { fill(big, lookScreen(cur, logo, true)); for (const c of grid.children) c.classList.remove('on'); }
 
   function paint() {
     fill(drop, logo ? h('span', { class: 'lk-logo' }, h('img', { src: logo, alt: t('logo') })) : h('span', { class: 'lk-plus' }, '+'),
       h('span', { class: 'tx' }, h('b', null, logo ? t('logo_change') : t('logo_add')), h('small', null, t('lk_drop_h'))));
     removeBtn.hidden = !logo;
     wideNote.hidden = !(logo && wide); wideNote.textContent = t('lk_wide');
-    pickHint.textContent = t(logo ? 'lk_pick_h' : 'lk_pick_h0');
-    const selKey = cur.look === 'custom' ? null : lookKey(cur);
-    fill(grid, options.map((o, i) => {
-      const on = selKey === lookKey(o) || (cur.look === o.look && cur.look === 'refka');
-      return h('button', { type: 'button', class: 'lk-card' + (on ? ' on' : ''), role: 'radio', 'aria-checked': String(on), 'data-look': o.look,
-        onclick: () => { cur = Object.assign({}, o); touched = true; touchedByOwner = true; showCustom = false; paint(); } },
-        lookScreen(o, logo, false),
-        h('span', { class: 'lk-name' }, h('b', null, t('lk_' + o.look + (o.look === 'noir' && info.muted ? '_m' : ''))), i === 0 && logo ? h('em', null, t('lk_best')) : null),
-        h('small', null, t('lk_' + o.look + '_h')));
-    }));
+    const canGym = !!(logo || (saved && saved.look !== 'refka'));
+    if (!canGym) mode = 'refka';
+    fill(seg, ['gym', 'refka'].map(v => h('button', { type: 'button', class: mode === v ? 'on' : '', role: 'radio', 'aria-checked': String(mode === v), 'data-mode': v,
+      disabled: v === 'gym' && !canGym ? true : null, onclick: () => { mode = v; choseRefka = v === 'refka'; touched = true; paint(); } }, t('lk_mode_' + v))));
+    const cur = current();
+    note.textContent = !canGym ? t('lk_note_nologo') : mode === 'refka' ? t('lk_note_refka') : t('lk_note_' + (cur.look === 'custom' ? 'saved' : cur.look));
     fill(big, lookScreen(cur, logo, true));
-    customBox.hidden = !showCustom;
-    customBtn.setAttribute('aria-expanded', String(showCustom));
-    fill(customBtn, t(showCustom ? 'lk_custom_hide' : 'lk_custom'));
-    if (showCustom) paintCustom();
   }
 
   const el = h('div', { class: 'list', id: 'brand-editor' },
     h('div', { class: 'field' }, h('div', { class: 'label' }, t('logo'), h('span', { class: 'optl' }, ' ' + t('optional'))),
       drop, file, wideNote, removeBtn, logoErr),
-    h('div', { class: 'field' }, h('div', { class: 'label' }, t('lk_pick')), pickHint, grid),
-    customBtn, customBox,
-    h('div', { class: 'field' }, h('div', { class: 'label' }, t('prev_title')), big));
+    h('div', { class: 'field' }, h('div', { class: 'label' }, t('prev_title')), big, note),
+    h('div', { class: 'field' }, h('div', { class: 'label' }, t('lk_which')), seg));
 
-  // first paint: the looks for the saved logo; a gym that never chose starts on the best one
-  readLogo().then(okRead => {
-    if (!okRead) return;
-    if (!cur.look) pickBest(); else touched = false;
-    if (cur.look && cur.look !== 'custom' && cur.look !== 'refka' && !options.some(o => lookKey(o) === lookKey(cur))) { cur.look = 'custom'; showCustom = true; }
-    paint();
-  });
-  options = looks(info); if (!cur.look) pickBest(); paint();
+  paint();
+  readLogo().then(ok => { if (ok) paint(); });
 
   async function save() {
-    const was = brandOf(S.gym);
-    // opened and saved without a change: nothing is written (an older gym keeps its theme exactly as it runs today)
-    if (!touched && (was.logo || null) === logo && raw.primary) return;
+    if (!touched && raw.primary) return;                        // opened and saved without a change: nothing is written
+    const cur = current();
     const brand = { logo, primary: cur.primary, accent: cur.accent, theme: cur.look === 'refka' ? 'refka' : 'gym',
       surface: cur.surface || 'auto', hero: cur.hero || null, look: cur.look || 'custom' };
-    const same = (was.logo || null) === logo && hex6u(was.primary) === brand.primary && hex6u(was.accent) === brand.accent && themeOf(was) === brand.theme
-      && (was.surface || 'auto') === brand.surface && (hex6u(was.hero) || null) === brand.hero && (was.look || null) === brand.look;
-    if (same && S.gym.brand && S.gym.brand.primary) return;
     setGym(await rpc('owner_update_gym', { p_patch: { brand } }));
   }
   return { el, save, touched: () => touched };

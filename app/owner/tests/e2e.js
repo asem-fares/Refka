@@ -121,21 +121,17 @@ async function runLang(browser, lang) {
   await next();
 
   await screen('setup-2');
-  // no logo yet: Refka first, picked; a logo brings looks made from it; his own colours open on demand
-  must(await page.locator('.lk-card').count() >= 3, 'expected ready looks before a logo');
-  must(await page.getAttribute('.lk-card >> nth=0', 'data-look') === 'refka' && await page.getAttribute('.lk-card >> nth=0', 'aria-checked') === 'true', 'Refka should be first and picked without a logo');
+  // no logo yet: Refka's colours, nothing to pick; a logo makes the gym's own look at once; Refka's colours stay one tap away
+  must(await page.getAttribute('#look-seg [data-mode="refka"]', 'aria-checked') === 'true' && await page.isDisabled('#look-seg [data-mode="gym"]'), 'without a logo: Refka colours, gym colours not yet possible');
   await page.setInputFiles('main input[type="file"]', { name: 'logo.png', mimeType: 'image/png', buffer: PNG });
   await page.waitForSelector('.lk-logo img'); await check('setup-2-logo');
-  await page.click('.lk-card[data-look="noir"]');
-  must(await page.getAttribute('.lk-card[data-look="noir"]', 'aria-checked') === 'true', 'black edition not picked');
-  await page.click('[data-act="lk-custom"]'); await page.waitForSelector('.lk-custom .swatches');
-  await page.click('.lk-custom .swatches >> nth=0 >> .sw >> nth=2'); await check('setup-2-custom');
-  must(await page.locator('.lk-card.on').count() === 0, 'a ready look stays picked after choosing own colours');
-  await page.click('.lk-card[data-look="noir"]');
+  must(await page.getAttribute('#look-seg [data-mode="gym"]', 'aria-checked') === 'true', 'a logo should switch to the gym colours by itself');
+  must(await page.locator('.lk-card').count() === 0 && await page.locator('.swatches').count() === 0, 'no palette to choose from');
+  await page.click('#look-seg [data-mode="refka"]'); await page.click('#look-seg [data-mode="gym"]');
   await next(); await screen('setup-3');
   const gb = (await rpc('owner_get_gym', {})) || {};
   const br = (gb.gym || gb).brand || {};
-  must(br.look === 'noir' && br.surface === 'dark' && br.hero && br.theme === 'gym', 'black edition not saved: ' + JSON.stringify(Object.assign({}, br, { logo: !!br.logo })));
+  must(br.logo && br.theme === 'gym' && br.look && br.look !== 'refka' && br.primary, 'gym look from the logo not saved: ' + JSON.stringify(Object.assign({}, br, { logo: !!br.logo })));
 
   // hours: open every day 06:00 to midnight by default, two shifts suggested from them; women's hours on
   must(await page.locator('#gym-hours [data-block]').count() === 1 && await page.locator('#gym-shifts [data-shift]').count() === 2, 'hours and suggested shifts');
