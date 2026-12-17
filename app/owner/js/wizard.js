@@ -121,7 +121,8 @@ function review(opts) {
   let teamLine = line(6, 'team', t('wzt_t'), t('rv_no_team'), false, false);
   A.staffList().then(r => {
     const n = (Array.isArray(r) ? r : (r && r.staff) || []).length;
-    if (n) { const nl = line(6, 'team', t('wzt_t'), t('rv_team_n', { n }), true, false); teamLine.replaceWith(nl); teamLine = nl; }
+    if (n) { const key = n === 1 ? 'rv_team_1' : n === 2 && lang() === 'ar' ? 'rv_team_2' : n > 10 && lang() === 'ar' ? 'rv_team_11' : 'rv_team_n';
+    const nl = line(6, 'team', t('wzt_t'), t(key, { n }), true, false); teamLine.replaceWith(nl); teamLine = nl; }
   }).catch(() => {});
   const err = h('div', { class: 'err', role: 'alert' });
   const fix = h('div');

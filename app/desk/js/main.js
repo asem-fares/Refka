@@ -237,11 +237,30 @@ function gymMark() {
   return ok ? h('img', { src: l, alt: '', class: 'gym-logo' }) : logoMark();
 }
 
+// v1.4: during the gym's women-only hours the desk says so at the top, so a man is not let in by mistake
+const tmin = v => { const [a, b] = String(v || '').split(':').map(Number); return a * 60 + (b || 0); };
+function womenNow() {
+  const st = (D.gym && D.gym.settings) || {};
+  if (st.audience !== 'mixed' || !Array.isArray(st.women_hours) || !st.women_hours.length) return false;
+  let now;
+  try {
+    const p = new Intl.DateTimeFormat('en-US', { timeZone: D.gym.timezone || 'Africa/Cairo', weekday: 'short', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(new Date());
+    const g = k => (p.find(x => x.type === k) || {}).value;
+    now = { d: ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].indexOf(g('weekday')), m: Number(g('hour')) * 60 + Number(g('minute')) };
+  } catch (e) { return false; }
+  return st.women_hours.some(b => {
+    const s0 = tmin(b.start), e0 = tmin(b.end === '00:00' ? '24:00' : b.end), days = b.days || [];
+    return e0 > s0 ? days.includes(now.d) && now.m >= s0 && now.m < e0 : (days.includes(now.d) && now.m >= s0) || (days.includes((now.d + 6) % 7) && now.m < e0);
+  });
+}
+let topTimer = null;
 function paintTop() {
   const top = document.getElementById('top'); if (!top) return;
+  if (!topTimer) topTimer = setInterval(() => { if (document.getElementById('top')) paintTop(); }, 60000);
   fill(top,
     h('div', { class: 'brand' }, h('span', { class: 'logo' }, gymMark()), h('div', { class: 'tx' }, h('b', null, nameOf(D.gym)), h('small', null, t('desk_title')))),
     pill(),
+    womenNow() ? h('span', { class: 'women-now', id: 'women-now', role: 'status' }, t('women_now')) : null,
     h('div', { class: 'sp' }),
     h('span', { class: 'who' }, D.desk && D.desk.name ? D.desk.name : ''),
     h('button', { type: 'button', class: 'chip-btn icon-only', 'data-act': 'mute', 'aria-pressed': String(muted()), 'aria-label': muted() ? t('sound_on') : t('sound_off'), title: muted() ? t('sound_on') : t('sound_off'),

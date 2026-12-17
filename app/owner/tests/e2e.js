@@ -139,12 +139,17 @@ async function runLang(browser, lang) {
 
   // hours: open every day 06:00 to midnight by default, two shifts suggested from them; women's hours on
   must(await page.locator('#gym-hours [data-block]').count() === 1 && await page.locator('#gym-shifts [data-shift]').count() === 2, 'hours and suggested shifts');
+  // the suggested shifts follow the hours as he changes them
+  await page.selectOption('#gym-hours [data-block="0"] select[data-k="start"]', '08:00');
+  await page.selectOption('#gym-hours [data-block="0"] select[data-k="end"]', '23:00');
+  must(await page.inputValue('#gym-shifts [data-shift="0"] select[data-k="start"]') === '08:00' && await page.inputValue('#gym-shifts [data-shift="1"] select[data-k="end"]') === '23:00', 'shifts did not follow the hours');
   await page.click('#audience [data-audience="women"]'); must(await page.isHidden('[data-act="women-hours"]'), "women's hours must hide for a women-only gym");
   await page.click('#audience [data-audience="mixed"]'); await page.click('[data-act="women-hours"]');
   await page.waitForSelector('#women-hours [data-block]'); await check('setup-3-hours');
   await next(); await screen('setup-4');
   const gh = (await rpc('owner_get_gym', {})) || {};
   const sg = (gh.gym || gh).settings || {};
+  must(sg.hours[0].start === '08:00' && sg.hours[0].end === '23:00', 'hours not saved as picked: ' + JSON.stringify(sg.hours));
   must(sg.audience === 'mixed' && sg.hours.length === 1 && sg.women_hours.length === 1 && sg.shifts.length === 2 && sg.shifts[0].name && sg.shifts[0].name_ar, 'hours not saved: ' + JSON.stringify(sg));
 
   must(await page.locator('.pkg').count() === 4, 'expected 4 suggested packages');
@@ -438,6 +443,14 @@ async function runV11(browser, lang, viewport) {
   await page.click(`[data-staff="${S('hr').id}"]`); await screen('staff-edit');
   must(await page.getAttribute('[data-perm="attendance"]', 'aria-checked') === 'true' && await page.getAttribute('[data-perm="money"]', 'aria-checked') === 'false', 'editor shows wrong permissions');
   await page.click('.bar .back'); await screen('staff');
+  // the owner moves the evening shift: the people on it are offered the new times and move with it
+  await open('#/settings/hours'); await screen('settings-hours');
+  await page.selectOption('#gym-shifts [data-shift="1"] select[data-k="start"]', '16:00');
+  await page.click('[data-act="save"]'); await page.waitForSelector('#layer .sheet'); await check('hours-move-staff');
+  await page.click('#layer .sheet .btn.primary'); await toast();
+  const moved = (await rpc('staff_list', { p_gym: gym.id })).find(x => x.name === L.hr);
+  must(moved && moved.shift && moved.shift[0].start === '16:00', 'HR did not move with the evening shift: ' + JSON.stringify(moved && moved.shift));
+  await open('#/staff'); await screen('staff');
   log('staff added');
 
   // ---------- attendance: the desk marks the cleaner in 30 minutes after the shift start (late)

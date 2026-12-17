@@ -499,4 +499,13 @@ details.more>.list{padding:0 16px 16px}
 .hr-block .hd,.hr-shift .hd{display:flex;align-items:center;gap:8px;justify-content:space-between}
 .hr-shift .hd .input{flex:1;min-width:0}
 #shift-pick .chip small{color:inherit;opacity:.75;font-weight:500}
-#shift-pick .chip{display:inline-flex;align-items:baseline;gap:4px}
+#shift-pick .chip{display:inline-flex;align-items:center;gap:6px}
+#shift-pick .chips,#team-quick .chips{flex-wrap:wrap}
+/* days: seven equal buttons, a picked day is solid (easy to tell apart for older eyes) */
+.hr-blocks .days,#shift-pick .days{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}
+.hr-blocks .chip.day,#shift-pick .chip.day{min-width:0;padding:0 2px;border-radius:12px;font-size:12px;overflow:hidden;text-overflow:ellipsis}
+.chip.day.on,#shift-pick .chip.on{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+#shift-pick .chip.on small{opacity:.9}
+#team-list .navrow{width:100%;text-align:start;cursor:pointer}
+#team-quick .row-actions{display:flex;justify-content:space-between;gap:8px}
+#team-quick .btn.link.danger{color:var(--danger)}

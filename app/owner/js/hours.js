@@ -2,7 +2,8 @@
 // Hours and shifts use the same blocks as a staff shift: { days: [0-6, Sunday = 0], start: 'HH:MM', end: 'HH:MM' }
 // (an end before the start runs past midnight; '24:00' is midnight). Saved in gyms.settings (migration 0026).
 import { t, lang } from './i18n.js';
-import { h, fill, field, toggle, friendly } from './ui.js';
+import { h, fill, field, toggle, friendly, confirmSheet, toast } from './ui.js';
+import { A } from './api11.js';
 import { S, rpc, setGym } from './state.js';
 
 const DAYS = [0, 1, 2, 3, 4, 5, 6];
@@ -42,7 +43,8 @@ export const daysLine = days => {
 /** Blocks in one short line: "Every day 6:00 AM to midnight · Fri 2:00 PM to 10:00 PM". */
 export function blocksText(blocks) {
   if (!Array.isArray(blocks) || !blocks.length) return '';
-  return blocks.map(b => t('sh_line', { d: daysLine(b.days || []), a: clock(b.start), b: clock(b.end) })).join(' · ');
+  return blocks.map(b => (toMin(b.start) === 0 && (b.end === '24:00' || b.end === '00:00') ? daysLine(b.days || []) + ' ' + t('hr_24')
+    : t('sh_line', { d: daysLine(b.days || []), a: clock(b.start), b: clock(b.end) }))).join(' · ');
 }
 
 /** Editor for a list of blocks (gym hours, women's hours, a custom staff shift). Returns { el, value(), set(blocks) }. */
@@ -53,8 +55,8 @@ export function blocksEditor(initial, opts = {}) {
   function paint() {
     fill(wrap, blocks.map((b, i) => {
       const st = timeSel(b.start, { key: 'start', label: t('sh_start') }), en = timeSel(b.end, { end: true, key: 'end', label: t('sh_end') });
-      st.addEventListener('change', () => { b.start = st.value; paintNote(); });
-      en.addEventListener('change', () => { b.end = en.value; paintNote(); });
+      st.addEventListener('change', () => { b.start = st.value; paintNote(); if (opts.onChange) opts.onChange(); });
+      en.addEventListener('change', () => { b.end = en.value; paintNote(); if (opts.onChange) opts.onChange(); });
       const note = h('div', { class: 'hint', 'data-k': 'overnight' });
       const paintNote = () => { const on = b.end !== '24:00' && toMin(b.end) < toMin(b.start); note.textContent = on ? t('sh_overnight') : ''; note.hidden = !on; };
       paintNote();
@@ -97,12 +99,23 @@ export function blocksEditor(initial, opts = {}) {
 export function suggestShifts(hours) {
   const b = (hours && hours[0]) || { start: '06:00', end: '24:00' };
   const s = toMin(b.start); let e = toMin(b.end); if (e <= s) e += 1440;
-  const span = e - s;
-  if (span <= 600) return [{ name: 'Full day', name_ar: 'اليوم كله', start: b.start, end: b.end === '00:00' ? '24:00' : b.end }];
+  const span = e - s, endTxt = b.end === '00:00' ? '24:00' : b.end;
+  const at = m => fromMin(m % 1440 === 0 && m > 0 ? 1440 : m % 1440);
+  if (span >= 1380) {   // open around the clock: three shifts of eight hours
+    return [
+      { name: 'Morning', name_ar: 'صباحي', start: '06:00', end: '14:00' },
+      { name: 'Evening', name_ar: 'مسائي', start: '14:00', end: '22:00' },
+      { name: 'Night', name_ar: 'ليلي', start: '22:00', end: '06:00' },
+    ];
+  }
+  if (span <= 600) return [{ name: 'Full day', name_ar: 'اليوم كله', start: b.start, end: endTxt }];
   const mid = s + Math.round(span / 2 / 60) * 60;
+  // name each half by when it starts: a gym opening at 4 PM has an evening and a night shift, not a "morning"
+  const nm = m => { const hh = (m / 60) % 24; return hh >= 4 && hh < 12 ? ['Morning', 'صباحي'] : hh >= 12 && hh < 20 ? ['Evening', 'مسائي'] : ['Night', 'ليلي']; };
+  const [n1, a1] = nm(s), [n2, a2] = nm(mid);
   return [
-    { name: 'Morning', name_ar: 'صباحي', start: b.start, end: fromMin(mid % 1440 || 1440) },
-    { name: 'Evening', name_ar: 'مسائي', start: fromMin(mid % 1440), end: b.end === '00:00' ? '24:00' : b.end },
+    { name: n1, name_ar: a1, start: b.start, end: at(mid) },
+    { name: n2 === n1 ? n2 + ' 2' : n2, name_ar: a2 === a1 ? a2 + ' 2' : a2, start: at(mid) === '24:00' ? '00:00' : at(mid), end: endTxt },
   ];
 }
 export const shiftName = s => (lang() === 'ar' ? s.name_ar || s.name : s.name || s.name_ar) || '';
@@ -114,7 +127,13 @@ function shiftsEditor(initial) {
   function paint() {
     fill(wrap, list.map((x, i) => {
       const nm = h('input', { class: 'input', dir: 'auto', maxlength: 30, 'data-k': 'shift-name', value: shiftName(x), placeholder: t('hr_shift_ph') });
-      nm.addEventListener('input', () => { if (lang() === 'ar') { x.name_ar = nm.value; } else { x.name = nm.value; } });
+      const sugg = { name: x.name, name_ar: x.name_ar };
+      nm.addEventListener('input', () => {
+        const mine = lang() === 'ar' ? 'name_ar' : 'name', other = mine === 'name' ? 'name_ar' : 'name';
+        x[mine] = nm.value;
+        // the other language follows while it is still our suggestion (or empty), so a renamed shift reads the same in both
+        if (!x[other] || x[other] === sugg[other] || x._follow) { x[other] = nm.value; x._follow = true; }
+      });
       const st = timeSel(x.start, { key: 'start', label: t('hr_from') }), en = timeSel(x.end, { end: true, key: 'end', label: t('hr_to') });
       st.addEventListener('change', () => { x.start = st.value; });
       en.addEventListener('change', () => { x.end = en.value; });
@@ -123,7 +142,8 @@ function shiftsEditor(initial) {
         h('div', { class: 'grid2' }, field(t('hr_from'), st), field(t('hr_to'), en)));
     }), list.length < 6 ? h('button', { type: 'button', class: 'btn ghost full', 'data-act': 'shift-new', onclick: () => {
       const last = list[list.length - 1];
-      list.push({ name: '', name_ar: '', start: last ? last.end === '24:00' ? '08:00' : last.end : '08:00', end: '16:00' }); paint();
+      const st0 = last ? (last.end === '24:00' ? '00:00' : last.end) : '08:00';
+      list.push({ name: '', name_ar: '', start: st0, end: fromMin((toMin(st0) + 480) % 1440 || 1440) }); paint();
       const inputs = wrap.querySelectorAll('[data-k="shift-name"]'); if (inputs.length) inputs[inputs.length - 1].focus();
     } }, '+ ' + t('hr_shift_add')) : null);
   }
@@ -176,14 +196,21 @@ export function hoursEditor() {
 
   const el = h('div', { class: 'list', id: 'hours-editor' },
     h('div', { class: 'field' }, h('div', { class: 'label' }, t('hr_who')), seg),
-    h('div', { class: 'section-label' }, t('hr_open')), h('p', { class: 'hint' }, t('hr_open_h')), hours.el,
+    h('div', { class: 'section-label' }, t('hr_open')), h('p', { class: 'hint' }, t('hr_open_h')),
+    h('button', { type: 'button', class: 'btn ghost sm', 'data-act': 'open-24', onclick: () => {
+      hours.set([{ days: weekOrder(), start: '00:00', end: '24:00' }]);
+      if (!shiftsTouched) shifts.set(suggestShifts(hours.raw()));
+    } }, t('hr_24')),
+    hours.el,
     womenRow, womenBox,
     h('div', { class: 'section-label' }, t('hr_shifts')), h('p', { class: 'hint' }, t(firstTime ? 'hr_shifts_h0' : 'hr_shifts_h')), shifts.el);
 
   async function save() {
     const settings = { audience, hours: hours.value(), women_hours: audience === 'mixed' && womenOn ? women.value() : [], shifts: shifts.value() };
     if (!settings.hours.length) throw friendly(t('e_hours'));
+    const before = Array.isArray(st.shifts) ? st.shifts : [];
     setGym(await rpc('owner_update_gym', { p_patch: { settings } }));
+    await moveStaff(before, settings.shifts);
   }
   return { el, save };
 }
@@ -229,6 +256,15 @@ export function shiftPicker(initial) {
     if (!gs.length) return;
     custom = !custom;
     if (custom && picked.length) adv.set(picked.map(i => ({ days: days.slice(), start: gs[i].start, end: gs[i].end })));
+    if (!custom && !picked.length) {
+      // back to the gym's shifts: start from the one nearest to the custom hours, and keep the custom days
+      const cur = adv.raw().filter(b => b.days.length);
+      if (cur.length) {
+        const st0 = toMin(cur[0].start);
+        let best = 0; gs.forEach((x, i) => { if (Math.abs(toMin(x.start) - st0) < Math.abs(toMin(gs[best].start) - st0)) best = i; });
+        picked = [best]; days = DAYS.filter(d => cur.some(b => b.days.includes(d)));
+      }
+    }
     paint();
   });
   paint();
@@ -236,9 +272,42 @@ export function shiftPicker(initial) {
     el: box,
     value() {
       if (custom) return adv.value();
-      if (!picked.length) return [];
+      // a person who had a shift never loses it by accident: no shift picked is refused, not saved as "no shift"
+      if (!picked.length) { if (init.length) throw friendly(t('e_pick_shift')); return []; }
       if (!days.length) throw friendly(t('e_sh_days'));
       return picked.slice().sort((a, b) => toMin(gs[a].start) - toMin(gs[b].start)).map(i => ({ days: DAYS.filter(d => days.includes(d)), start: gs[i].start, end: norm(gs[i].end) }));
     },
   };
+}
+
+/**
+ * A gym shift that changed its times takes its people along: staff on the old Morning (matched by its old times) are
+ * offered the new Morning in one tap, instead of silently keeping the old hours as "custom".
+ */
+async function moveStaff(before, after) {
+  const n = v => (v === '00:00' ? '24:00' : String(v || '').slice(0, 5));
+  const changed = before.map((o, i) => ({ o, x: after[i] })).filter(c => c.x && (n(c.o.start) !== n(c.x.start) || n(c.o.end) !== n(c.x.end)));
+  if (!changed.length) return;
+  let list;
+  try { const r = await A.staffList(); list = Array.isArray(r) ? r : (r && r.staff) || []; } catch (e) { return; }
+  const moves = [];
+  for (const s of list) {
+    const bl = Array.isArray(s.shift) ? s.shift : [];
+    let hit = false;
+    const nb = bl.map(b => {
+      const c = changed.find(c => n(c.o.start) === n(b.start) && n(c.o.end) === n(b.end));
+      if (!c) return b;
+      hit = true; return { days: b.days, start: c.x.start, end: n(c.x.end) };
+    });
+    if (hit) moves.push({ s, nb });
+  }
+  if (!moves.length) return;
+  const names = changed.map(c => shiftName(c.x)).join('، ');
+  if (!await confirmSheet(t('hr_move_q', { n: moves.length, s: names }), t('hr_move_h'), t('hr_move_go'))) return;
+  for (const { s, nb } of moves) {
+    const p = { id: s.id, name: s.name, phone: s.phone || null, role_key: s.role_key, role_label: s.role_label, role_label_ar: s.role_label_ar,
+      perms: s.perms || {}, shift: nb, show_to_members: s.show_to_members !== false, gender: s.gender || null, needs_login: s.needs_login !== false, active: s.active !== false };
+    try { await A.staffUpsert(p); } catch (e) { /* the rest still move; this one keeps its old hours */ }
+  }
+  toast(t('hr_moved', { n: moves.length }));
 }

@@ -11149,7 +11149,7 @@ begin
     for k, v in select * from jsonb_each(p_patch -> 'brand') loop
       if k in ('primary', 'accent') then
         if jsonb_typeof(v) = 'null' then v_brand := v_brand - k;
-        elsif jsonb_typeof(v) = 'string' and (v #>> '{}') ~ '^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$' then
+        elsif jsonb_typeof(v) = 'string' and (v #>> '{}') ~ '^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$' then   -- v1.4: no 8-digit (the apps ignore alpha)
           v_brand := v_brand || jsonb_build_object(k, v #>> '{}');
         else raise exception 'bad_input';
         end if;
@@ -11270,6 +11270,21 @@ begin
   if g.status = 'live' then perform rf_check_live(g.id); end if;
   perform rf_audit(g.id, 'gym_update', g.slug, p_patch - 'brand');
   return rf_gym_json(g);
+end $$;
+
+-- the member app shows the gym's hours and women-only hours (0016 gym_public plus info)
+create or replace function public.gym_public(p_slug text) returns jsonb
+language plpgsql stable security definer set search_path = public, extensions, pg_temp as $$
+declare g gyms;
+begin
+  if p_slug is null or char_length(p_slug) > 64 then return null; end if;
+  select * into g from gyms where slug = lower(btrim(p_slug)) and status = 'live';
+  if not found then return null; end if;
+  return jsonb_build_object('id', g.id, 'slug', g.slug, 'name', g.name, 'name_ar', g.name_ar, 'brand', g.brand,
+    'status', g.status, 'packages', rf_packages_public(g.id),
+    -- v1.4: what members may know about the gym's day (never the staff shifts)
+    'info', jsonb_strip_nulls(jsonb_build_object('audience', g.settings -> 'audience', 'hours', g.settings -> 'hours', 'women_hours', g.settings -> 'women_hours')))
+    || rf_gym_region(g);
 end $$;
 
 commit;

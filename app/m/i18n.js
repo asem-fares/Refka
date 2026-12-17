@@ -2,6 +2,9 @@
 import { money as fmtMoney } from '../lib/region.js';
 export const T = {
   en: {
+    hoursH: 'Opening hours', womenH: 'Women-only hours', allWomen: 'This gym is for women only.', allMen: 'This gym is for men only.',
+    hEvery: 'Every day', h24: 'Open 24 hours', hAm: 'AM', hPm: 'PM', hMid: 'Midnight', hNoon: 'Noon', hLine: '{d}: {a} to {b}', hSep: ', ',
+    wd0: 'Sun', wd1: 'Mon', wd2: 'Tue', wd3: 'Wed', wd4: 'Thu', wd5: 'Fri', wd6: 'Sat', hOpenNow: 'Open now', hClosedNow: 'Closed now', hWomenNow: 'Women-only hours now',
     payBank: 'Bank transfer', payBankL: 'Transfer details', bankTo: 'Send {a} by bank transfer to', refHB: 'From the transfer or wallet receipt, so the desk can match it.',
     back: 'Back', retry: 'Try again', loading: 'Loading…', cancel: 'Cancel', save: 'Save', close: 'Close', copy: 'Copy', copied: 'Copied', copyFail: 'Could not copy. Press and hold the text to copy it.',
     next: 'Next', you: 'You', langName: 'English', otherLang: 'العربية', powered: 'Powered by Refka',
@@ -174,6 +177,9 @@ export const T = {
     nfRenewedNote: 'A receipt when you renew always comes, so you know it went through.',
   },
   ar: {
+    hoursH: 'مواعيد الجيم', womenH: 'مواعيد الستات بس', allWomen: 'الجيم ده للستات بس.', allMen: 'الجيم ده للرجالة بس.',
+    hEvery: 'كل يوم', h24: 'مفتوح 24 ساعة', hAm: 'ص', hPm: 'م', hMid: '12 بالليل', hNoon: '12 الضهر', hLine: '{d}: من {a} لـ {b}', hSep: '، ',
+    wd0: 'الحد', wd1: 'الاتنين', wd2: 'التلات', wd3: 'الأربع', wd4: 'الخميس', wd5: 'الجمعة', wd6: 'السبت', hOpenNow: 'فاتح دلوقتي', hClosedNow: 'مقفول دلوقتي', hWomenNow: 'دلوقتي مواعيد الستات',
     payBank: 'تحويل بنكي', payBankL: 'بيانات التحويل', bankTo: 'حوّل {a} تحويل بنكي على', refHB: 'من إيصال التحويل أو المحفظة، عشان الديسك يطابقه.',
     back: 'رجوع', retry: 'جرّب تاني', loading: 'بنحمّل…', cancel: 'إلغاء', save: 'احفظ', close: 'اقفل', copy: 'انسخ', copied: 'اتنسخ', copyFail: 'معرفناش ننسخ. دوس على الكلام كتير عشان تنسخه.',
     next: 'التالي', you: 'إنت', langName: 'العربية', otherLang: 'English', powered: 'بيشتغل بـ Refka',

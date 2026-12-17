@@ -441,3 +441,4 @@ textarea.input{min-height:90px;resize:vertical}
   .sheet .box{padding:16px 20px;gap:10px;max-height:calc(100vh - 16px)}
   .sheet-cols .list{gap:10px}
 }
+.women-now{background:#7a2a5a;color:#fff;border-radius:999px;padding:6px 12px;font-weight:700;font-size:13px;white-space:nowrap}

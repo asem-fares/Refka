@@ -212,7 +212,7 @@ function editor(s) {
         h('div', { class: 'section-label' }, t('sf_who')), fName, fPhone,
         h('div', { class: 'section-label' }, t('sh_t')), shift.el),
       // the rest has good defaults from the role: open it only to change them
-      h('details', { class: 'more', id: 'staff-more', open: s ? true : null },
+      h('details', { class: 'more', id: 'staff-more' },
         h('summary', null, h('b', null, t('sf_more')), h('small', null, t('sf_more_h'))),
         h('div', { class: 'list' },
           h('div', { class: 'grid2' }, fEn, fAr), h('p', { class: 'hint' }, t('sf_role_h')),

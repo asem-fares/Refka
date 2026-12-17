@@ -110,7 +110,10 @@ export function looks(info) {
       // the logo's colour as it is when it reads as a colour on a light page (a soft pink stays soft, with dark text);
       // only a colour too pale or too dark to hold a button is tuned
       primary: contrast(c1, '#f7f7f5') >= 1.45 && hsl(c1).l >= 0.18 ? c1 : tune(c1, 0.3, 0.45, 0.45),
-      accent: c2 ? tune(c2, 0.42, 0.6, 0.45) : warm ? '#1F4E79' : REFKA.accent };
+      accent: c2 ? tune(c2, 0.42, 0.6, 0.45)
+        // one colour only: a soft or bright colour (dark text on it) gets a deep shade of itself, never a foreign gold
+        : contrast(c1, '#111111') > contrast(c1, '#ffffff') ? tune(c1, 0.26, 0.36, 0.5)
+        : warm ? '#1F4E79' : REFKA.accent };
     const noir = { look: 'noir', theme: 'gym', surface: 'dark', hero: '#141414',
       primary: tune(c1, 0.5, 0.64, 0.5),
       accent: c2 ? tune(c2, 0.58, 0.72, 0.45) : tune(c1, 0.68, 0.78, 0.45) };

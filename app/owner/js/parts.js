@@ -178,12 +178,14 @@ export function shrinkLogo(file) {
     const url = URL.createObjectURL(file), img = new Image();
     img.onload = () => {
       URL.revokeObjectURL(url);
+      if ((img.naturalWidth || 0) * (img.naturalHeight || 0) > 40e6) return rej(friendly(t('e_logo_big')));
       try { res(cleanLogo(img)); } catch (e) { rej(friendly(t('e_logo_type'))); }
     };
     img.onerror = () => { URL.revokeObjectURL(url); rej(friendly(t('e_logo_type'))); };
     img.src = url;
   });
 }
+export let wideLast = false;   // the last logo was a wide word mark
 function cleanLogo(img) {
   // read the picture at a working size
   const W0 = img.naturalWidth || img.width, H0 = img.naturalHeight || img.height;
@@ -218,6 +220,8 @@ function cleanLogo(img) {
   o2.drawImage(cv, x0, y0, bw, bh, (side - bw * sc) / 2, (side - bh * sc) / 2, bw * sc, bh * sc);
   let data = out.toDataURL('image/jpeg', 0.9);
   if (data.length > 60000) data = out.toDataURL('image/jpeg', 0.78);
+  // a wide word mark becomes small in a square: say so, a square version (the symbol) reads better in the app
+  wideLast = Math.max(bw, bh) / Math.max(1, Math.min(bw, bh)) > 2.4 && bw > bh;
   return data;
 }
 
@@ -238,12 +242,14 @@ function lookScreen(look, logo, big) {
       h('b', { class: 'lk-nm' }, gname),
       big ? h('small', { style: { opacity: .8 } }, t('lk_prev_sub')) : null),
     h('div', { class: 'lk-row', style: { background: card, color: fg } },
-      h('span', null, p ? nameOf(p) : t('prev_price')), h('b', { style: { color: pal.accent } }, p ? money(p.price) : '')),
+      h('span', null, p ? nameOf(p) : t('lk_sample')), h('b', { style: { color: pal.accent } }, money(p ? p.price : samplePrice()))),
     h('div', { class: 'lk-btn', style: { background: pal.primary, color: pal.onPrimary } }, t('prev_btn')),
     big ? h('div', { class: 'lk-chips' },
       h('span', { class: 'on', style: { background: pal.primary, color: pal.onPrimary } }, t('lk_chip1')),
       h('span', { style: { color: mut, borderColor: pal.dark ? '#2A2B2E' : '#E2E2DE' } }, t('lk_chip2'))) : null);
 }
+// a believable price for the preview before he has packages, so he sees the accent colour on a price
+const samplePrice = () => { const c = (S.gym && S.gym.currency) || 'EGP'; return c === 'EGP' ? 1000 : ['SAR', 'AED', 'QAR', 'TRY'].includes(c) ? 300 : ['KWD', 'BHD', 'OMR', 'JOD'].includes(c) ? 25 : 60; };
 const mixDark = (c, on) => (on === '#ffffff' ? `color-mix(in srgb, ${c} 50%, #000)` : `color-mix(in srgb, ${c} 70%, #fff)`);
 
 export function brandEditor() {
@@ -255,36 +261,49 @@ export function brandEditor() {
   const raw = (S.gym && S.gym.brand) || {};                     // what he saved (brandOf fills defaults)
   let cur = { look: raw.look || (raw.theme === 'refka' ? 'refka' : raw.primary ? 'custom' : null), theme: themeOf(b),
     primary: hex6u(b.primary) || '#0D6B6E', accent: hex6u(b.accent) || '#C9973A', hero: hex6u(b.hero), surface: b.surface || 'auto' };
-  let touched = false;                                          // he picked something in this visit
+  let touched = false;                                          // something changed in this visit (save needed)
+  let touchedByOwner = false;                                   // he picked a look himself
   let showCustom = cur.look === 'custom';
 
   const logoErr = h('div', { class: 'err', role: 'alert' });
   const file = h('input', { type: 'file', accept: 'image/png,image/jpeg,image/webp', hidden: true, 'data-k': 'logo-file' });
   const drop = h('button', { type: 'button', class: 'lk-drop', 'data-act': 'logo-pick', onclick: () => file.click() });
-  const removeBtn = h('button', { type: 'button', class: 'btn link', 'data-act': 'logo-remove', onclick: async () => { logo = null; await readLogo(); pickBest(); paint(); } }, t('logo_remove'));
+  const removeBtn = h('button', { type: 'button', class: 'btn link', 'data-act': 'logo-remove', onclick: async () => { logo = null; wide = false; if (await readLogo()) { keepLook(); paint(); } } }, t('logo_remove'));
+  let wide = false;
+  const wideNote = h('div', { class: 'notice', id: 'logo-wide' });
   const grid = h('div', { class: 'lk-grid', role: 'radiogroup', 'aria-label': t('lk_pick') });
   const pickHint = h('div', { class: 'hint' });
   const big = h('div', { class: 'lk-big' });
   const customBox = h('div', { class: 'list lk-custom' });
   const customBtn = h('button', { type: 'button', class: 'btn ghost full', 'data-act': 'lk-custom', 'aria-expanded': 'false', onclick: () => {
     showCustom = !showCustom;
-    if (showCustom && cur.look !== 'custom') { cur = Object.assign({}, cur, { look: 'custom', theme: 'gym' }); touched = true; }
+    if (showCustom && cur.look !== 'custom') { cur = Object.assign({}, cur, { look: 'custom', theme: 'gym' }); touched = true; touchedByOwner = true; }
     paint();
   } });
 
+  let seq = 0;                                                  // only the latest logo read may set the looks
   async function readLogo() {
-    info = logo ? await logoColors(logo) : { colors: [], muted: true, dark: false, none: true };
-    options = looks(info);
+    const my = ++seq;
+    const inf = logo ? await logoColors(logo) : { colors: [], muted: true, dark: false, none: true };
+    if (my !== seq) return false;
+    info = inf; options = looks(info); return true;
   }
   const pickBest = () => { const o = options[0]; cur = Object.assign({}, o); touched = true; showCustom = false; };
+  // a new or removed logo keeps the kind of look he chose (black edition stays black, own colours stay his)
+  const keepLook = () => {
+    if (cur.look === 'custom') { touched = true; return; }
+    const same = options.find(o => o.look === cur.look);
+    if (same) { cur = Object.assign({}, same); touched = true; showCustom = false; } else pickBest();
+  };
 
   file.addEventListener('change', async () => {
     const f = file.files[0]; file.value = ''; if (!f) return;
     const r = await run(drop, logoErr, () => shrinkLogo(f));
     if (!r.ok) return;
-    logo = r.data;
-    await readLogo();
-    pickBest();                                                 // a new logo: start from the look that suits it best
+    logo = r.data; wide = wideLast;
+    if (!await readLogo()) return;
+    // a first logo: start from the look that suits it best; a changed logo keeps the kind of look he chose
+    if (touchedByOwner) keepLook(); else pickBest();
     paint();
   });
 
@@ -303,7 +322,7 @@ export function brandEditor() {
 
   function paintCustom() {
     const logoCols = info.colors.map(x => x.toUpperCase());
-    const set = (k, v) => { cur[k] = v; cur.look = 'custom'; cur.theme = 'gym'; };
+    const set = (k, v) => { cur[k] = v; cur.look = 'custom'; cur.theme = 'gym'; touchedByOwner = true; };
     const surf = h('div', { class: 'seg', role: 'radiogroup', 'aria-label': t('lk_page') }, ['auto', 'light', 'dark'].map(v =>
       h('button', { type: 'button', class: cur.surface === v ? 'on' : '', role: 'radio', 'aria-checked': String(cur.surface === v), 'data-surface': v,
         onclick: () => { set('surface', v); if (v === 'dark' && !cur.hero) cur.hero = '#141414'; if (v !== 'dark' && cur.hero === '#141414') cur.hero = null; touched = true; paint(); } }, t('lk_page_' + v))));
@@ -321,12 +340,13 @@ export function brandEditor() {
     fill(drop, logo ? h('span', { class: 'lk-logo' }, h('img', { src: logo, alt: t('logo') })) : h('span', { class: 'lk-plus' }, '+'),
       h('span', { class: 'tx' }, h('b', null, logo ? t('logo_change') : t('logo_add')), h('small', null, t('lk_drop_h'))));
     removeBtn.hidden = !logo;
+    wideNote.hidden = !(logo && wide); wideNote.textContent = t('lk_wide');
     pickHint.textContent = t(logo ? 'lk_pick_h' : 'lk_pick_h0');
     const selKey = cur.look === 'custom' ? null : lookKey(cur);
     fill(grid, options.map((o, i) => {
       const on = selKey === lookKey(o) || (cur.look === o.look && cur.look === 'refka');
       return h('button', { type: 'button', class: 'lk-card' + (on ? ' on' : ''), role: 'radio', 'aria-checked': String(on), 'data-look': o.look,
-        onclick: () => { cur = Object.assign({}, o); touched = true; showCustom = false; paint(); } },
+        onclick: () => { cur = Object.assign({}, o); touched = true; touchedByOwner = true; showCustom = false; paint(); } },
         lookScreen(o, logo, false),
         h('span', { class: 'lk-name' }, h('b', null, t('lk_' + o.look + (o.look === 'noir' && info.muted ? '_m' : ''))), i === 0 && logo ? h('em', null, t('lk_best')) : null),
         h('small', null, t('lk_' + o.look + '_h')));
@@ -340,13 +360,14 @@ export function brandEditor() {
 
   const el = h('div', { class: 'list', id: 'brand-editor' },
     h('div', { class: 'field' }, h('div', { class: 'label' }, t('logo'), h('span', { class: 'optl' }, ' ' + t('optional'))),
-      drop, file, removeBtn, logoErr),
+      drop, file, wideNote, removeBtn, logoErr),
     h('div', { class: 'field' }, h('div', { class: 'label' }, t('lk_pick')), pickHint, grid),
     customBtn, customBox,
     h('div', { class: 'field' }, h('div', { class: 'label' }, t('prev_title')), big));
 
   // first paint: the looks for the saved logo; a gym that never chose starts on the best one
-  readLogo().then(() => {
+  readLogo().then(okRead => {
+    if (!okRead) return;
     if (!cur.look) pickBest(); else touched = false;
     if (cur.look && cur.look !== 'custom' && cur.look !== 'refka' && !options.some(o => lookKey(o) === lookKey(cur))) { cur.look = 'custom'; showCustom = true; }
     paint();
@@ -355,6 +376,8 @@ export function brandEditor() {
 
   async function save() {
     const was = brandOf(S.gym);
+    // opened and saved without a change: nothing is written (an older gym keeps its theme exactly as it runs today)
+    if (!touched && (was.logo || null) === logo && raw.primary) return;
     const brand = { logo, primary: cur.primary, accent: cur.accent, theme: cur.look === 'refka' ? 'refka' : 'gym',
       surface: cur.surface || 'auto', hero: cur.hero || null, look: cur.look || 'custom' };
     const same = (was.logo || null) === logo && hex6u(was.primary) === brand.primary && hex6u(was.accent) === brand.accent && themeOf(was) === brand.theme

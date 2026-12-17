@@ -38,7 +38,7 @@ const T = {
     e_ref: 'Write the transfer reference (at least 4 characters).', e_name: 'Write the full name.', e_gender: 'Choose man or woman.',
     e_year: 'Write the year like 1998.', e_date: 'Pick a date.', e_note_other: 'Write what it was for.',
 
-    desk_title: 'Reception desk', desk_sub: 'Check-in, renewals and cash. Keeps working when the internet drops.',
+    women_now: 'Women-only hours now', desk_title: 'Reception desk', desk_sub: 'Check-in, renewals and cash. Keeps working when the internet drops.',
     si_pin2: 'Write the PIN again', e_pin2: 'The two PINs are not the same.', si_new_h: 'First time at this desk?', si_new_p: 'If the owner added your number as staff, make your 6 digit PIN now. If you already have one, check the number and PIN.', si_new_btn: 'Make my PIN', si_new_up: 'Choose a 6 digit PIN you will remember, write it twice, then press Make my PIN.',
     si_staff: 'Staff (phone + PIN)', si_owner: 'Owner (email)', si_phone: 'Phone number', si_pin: 'PIN (6 digits)', si_email: 'Email', si_pw: 'Password',
     si_btn: 'Sign in', si_offline: 'Signing in needs internet. Connect once, then the desk keeps working offline.',
@@ -226,7 +226,7 @@ const T = {
     e_ref: 'اكتب رقم التحويل (٤ حروف أو أرقام على الأقل).', e_name: 'اكتب الاسم بالكامل.', e_gender: 'اختار راجل ولا ست.',
     e_year: 'اكتب السنة زي 1998.', e_date: 'اختار تاريخ.', e_note_other: 'اكتب كانت لإيه.',
 
-    desk_title: 'الاستقبال', desk_sub: 'الدخول والتجديد والكاش. بيفضل شغال لو النت فصل.',
+    women_now: 'دلوقتي مواعيد الستات', desk_title: 'الاستقبال', desk_sub: 'الدخول والتجديد والكاش. بيفضل شغال لو النت فصل.',
     si_pin2: 'اكتب الرقم السري تاني', e_pin2: 'الرقمين السريين مش زي بعض.', si_new_h: 'أول مرة تدخل الاستقبال؟', si_new_p: 'لو صاحب الجيم ضاف رقمك كموظف، اعمل رقمك السري (٦ أرقام) دلوقتي. لو عندك رقم سري، راجع الرقم والرقم السري.', si_new_btn: 'اعمل رقمي السري', si_new_up: 'اختار رقم سري من ٦ أرقام تفتكره، اكتبه مرتين، ودوس اعمل رقمي السري.',
     si_staff: 'موظف (موبايل ورقم سري)', si_owner: 'صاحب الجيم (إيميل)', si_phone: 'رقم الموبايل', si_pin: 'الرقم السري (٦ أرقام)', si_email: 'الإيميل', si_pw: 'الباسورد',
     si_btn: 'دخول', si_offline: 'الدخول محتاج نت. ادخل مرة والنت شغال، وبعدها الاستقبال يشتغل من غير نت.',

@@ -34,6 +34,8 @@ screens.gym = () => ({
     function paint() {
       const pkgs = pkgsFor(S.gym.packages || []), pay = S.gym.pay || {};
       const kids = [h('section', { class: 'card g center', id: 'gymcard' }, gymLogo(S.gym, 'big'), h('h2', { class: 'big' }, gymName()))];
+      const hrs = hoursCard(S.gym);
+      if (hrs) kids.push(h('div', { class: 'h2' }, t('hoursH')), hrs);
       kids.push(h('div', { class: 'h2' }, t('teamH')), team);
       kids.push(h('div', { class: 'h2' }, t('pkgs')));
       if (pkgs.length) pkgs.forEach(p => kids.push(pkgCard(p, false, null))); else kids.push(gate(t('noPkgs', { g: gymName() }), 'info'));
@@ -55,3 +57,54 @@ screens.gym = () => ({
     if (S.home || !isMember()) paint(); else load(box, fetchHome, paint);
   },
 });
+
+// ---------- v1.4: the gym's opening hours and women-only hours (set by the owner, shown as he set them)
+const tmin = v => { const [a, b] = String(v || '').split(':').map(Number); return a * 60 + (b || 0); };
+function clockOf(v) {
+  const m = tmin(v);
+  if (m === 0 || m === 1440) return t('hMid');
+  if (m === 720) return t('hNoon');
+  const hh = Math.floor(m / 60), h12 = ((hh + 11) % 12) + 1;
+  return h12 + ':' + String(m % 60).padStart(2, '0') + ' ' + (hh < 12 ? t('hAm') : t('hPm'));
+}
+function daysOf(days, start) {
+  if (days.length === 7) return t('hEvery');
+  const s = Number.isInteger(start) ? start : 6;
+  return [0, 1, 2, 3, 4, 5, 6].map(i => (s + i) % 7).filter(d => days.includes(d)).map(d => t('wd' + d)).join(t('hSep'));
+}
+const lineOf = (b, ws) => (tmin(b.start) === 0 && (b.end === '24:00' || b.end === '00:00')
+  ? daysOf(b.days || [], ws) + ': ' + t('h24') : t('hLine', { d: daysOf(b.days || [], ws), a: clockOf(b.start), b: clockOf(b.end) }));
+/** "now" in the gym's time zone: weekday 0-6 and minutes since midnight. */
+function gymNow(tz) {
+  try {
+    const p = new Intl.DateTimeFormat('en-US', { timeZone: tz || 'Africa/Cairo', weekday: 'short', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(new Date());
+    const g = k => (p.find(x => x.type === k) || {}).value;
+    return { d: ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].indexOf(g('weekday')), m: Number(g('hour')) * 60 + Number(g('minute')) };
+  } catch (e) { return null; }
+}
+function inBlocks(blocks, now) {
+  if (!now) return false;
+  return (blocks || []).some(b => {
+    const s = tmin(b.start); let e = tmin(b.end === '00:00' ? '24:00' : b.end);
+    if (e > s) return (b.days || []).includes(now.d) && now.m >= s && now.m < e;
+    // past midnight: the evening of a listed day, or the early hours after it
+    return ((b.days || []).includes(now.d) && now.m >= s) || ((b.days || []).includes((now.d + 6) % 7) && now.m < e);
+  });
+}
+function hoursCard(gym) {
+  const info = (gym && gym.info) || {};
+  const hours = Array.isArray(info.hours) ? info.hours : [], women = Array.isArray(info.women_hours) ? info.women_hours : [];
+  if (!hours.length && !women.length && !info.audience) return null;
+  const ws = Number.isInteger(Number(gym.week_start)) ? Number(gym.week_start) : 6, now = gymNow(gym.timezone);
+  const open = hours.length ? inBlocks(hours, now) : null, wNow = info.audience === 'mixed' && inBlocks(women, now);
+  const rows = [];
+  if (open !== null) rows.push(h('div', { class: 'row' }, tag(wNow ? t('hWomenNow') : open ? t('hOpenNow') : t('hClosedNow'), open ? 'g' : '')));
+  if (info.audience === 'women') rows.push(h('p', null, t('allWomen')));
+  if (info.audience === 'men') rows.push(h('p', null, t('allMen')));
+  hours.forEach(b => rows.push(h('p', { class: 'hline' }, lineOf(b, ws))));
+  if (info.audience === 'mixed' && women.length) {
+    rows.push(h('div', { class: 'lbl' }, t('womenH')));
+    women.forEach(b => rows.push(h('p', { class: 'hline' }, lineOf(b, ws))));
+  }
+  return h('section', { class: 'card', id: 'gymhours' }, rows);
+}
