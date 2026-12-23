@@ -28,7 +28,7 @@ document.addEventListener('keydown', function(e) {
 
 // CANVAS ANIMATION: "companions". Every dot has one partner. Partners drift toward each other,
 // a teal-to-gold thread appears as they get close, they glow when they meet, then part and meet again.
-// It is the product in one picture: nobody trains alone. Pairs only, never every-dot-to-every-dot.
+// Pairs only, never every-dot-to-every-dot.
 var canvas = document.getElementById('canvas');
 var ctx = canvas.getContext('2d');
 var nodes = [];
@@ -145,10 +145,11 @@ var _lang = 'en';
 // USD base prices per zone. Zone = gym country (IMF Advanced list
 // + GCC per v3.0). Display currency = visitor's country.
 // ═══════════════════════════════════════════════════════════════
-var PRICING = {
-  A: { starter:{m:49,  a:39,  y:468,  ai:150},  growth:{m:99, a:79, y:948, ai:500}, pro:{m:249, a:199, y:2388, ai:1500} },
-  B: { starter:{m:25,  a:20,  y:240,  ai:150},  growth:{m:55, a:44, y:528, ai:300}, pro:{m:119, a:95,  y:1140, ai:800}  }
-};
+// One price per ACTIVE member, falling as the gym grows. `u` is the base unit of a zone or currency:
+// members 1-300 cost 3u each, 301-1,000 cost 2u, 1,001-1,500 cost 1u. `min` is the lowest monthly price.
+// Above MAX_STD active members the price is agreed with the owner (Enterprise).
+var BANDS = [[300, 3], [1000, 2], [1500, 1]], MAX_STD = 1500;
+var RATES = { A: { u: 0.05, min: 20, fee: 40 }, B: { u: 0.03, min: 12, fee: 15 } };   // USD; fee = what a member pays the gym (starting value of the calculator only)
 var ZONE_A = ('US CA GB DE FR AE SA QA KW BH OM JP KR SG AU NZ HK IL CH NL BE AT DK SE NO FI IE ES IT PT PL CZ ' +
               'SI EE SK HU LV LT HR MT CY IS LU GR TW MO SM AD PR').split(' ');
 var EURO = 'DE FR NL BE AT FI IE ES IT PT SI EE SK LV LT HR MT CY LU GR BG SM AD MC ME XK'.split(' ');   // Bulgaria: euro since 1 Jan 2026
@@ -175,20 +176,19 @@ if (window.REFKA_FX) { for (var k in window.REFKA_FX) FX[k] = window.REFKA_FX[k]
 
 // FIXED LOCAL PRICES (zone:currency). A gym billed in one of these currencies always sees and
 // pays these exact amounts: they never move with the exchange rate. Review them every quarter.
-// m = monthly price, a = per month on yearly billing, y = the yearly charge (a x 12).
 // Every other country is billed in US dollars; its local amount is shown as an estimate.
 var FIXED = {
-  'B:EGP': { starter:{m:799, a:649, y:7788},  growth:{m:1499, a:1249, y:14988}, pro:{m:3299, a:2749, y:32988} },
-  'A:SAR': { starter:{m:179, a:145, y:1740},  growth:{m:369,  a:295,  y:3540},  pro:{m:929,  a:745,  y:8940} },
-  'A:AED': { starter:{m:179, a:145, y:1740},  growth:{m:359,  a:289,  y:3468},  pro:{m:899,  a:729,  y:8748} },
-  'A:EUR': { starter:{m:45,  a:36,  y:432},   growth:{m:89,   a:71,   y:852},   pro:{m:219,  a:175,  y:2100} }
+  'B:EGP': { u: 1,    min: 399, fee: 500 },
+  'A:SAR': { u: 0.2,  min: 79,  fee: 200 },
+  'A:AED': { u: 0.2,  min: 79,  fee: 200 },
+  'A:EUR': { u: 0.05, min: 19,  fee: 35 }
 };
 function fixedList() { return FIXED[_zone + ':' + _cur] || null; }
 
 // Country detection and the time-zone table live in boot.js (they run before the page is drawn).
 var TZ = RFK.TZ;
 
-var _billing = 'm', _country = 'US', _zone = 'A', _cur = 'USD';
+var _country = 'US', _zone = 'A', _cur = 'USD';
 
 function zoneOf(cc) { return ZONE_A.indexOf(cc) > -1 ? 'A' : 'B'; }
 function curOf(cc) { var c = CUR[cc] || 'USD'; return FX[c] ? c : 'USD'; }
@@ -273,22 +273,34 @@ function fmtNum(v) {
   try { return new Intl.NumberFormat(numLocale()).format(v); } catch(e) { return String(v); }
 }
 
+// The rate card in the visitor's currency. Converted rates are rounded once, here, so the lines always add up to the total.
+function rateCard() {
+  var F = fixedList(); if (F) return F;
+  var R = RATES[_zone]; if (_cur === 'USD') return R;
+  var u = R.u * FX[_cur];
+  return { u: Number(u >= 0.025 && u < 0.1 ? u.toFixed(2) : u.toPrecision(2)), min: nice(R.min * FX[_cur]), fee: nice(R.fee * FX[_cur]) };
+}
+// The price of a gym with n active members. The only place where a price is worked out.
+function quote(n) {
+  var R = rateCard(), prev = 0, sum = 0;
+  var lines = BANDS.map(function (b) {
+    var c = Math.max(0, Math.min(n, b[0]) - prev), l = { from: prev + 1, to: b[0], count: c, rate: R.u * b[1], amount: c * R.u * b[1] };
+    prev = b[0]; sum += l.amount; return l;
+  });
+  return { n: n, lines: lines, sum: sum, min: R.min, total: Math.max(R.min, Math.round(sum * 100) / 100), floor: sum < R.min, custom: n > MAX_STD };
+}
+// Small amounts keep their decimals (0.15), whole ones stay clean (EGP 1,300).
+function fmtRate(v) {
+  var d = 0; while (d < 4 && Math.abs(v * Math.pow(10, d) - Math.round(v * Math.pow(10, d))) > 1e-6) d++;
+  if (d === 1) d = 2;
+  try { return new Intl.NumberFormat(numLocale(), { style: 'currency', currency: _cur, minimumFractionDigits: d, maximumFractionDigits: d }).format(v); }
+  catch (e) { return _cur + ' ' + v.toFixed(d); }
+}
+function fmtSum(v) { return fmtRate(v >= 1000 ? Math.round(v) : Math.round(v * 100) / 100); }
+
 function renderPrices() {
-  var P = PRICING[_zone];
   var F = fixedList();
-  document.querySelectorAll('.pv').forEach(function(el) {
-    var p = P[el.dataset.plan], f = F && F[el.dataset.plan];
-    el.textContent = fmt(f ? (_billing === 'm' ? f.m : f.a) : local(_billing === 'm' ? p.m : p.a));
-  });
-  document.querySelectorAll('.yr').forEach(function(el) {
-    var p = P[el.dataset.plan], f = F && F[el.dataset.plan];
-    el.textContent = fmt(f ? f.y : (_cur === 'USD' ? p.y : local(p.a) * 12));
-  });
-  document.querySelectorAll('s.was').forEach(function(el) {
-    var p = P[el.dataset.plan], f = F && F[el.dataset.plan];
-    el.textContent = fmt(f ? f.m : local(p.m));
-  });
-  document.querySelectorAll('.ai-q').forEach(function(el) { el.textContent = fmtNum(P[el.dataset.plan].ai); });
+  if (typeof renderCalc === 'function') renderCalc();
   document.querySelectorAll('[data-usd]').forEach(function(el) { el.textContent = fmt(local(+el.dataset.usd)); });
   var t = T[_lang] || T.en, n = g('locNote');
   // Payment methods follow the visitor's country: Egypt shows InstaPay and Vodafone Cash.
@@ -336,15 +348,71 @@ function setCountry(cc, remember) {
   renderPrices();
 }
 
-function setBilling(b) {
-  _billing = b;
-  var bM = g('biMonthly'), bA = g('biAnnual');
-  if (bM) { bM.classList.toggle('active', b === 'm'); bM.setAttribute('aria-pressed', b === 'm' ? 'true' : 'false'); }
-  if (bA) { bA.classList.toggle('active', b === 'a'); bA.setAttribute('aria-pressed', b === 'a' ? 'true' : 'false'); }
-  document.querySelectorAll('.billing-mo').forEach(function(el){ el.style.display = b === 'm' ? '' : 'none'; });
-  document.querySelectorAll('.billing-an').forEach(function(el){ el.style.display = b === 'a' ? '' : 'none'; });
-  renderPrices();
+// ─── PRICE CALCULATOR ────────────────────────────────────────
+// A link can open it ready filled: refka.tech/?country=EG&members=500&fee=600#pricing
+var CALC = { n: 500, fee: null, cur: null };
+function calcNum(s) {
+  s = String(s).replace(/[٠-٩]/g, function (d) { return d.charCodeAt(0) - 0x0660; }).replace(/[۰-۹]/g, function (d) { return d.charCodeAt(0) - 0x06F0; });
+  return s.replace(/[^0-9]/g, '');
 }
+function calcSet(n, from) {
+  n = Math.max(1, Math.min(99999, Math.round(+n) || 1));
+  CALC.n = n;
+  renderCalc(from);
+}
+function renderCalc(from) {
+  var box = g('calc'); if (!box) return;
+  var t = T[_lang] || T.en;
+  function tr(k, v) { return String(t[k] !== undefined ? t[k] : T.en[k]).replace(/\{(\w+)\}/g, function (x, i) { return v && v[i] !== undefined ? v[i] : x; }); }
+  if (CALC.cur !== _cur) { if (CALC.cur !== null || CALC.fee === null) CALC.fee = rateCard().fee; CALC.cur = _cur; }   // a new currency starts from its own typical fee
+  var q = quote(CALC.n), r = g('cxRange'), N = g('cxN'), Fe = g('cxFee');
+  if (from !== 'n') N.value = fmtNum(CALC.n);
+  if (from !== 'fee') Fe.value = fmtNum(CALC.fee);
+  r.value = Math.min(CALC.n, +r.max);
+  r.style.setProperty('--fill', ((r.value - r.min) / (r.max - r.min) * 100).toFixed(2) + '%');
+  r.setAttribute('aria-valuetext', q.custom ? fmtNum(MAX_STD) + '+' : fmtNum(CALC.n));
+  g('cxCur').textContent = _cur;
+  box.querySelectorAll('.cx-chips .pf-btn').forEach(function (b) {
+    var v = +b.getAttribute('data-click-arg'), on = v > MAX_STD ? q.custom : v === CALC.n;
+    b.textContent = v > MAX_STD ? fmtNum(MAX_STD) + '+' : fmtNum(v);
+    b.classList.toggle('on', on); b.setAttribute('aria-pressed', on ? 'true' : 'false');
+  });
+  [].forEach.call(g('cxBands').children, function (li, i) {
+    var l = q.lines[i], on = l.count > 0 && !q.custom;
+    li.classList.toggle('on', on);
+    li.querySelector('.cx-bl').textContent = i ? tr('cx_next', { a: fmtNum(l.from), b: fmtNum(l.to) }) : tr('cx_first', { n: fmtNum(l.to) });
+    li.querySelector('.cx-br').textContent = fmtRate(l.rate);
+    li.querySelector('.cx-ba').textContent = on ? '× ' + fmtNum(l.count) + ' = \u2068' + fmtSum(l.amount) + '\u2069' : '';
+    li.querySelector('i').style.setProperty('--w', (on ? l.count / (l.to - l.from + 1) * 100 : 0) + '%');
+  });
+  g('cxStd').hidden = q.custom; g('cxEnt').hidden = !q.custom;
+  g('cxOver').textContent = tr('cx_over', { n: fmtNum(MAX_STD) });
+  g('cxTotal').textContent = fmtSum(q.total);
+  g('cxMin').textContent = tr('cx_min', { p: fmtSum(q.min) }); g('cxMin').classList.toggle('on', q.floor);
+  g('cxAvg').textContent = fmtRate(Number((q.total / q.n).toPrecision(3)));
+  var pct = q.total / (q.n * CALC.fee) * 100, ok = CALC.fee > 0;
+  g('cxPct').textContent = ok ? new Intl.NumberFormat(numLocale(), { style: 'percent', maximumFractionDigits: pct < 1 ? 2 : 1 }).format(pct / 100) : '-';
+  g('cxCov').textContent = ok ? fmtNum(Math.ceil(q.total / CALC.fee - 1e-9)) : '-';
+  window.PF_PICK = q.n <= 500 ? 'starter' : q.n <= 1500 ? 'growth' : q.n <= 3000 ? 'pro' : 'enterprise';   // the size suggested in the sign-up chat
+  if (typeof fitText === 'function') fitText();
+  if (typeof setWhatsApp === 'function') setWhatsApp();
+}
+(function () {
+  if (!g('calc')) return;
+  try {
+    var q = new URLSearchParams(location.search), m = +calcNum(q.get('members') || ''), f = +calcNum(q.get('fee') || '');
+    if (m) CALC.n = Math.min(m, 99999);
+    if (f) CALC.fee = f;
+  } catch (e) {}
+  g('cxRange').addEventListener('input', function () { calcSet(this.value); });
+  g('cxN').addEventListener('input', function () { var v = +calcNum(this.value); if (v) calcSet(v, 'n'); });
+  g('cxFee').addEventListener('input', function () { CALC.fee = +calcNum(this.value); renderCalc('fee'); });
+  ['cxN', 'cxFee'].forEach(function (id) {
+    g(id).addEventListener('focus', function () { this.select(); });
+    g(id).addEventListener('blur', function () { if (id === 'cxFee' && !CALC.fee) CALC.fee = rateCard().fee; renderCalc(); });
+    g(id).addEventListener('keydown', function (e) { if (e.key === 'Enter') this.blur(); });
+  });
+})();
 
 // Live FX: the production server injects window.REFKA_FX (daily rates, USD base) before this script.
 // No third-party call from the browser (GDPR: no visitor IP sent to an FX provider without consent).
@@ -704,11 +772,11 @@ function fitText() {
   var phone = window.matchMedia('(max-width: 900px)');
   var r = ctas.getBoundingClientRect();   // decide before the first animation frame, so it never flashes over the buttons
   if (phone.matches && r.top < window.innerHeight && r.bottom > 0) fab.classList.add('away');
-  // It also steps aside over the plan cards, where it would cover a card and its button;
-  // the pricing section has its own WhatsApp link right below the cards.
+  // It also steps aside over the price calculator, where it would cover the numbers;
+  // the calculator has its own WhatsApp link.
   var heroOn = phone.matches && r.top < window.innerHeight && r.bottom > 0, plansOn = false;
   function place() { fab.classList.toggle('away', phone.matches && (heroOn || plansOn)); }
-  var plans = document.querySelector('.price-grid');
+  var plans = g('calc');
   if (plans) new IntersectionObserver(function (es) { es.forEach(function (e) { plansOn = e.isIntersecting; place(); }); },
     { rootMargin: '0px 0px -90px 0px' }).observe(plans);
   new IntersectionObserver(function (es) {
@@ -728,12 +796,12 @@ function trackCTA(location, plan) {
   if (!window.gtag) return;
   gtag('event', 'begin_trial', {
     cta_location: location, plan: plan || 'unspecified', zone: _zone, country: _country,
-    currency: _cur, billing: _billing === 'm' ? 'monthly' : 'annual', language: _lang
+    currency: _cur, members: CALC.n, language: _lang
   });
 }
 (function() {
   [['navCta','navbar',null], ['mobCta','mobile_menu',null], ['ctaMain','hero',null],
-   ['p1btn','pricing','starter'], ['p2btn','pricing','growth'], ['p3btn','pricing','pro'],
+   ['calcBtn','pricing',null], ['calcEntBtn','pricing','enterprise'],
    ['entBtn','pricing','enterprise'], ['refBtn','referral',null], ['ctaEnd','closing',null]
   ].forEach(function(m) { var el = g(m[0]); if (el) el.addEventListener('click', function(){ trackCTA(m[1], m[2]); }); });
   var hit = {};
@@ -801,11 +869,11 @@ function swapPair() { setPair(_pair === 'm' ? 'w' : 'm'); }
 // ═══════════════════════════════════════════════════════════════
 var WA_NUMBER = '201149421081';
 function setWhatsApp() {
-  var t = T[_lang] || T.en, msg = t.wa_msg || T.en.wa_msg, cname = _country;
+  var t = T[_lang] || T.en, msg = t.wa_msg || T.en.wa_msg, cname = _country, q = quote(CALC.n), price = q.custom ? (t.ent_custom || T.en.ent_custom) : fmtSum(q.total);
   try { cname = new Intl.DisplayNames([numLocale(), 'en'], { type: 'region' }).of(_country); } catch (e) {}
   document.querySelectorAll('#waBtn, #waBubbleLink, .wa-link').forEach(function(a) {
     var ctx = a.getAttribute('data-wa'), m = (ctx && t['wa_msg_' + ctx]) || msg;   // a link knows where it sits: pricing, setup
-    a.href = 'https://wa.me/' + WA_NUMBER + '?text=' + encodeURIComponent(m.replace('{c}', cname));
+    a.href = 'https://wa.me/' + WA_NUMBER + '?text=' + encodeURIComponent(m.replace('{c}', cname).replace('{n}', fmtNum(CALC.n)).replace('{p}', price));
   });
 }
 (function() {
@@ -840,9 +908,7 @@ var CF_ANALYTICS_TOKEN = '';
 
 
 // Swipe rails (phones and tablets): dots under each rail show there are more cards and where you are.
-// The plan rail opens on the highlighted plan, so "Most popular" is the first plan an owner sees.
 (function () {
-  var narrow = window.matchMedia('(max-width: 900px)');
   function centre(rail, card, smooth) {
     var rr = rail.getBoundingClientRect(), cr = card.getBoundingClientRect();
     var reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -869,12 +935,6 @@ var CF_ANALYTICS_TOKEN = '';
     var raf = 0;
     rail.addEventListener('scroll', function () { cancelAnimationFrame(raf); raf = requestAnimationFrame(mark); }, { passive: true });
     window.addEventListener('resize', mark);
-    var featured = rail.classList.contains('price-grid') && rail.querySelector('.p-card.featured');
-    if (featured && narrow.matches && !window.PF_PICK) {
-      // before the owner reaches pricing, so the rail is already resting on the highlighted plan
-      var once = function () { if (!window.PF_PICK && rail.scrollLeft === 0) centre(rail, featured, false); mark(); };
-      if (document.fonts && document.fonts.ready) document.fonts.ready.then(once); else once();
-    }
     mark();
   });
 })();

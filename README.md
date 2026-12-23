@@ -41,12 +41,17 @@ within 6 seconds.
 **Edit copy.** Every visible string is in `assets/js/i18n/<language>.js` under its key; the English
 text in `index.html` is the fallback without JavaScript. A new key goes into all 22 files (English
 first). Brand rules: "Refka" in Latin letters in every language, Arabic included; German uses "Sie";
-plan names (Starter, Growth, Pro) stay in English. A new language needs its file, its code in `LANGS`
+the word Enterprise stays in English. A new language needs its file, its code in `LANGS`
 in boot.js, a button in the language picker and an hreflang line in index.html and sitemap.xml.
 
-**Change prices.** `PRICING` at the top of `assets/js/app.js` (USD, per zone). Zone A is the
-`ZONE_A` country list; every other country is Zone B. The zone comes from the gym's country,
-never from the visitor's IP.
+**Change prices.** Refka is priced per active member. `BANDS`, `RATES` (USD, per zone) and `FIXED`
+(EGP, SAR, AED, EUR) at the top of `assets/js/app.js`; `quote(n)` is the only function that works out a price.
+`MAX_STD` is where Enterprise (custom price) starts. When a price changes, also update the `offers` block in
+`index.html` and section 4 of the Terms. Zone A is the `ZONE_A` country list; every other country is Zone B.
+The zone comes from the gym's country, never from the visitor's IP.
+
+**Send an owner a ready calculation.** `refka.tech/?country=EG&members=500&fee=600#pricing`
+(Arabic: `refka.tech/ar/?country=EG&members=500&fee=600#pricing`).
 
 **Exchange rates.** `FX` in `assets/js/app.js` is a dated snapshot used only to *display* prices
 in local currency. A server can override it by defining `window.REFKA_FX` before app.js loads.
