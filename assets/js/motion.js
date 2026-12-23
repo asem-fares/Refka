@@ -1,8 +1,7 @@
 /* Refka website: motion layer. Loaded last (defer). Everything here is decoration on top of a page that
    already works: with reduced motion, no IntersectionObserver or any error, the page shows its final state.
    1. Big numbers count up when they come into view (35%, the payback "1").
-   2. The three steps draw one line across them, as one journey.
-   3. Switching monthly / annual rolls each price to its new value and draws the strike-through. */
+   2. The three steps draw one line across them, as one journey. */
 (function () {
   var reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   var ease = function (p) { return p === 1 ? 1 : 1 - Math.pow(2, -10 * p); };   // ease-out expo
@@ -41,21 +40,4 @@
 
   // 2. The three steps as one journey
   onView([].slice.call(document.querySelectorAll('[data-journey]')), function (el) { el.classList.add('go'); }, .3);
-
-  // 3. Monthly / annual: prices roll to their new value, the old monthly price is struck through with a drawn line
-  if (typeof window.setBilling === 'function') {
-    var orig = window.setBilling;
-    window.setBilling = function (b) {
-      var prices = [].slice.call(document.querySelectorAll('.pv')), before = prices.map(function (el) { return parse(el.textContent); });
-      orig(b);
-      prices.forEach(function (el, i) {
-        var to = parse(el.textContent);
-        if (before[i] !== null && to !== null && before[i] !== to) roll(el, before[i], to, 650);
-      });
-      document.querySelectorAll('s.was').forEach(function (s) {
-        s.classList.remove('drawn');
-        if (b === 'a') { if (reduced) s.classList.add('drawn'); else requestAnimationFrame(function () { requestAnimationFrame(function () { s.classList.add('drawn'); }); }); }
-      });
-    };
-  }
 })();
