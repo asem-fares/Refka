@@ -64,11 +64,11 @@
 <meta name="twitter:image" content="https://refka.tech/assets/images/og-image-360.jpg">
 
 <!-- Fonts (self-hosted) and styles -->
-<script src="/assets/js/boot.js?v=b316230758"></script>
+<script src="/assets/js/boot.js?v=334bdb0464"></script>
 <link rel="preload" as="font" type="font/woff2" href="/assets/fonts/sora-latin-800-normal.woff2" crossorigin>
 <link rel="preload" as="font" type="font/woff2" href="/assets/fonts/inter-latin-400-normal.woff2" crossorigin>
-<link rel="stylesheet" href="/assets/css/fonts.css?v=b316230758">
-<link rel="stylesheet" href="/assets/css/site.css?v=b316230758">
+<link rel="stylesheet" href="/assets/css/fonts.css?v=334bdb0464">
+<link rel="stylesheet" href="/assets/css/site.css?v=334bdb0464">
 
 <!-- Structured data -->
 <script type="application/ld+json">
@@ -186,9 +186,9 @@
     "Smart renewal reminders",
     "Payments and cash per shift",
     "Staff roles",
-    "Training partner matching",
+    "Training partner requests",
+    "Workout log and personal bests",
     "Community feed",
-    "In-gym shop",
     "Reports"
   ],
   "applicationSubCategory": "Gym management software"
@@ -260,7 +260,7 @@
       "name": "Who sets it up, and is it in my language?",
       "acceptedAnswer": {
         "@type": "Answer",
-        "text": "Set it up yourself in minutes, or our team sets it up with you at no extra cost. Refka works in Arabic and English for you, your team and your members, with more languages coming, and our support team answers on WhatsApp 24/7, in every time zone."
+        "text": "Set it up yourself in minutes, or our team sets it up with you at no extra cost. Refka works in Arabic and English for you, your team and your members, and our support team answers on WhatsApp 24/7, in every time zone."
       }
     },
     {
@@ -334,7 +334,7 @@
 <section id="hero">
   <canvas id="canvas" aria-hidden="true"></canvas>
   <div class="hero-text fade">
-    <div class="hero-chip"><span class="chip-l" data-i18n="hero_chip">Gym management + your own branded member app</span><span class="chip-s" data-i18n="hero_chip_m">Gym software + member app</span></div>
+    <div class="hero-chip"><span data-i18n="hero_chip">The operating system for modern gyms</span></div>
     <h1 data-i18n-html="h1">Your entire gym.<br><span class="c-teal">One ecosystem.</span> <span class="c-gold">360°.</span></h1>
     <p class="hero-body" data-i18n-html="body">Refka runs every part of your gym on one platform: the front desk, memberships and payments, your team, your numbers, and an app for your members with your gym's name on it. <strong>Everything connected. Nothing left to chance.</strong></p>
     <div class="ctas">
@@ -398,18 +398,17 @@
             </div>
           </div>
 
-          <!-- SCENE 1 · AI PLAN (Plans tab) -->
+          <!-- SCENE 1 · WORKOUT LOG (Train tab) -->
           <div class="ph-scene" data-scene="1">
             <div class="ph-plan anim d1">
-              <div class="ph-plan-tag" data-i18n="ph_tag">AI TRAINING PLAN</div>
+              <div class="ph-plan-tag" data-i18n="ph_tag">WORKOUT LOG</div>
               <div class="ph-plan-title" data-i18n="ph_title">Week 3 · Upper Body</div>
               <div class="ph-plan-sub">
                 <span data-i18n="ph_ex">6 exercises</span>
                 <span data-i18n="ph_min">55 min</span>
-                <span data-i18n="ph_lvl">Intermediate</span>
               </div>
             </div>
-            <div class="ph-gen anim d2"><s></s><span data-i18n="ph_gen">Built for your gym's equipment</span></div>
+            <div class="ph-gen anim d2"><s></s><span data-i18n="ph_gen">New personal best</span></div>
             <div class="ph-bar anim d2"><u></u></div>
             <div class="ph-ex anim d3"><span class="n">1</span><span class="t" data-i18n="ph_e1">Barbell Bench Press</span><span class="r">4 × 8</span></div>
             <div class="ph-ex anim d4"><span class="n">2</span><span class="t" data-i18n="ph_e2">Lat Pulldown</span><span class="r">4 × 10</span></div>
@@ -417,14 +416,16 @@
             <div class="ph-ex anim d6"><span class="n">4</span><span class="t" data-i18n="ph_e4">Cable Rope Triceps</span><span class="r">3 × 15</span></div>
           </div>
 
-          <!-- SCENE 2 · STORE (Partners tab) -->
+          <!-- SCENE 2 · MEMBERSHIP CARD (Membership tab). The code is a drawing, not a real one. -->
           <div class="ph-scene" data-scene="2">
-            <div class="ph-label anim d1" data-i18n="ph_store">SHOP AT YOUR GYM</div>
-            <div class="ph-prod anim d2"><span class="ic"><svg aria-hidden="true"><use href="#ic-bottle"/></svg></span><span class="nm" data-i18n="ph_p1">Whey Protein · 2kg</span><span class="pr" data-usd="42">$42</span></div>
-            <div class="ph-prod picked anim d3"><span class="ic"><svg aria-hidden="true"><use href="#ic-bolt"/></svg></span><span class="nm" data-i18n="ph_p2">Pre-Workout</span><span class="pr" data-usd="28">$28</span></div>
-            <div class="ph-prod anim d4"><span class="ic"><svg aria-hidden="true"><use href="#ic-shirt"/></svg></span><span class="nm" data-i18n="ph_p3">Gym T-Shirt</span><span class="pr" data-usd="18">$18</span></div>
-            <div class="ph-prod anim d5"><span class="ic"><svg aria-hidden="true"><use href="#ic-glove"/></svg></span><span class="nm" data-i18n="ph_p4">Lifting Gloves</span><span class="pr" data-usd="15">$15</span></div>
-            <div class="ph-toast"><span class="dot"></span><span class="tx" data-i18n="ph_s_toast">Reserved. Collect at the front desk.</span></div>
+            <div class="ph-label anim d1" data-i18n="ph_t3">Membership</div>
+            <div class="ph-pass anim d2">
+              <div class="ph-pass-t"><b data-i18n="ph_gym">Your Gym</b><span class="ph-badge" data-i18n="ph_act">Active</span></div>
+              <div class="ph-name" data-i18n="ph_n1" data-pair-key="1">James T.</div>
+              <svg class="ph-qr" viewBox="-1 -1 19 19" shape-rendering="crispEdges" aria-hidden="true"><path fill="currentColor" d="M0 0h1v1h-1zM1 0h1v1h-1zM2 0h1v1h-1zM3 0h1v1h-1zM4 0h1v1h-1zM5 0h1v1h-1zM6 0h1v1h-1zM10 0h1v1h-1zM11 0h1v1h-1zM12 0h1v1h-1zM13 0h1v1h-1zM14 0h1v1h-1zM15 0h1v1h-1zM16 0h1v1h-1zM0 1h1v1h-1zM6 1h1v1h-1zM8 1h1v1h-1zM10 1h1v1h-1zM16 1h1v1h-1zM0 2h1v1h-1zM2 2h1v1h-1zM3 2h1v1h-1zM4 2h1v1h-1zM6 2h1v1h-1zM10 2h1v1h-1zM12 2h1v1h-1zM13 2h1v1h-1zM14 2h1v1h-1zM16 2h1v1h-1zM0 3h1v1h-1zM2 3h1v1h-1zM3 3h1v1h-1zM4 3h1v1h-1zM6 3h1v1h-1zM8 3h1v1h-1zM10 3h1v1h-1zM12 3h1v1h-1zM13 3h1v1h-1zM14 3h1v1h-1zM16 3h1v1h-1zM0 4h1v1h-1zM2 4h1v1h-1zM3 4h1v1h-1zM4 4h1v1h-1zM6 4h1v1h-1zM10 4h1v1h-1zM12 4h1v1h-1zM13 4h1v1h-1zM14 4h1v1h-1zM16 4h1v1h-1zM0 5h1v1h-1zM6 5h1v1h-1zM10 5h1v1h-1zM16 5h1v1h-1zM0 6h1v1h-1zM1 6h1v1h-1zM2 6h1v1h-1zM3 6h1v1h-1zM4 6h1v1h-1zM5 6h1v1h-1zM6 6h1v1h-1zM8 6h1v1h-1zM10 6h1v1h-1zM11 6h1v1h-1zM12 6h1v1h-1zM13 6h1v1h-1zM14 6h1v1h-1zM15 6h1v1h-1zM16 6h1v1h-1zM3 8h1v1h-1zM9 8h1v1h-1zM10 8h1v1h-1zM14 8h1v1h-1zM8 9h1v1h-1zM12 9h1v1h-1zM14 9h1v1h-1zM0 10h1v1h-1zM1 10h1v1h-1zM2 10h1v1h-1zM3 10h1v1h-1zM4 10h1v1h-1zM5 10h1v1h-1zM6 10h1v1h-1zM9 10h1v1h-1zM11 10h1v1h-1zM0 11h1v1h-1zM6 11h1v1h-1zM8 11h1v1h-1zM13 11h1v1h-1zM14 11h1v1h-1zM0 12h1v1h-1zM2 12h1v1h-1zM3 12h1v1h-1zM4 12h1v1h-1zM6 12h1v1h-1zM8 12h1v1h-1zM11 12h1v1h-1zM12 12h1v1h-1zM16 12h1v1h-1zM0 13h1v1h-1zM2 13h1v1h-1zM3 13h1v1h-1zM4 13h1v1h-1zM6 13h1v1h-1zM9 13h1v1h-1zM11 13h1v1h-1zM12 13h1v1h-1zM14 13h1v1h-1zM0 14h1v1h-1zM2 14h1v1h-1zM3 14h1v1h-1zM4 14h1v1h-1zM6 14h1v1h-1zM8 14h1v1h-1zM10 14h1v1h-1zM16 14h1v1h-1zM0 15h1v1h-1zM6 15h1v1h-1zM8 15h1v1h-1zM10 15h1v1h-1zM12 15h1v1h-1zM13 15h1v1h-1zM14 15h1v1h-1zM16 15h1v1h-1zM0 16h1v1h-1zM1 16h1v1h-1zM2 16h1v1h-1zM3 16h1v1h-1zM4 16h1v1h-1zM5 16h1v1h-1zM6 16h1v1h-1zM8 16h1v1h-1zM10 16h1v1h-1zM11 16h1v1h-1zM12 16h1v1h-1zM13 16h1v1h-1z"/></svg>
+              <span class="ph-pass-n" dir="ltr">482 913</span>
+            </div>
+            <div class="ph-toast"><span class="dot"></span><span class="tx" data-i18n="e6_c3">Reminder before it ends</span></div>
           </div>
 
           <!-- SCENE 3 · COMMUNITY FEED (Community tab) -->
@@ -444,14 +445,6 @@
                 <span><svg aria-hidden="true"><use href="#ic-chat"/></svg> <b class="cnt">4</b></span>
               </div>
             </div>
-            <div class="ph-event anim d4">
-              <div class="cal"><b id="evDay">18</b><i id="evMon">SEP</i></div>
-              <div class="inf">
-                <div class="ph-name" data-i18n="ph_ev">Saturday Group Session</div>
-                <div class="ph-sub" data-i18n="ph_ev_sub">9:00am · 14 going</div>
-              </div>
-              <span class="go" data-i18n="ph_join">JOIN</span>
-            </div>
             <div class="ph-toast"><span class="dot"></span><span class="tx" data-i18n="ph_c_toast">Your gym. Your community. Your brand.</span></div>
           </div>
 
@@ -459,15 +452,15 @@
 
         <div class="ph-dots">
           <button data-go="0" class="on" data-i18n-aria="ph_partners" aria-label="Your training partners"></button>
-          <button data-go="1" data-i18n-aria="ph_tag" aria-label="AI training plan"></button>
-          <button data-go="2" data-i18n-aria="ph_store" aria-label="Shop at your gym"></button>
+          <button data-go="1" data-i18n-aria="ph_tag" aria-label="Workout log"></button>
+          <button data-go="2" data-i18n-aria="ph_t3" aria-label="Membership"></button>
           <button data-go="3" data-i18n-aria="ph_feed" aria-label="Community"></button>
         </div>
 
         <div class="ph-tabs">
-          <div class="ph-tab" data-go="1" data-i18n="ph_t1">Plans</div>
+          <div class="ph-tab" data-go="1" data-i18n="ph_t1">Train</div>
           <div class="ph-tab on" data-go="0" data-i18n="ph_t2">Community</div>
-          <div class="ph-tab" data-go="2" data-i18n="ph_t3">Discounts</div>
+          <div class="ph-tab" data-go="2" data-i18n="ph_t3">Membership</div>
           <div class="ph-tab" data-go="-1" data-i18n="ph_t4">Gym</div>
         </div>
       </div>
@@ -503,7 +496,7 @@
     <div class="x-card fade d1"><span class="x-k">01</span><h3 data-i18n="x_a1t">For the owner</h3><p data-i18n="x_a1p">Control, clarity and growth: every number, every shift, from anywhere.</p></div>
     <div class="x-card fade d2"><span class="x-k">02</span><h3 data-i18n="x_a2t">For the team</h3><p data-i18n="x_a2p">A calm, fast front desk that keeps working even when the internet drops.</p></div>
     <div class="x-card fade d3"><span class="x-k">03</span><h3 data-i18n="x_a3t">For the members</h3><p data-i18n="x_a3p">Your gym in their pocket: membership, check-in, progress and people to train with.</p></div>
-    <div class="x-card x-partner fade d4"><span class="x-k">04</span><h3 data-i18n-html="x_a4t">For partners <span class="soon">Coming soon</span></h3><p data-i18n="x_a4p">Supplement, nutrition and sportswear brands reach members through the gyms they train in. Members save, and your gym earns on every deal.</p></div>
+    <div class="x-card x-partner fade d4"><span class="x-k">04</span><h3 data-i18n="x_a4t">For partners</h3><p data-i18n="x_a4p">Supplement, nutrition and sportswear brands: meet people who train every day, through the gyms they trust. Talk to us about working together.</p><a class="wa-link x-cta" href="https://wa.me/201149421081" target="_blank" rel="noopener" data-i18n="wa_pr_a">Ask us on WhatsApp</a></div>
   </div>
 </section>
 
@@ -516,8 +509,8 @@
     <div class="big-stat" data-count data-i18n="prob_stat">35%</div>
     <div class="stat-label" data-i18n="prob_lbl">more gym visits when working out was tied to a friend, compared with members who trained on their own.</div>
     <p class="src" data-i18n="prob_src">Source: Gershon, Cryder &amp; Milkman, Management Science, January 2025. Field experiment with 774 gym members.</p>
-    <h2 data-i18n-html="prob_h2">Members rarely leave<br>because of your equipment.<br>They leave when they feel alone.</h2>
-    <p class="s-sub" data-i18n="prob_sub">A member who trains alone loses momentum and quietly stops coming. Refka connects your members to each other and to your gym, so every one of them has a reason to stay. Community is the strongest retention engine a gym can own, and now you own it.</p>
+    <h2 data-i18n-html="prob_h2">Members don't stay for the machines.<br>They stay where they belong.</h2>
+    <p class="s-sub" data-i18n="prob_sub">A member who feels like a stranger quietly stops coming. A member with a name, friends and a place here brings the next one. Refka turns your gym into a second family: people know each other, train together and look out for each other. That is the strongest reason to renew, and it belongs to you.</p>
   </div>
   <!-- Training together: photo mosaic (decorative; the text above carries the message) -->
   <div class="duo-grid fade d1" aria-hidden="true">
@@ -563,14 +556,14 @@
   <p class="s-sub fade" data-i18n="gl_sub">One platform that adapts to every gym: its language, currency, time zone and phone format. Members pay the gym directly, with the payment methods they already use.</p>
   <div class="gl-grid">
     <div class="gl-fact fade d1"><div class="gl-n" dir="ltr">70+</div><p data-i18n="gl1">countries ready: your currency, your time zone, your country's phone numbers</p></div>
-    <div class="gl-fact fade d2"><div class="gl-n" dir="ltr">22</div><p data-i18n="gl2">languages on our website. Your apps in Arabic and English, more coming</p></div>
+    <div class="gl-fact fade d2"><div class="gl-n" dir="ltr">22</div><p data-i18n="gl2">languages on our website. Your apps in Arabic and English</p></div>
     <div class="gl-fact fade d3"><div class="gl-n" dir="ltr">24/7</div><p data-i18n="gl3">support on WhatsApp, in every time zone</p></div>
     <div class="gl-fact fade d4"><div class="gl-n" dir="ltr">0</div><p data-i18n="gl4">of your members' money passes through Refka. They pay you, with your local payment methods</p></div>
   </div>
   <div class="gl-cur fade" aria-hidden="true" dir="ltr"><svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false"><defs><symbol id="fl-eg" viewBox="0 0 30 20"><path fill="#CE1126" d="M0 0h30v7H0z"/><path fill="#fff" d="M0 7h30v6H0z"/><path d="M0 13h30v7H0z"/><circle cx="15" cy="10" r="1.8" fill="#C09300"/></symbol><symbol id="fl-sa" viewBox="0 0 30 20"><path fill="#006C35" d="M0 0h30v20H0z"/><path fill="#fff" d="M8 7.5h14v1.4H8zM9 12.5h12v1H9z"/></symbol><symbol id="fl-ae" viewBox="0 0 30 20"><path fill="#00732F" d="M0 0h30v7H0z"/><path fill="#fff" d="M0 7h30v6H0z"/><path d="M0 13h30v7H0z"/><path fill="#FF0000" d="M0 0h8v20H0z"/></symbol><symbol id="fl-eu" viewBox="0 0 30 20"><path fill="#003399" d="M0 0h30v20H0z"/><g fill="#FFCC00"><circle cx="15.00" cy="4.00" r=".9"/><circle cx="18.00" cy="4.80" r=".9"/><circle cx="20.20" cy="7.00" r=".9"/><circle cx="21.00" cy="10.00" r=".9"/><circle cx="20.20" cy="13.00" r=".9"/><circle cx="18.00" cy="15.20" r=".9"/><circle cx="15.00" cy="16.00" r=".9"/><circle cx="12.00" cy="15.20" r=".9"/><circle cx="9.80" cy="13.00" r=".9"/><circle cx="9.00" cy="10.00" r=".9"/><circle cx="9.80" cy="7.00" r=".9"/><circle cx="12.00" cy="4.80" r=".9"/></g></symbol><symbol id="fl-us" viewBox="0 0 30 20"><path fill="#fff" d="M0 0h30v20H0z"/><path fill="#B22234" d="M0 0.00h30v1.54H0zM0 3.08h30v1.54H0zM0 6.16h30v1.54H0zM0 9.24h30v1.54H0zM0 12.32h30v1.54H0zM0 15.40h30v1.54H0zM0 18.48h30v1.54H0z"/><path fill="#3C3B6E" d="M0 0h13v10.8H0z"/></symbol><symbol id="fl-gb" viewBox="0 0 30 20"><path fill="#012169" d="M0 0h30v20H0z"/><path stroke="#fff" stroke-width="4" d="M0 0l30 20M30 0L0 20"/><path stroke="#C8102E" stroke-width="1.6" d="M0 0l30 20M30 0L0 20"/><path stroke="#fff" stroke-width="6" d="M15 0v20M0 10h30"/><path stroke="#C8102E" stroke-width="3.4" d="M15 0v20M0 10h30"/></symbol><symbol id="fl-tr" viewBox="0 0 30 20"><path fill="#E30A17" d="M0 0h30v20H0z"/><circle cx="11.5" cy="10" r="5" fill="#fff"/><circle cx="12.8" cy="10" r="4" fill="#E30A17"/><path fill="#fff" d="m17.5 10 3.6-1.2-2.2 3.1V8.1l2.2 3.1z"/></symbol><symbol id="fl-ma" viewBox="0 0 30 20"><path fill="#C1272D" d="M0 0h30v20H0z"/><path fill="none" stroke="#006233" stroke-width="1" d="M15 5.5l2.6 8.1-6.9-5h8.6l-6.9 5z"/></symbol><symbol id="fl-kw" viewBox="0 0 30 20"><path fill="#007A3D" d="M0 0h30v7H0z"/><path fill="#fff" d="M0 7h30v6H0z"/><path fill="#CE1126" d="M0 13h30v7H0z"/><path d="M0 0l8 7v6l-8 7z"/></symbol><symbol id="fl-qa" viewBox="0 0 30 20"><path fill="#8A1538" d="M0 0h30v20H0z"/><path fill="#fff" d="M0 0h8l3 1.1-3 1.1 3 1.1-3 1.1 3 1.1-3 1.1 3 1.1-3 1.1 3 1.1-3 1.1 3 1.1-3 1.1 3 1.1-3 1.1 3 1.1-3 1.1 3 1.1-3 1.1H0z"/></symbol><symbol id="fl-in" viewBox="0 0 30 20"><path fill="#FF9933" d="M0 0h30v7H0z"/><path fill="#fff" d="M0 7h30v6H0z"/><path fill="#138808" d="M0 13h30v7H0z"/><circle cx="15" cy="10" r="2.2" fill="none" stroke="#000080" stroke-width=".7"/></symbol><symbol id="fl-br" viewBox="0 0 30 20"><path fill="#009C3B" d="M0 0h30v20H0z"/><path fill="#FFDF00" d="M15 2.5 27 10 15 17.5 3 10z"/><circle cx="15" cy="10" r="4.2" fill="#002776"/></symbol><symbol id="fl-jp" viewBox="0 0 30 20"><path fill="#fff" d="M0 0h30v20H0z"/><circle cx="15" cy="10" r="5.5" fill="#BC002D"/></symbol><symbol id="fl-ng" viewBox="0 0 30 20"><path fill="#008751" d="M0 0h30v20H0z"/><path fill="#fff" d="M10 0h10v20H10z"/></symbol></defs></svg><span><svg class="gl-flag" viewBox="0 0 30 20"><use href="#fl-eg"/></svg>EGP</span><span><svg class="gl-flag" viewBox="0 0 30 20"><use href="#fl-sa"/></svg>SAR</span><span><svg class="gl-flag" viewBox="0 0 30 20"><use href="#fl-ae"/></svg>AED</span><span><svg class="gl-flag" viewBox="0 0 30 20"><use href="#fl-eu"/></svg>EUR</span><span><svg class="gl-flag" viewBox="0 0 30 20"><use href="#fl-us"/></svg>USD</span><span><svg class="gl-flag" viewBox="0 0 30 20"><use href="#fl-gb"/></svg>GBP</span><span><svg class="gl-flag" viewBox="0 0 30 20"><use href="#fl-tr"/></svg>TRY</span><span><svg class="gl-flag" viewBox="0 0 30 20"><use href="#fl-ma"/></svg>MAD</span><span><svg class="gl-flag" viewBox="0 0 30 20"><use href="#fl-kw"/></svg>KWD</span><span><svg class="gl-flag" viewBox="0 0 30 20"><use href="#fl-qa"/></svg>QAR</span><span><svg class="gl-flag" viewBox="0 0 30 20"><use href="#fl-in"/></svg>INR</span><span><svg class="gl-flag" viewBox="0 0 30 20"><use href="#fl-br"/></svg>BRL</span><span><svg class="gl-flag" viewBox="0 0 30 20"><use href="#fl-jp"/></svg>JPY</span><span><svg class="gl-flag" viewBox="0 0 30 20"><use href="#fl-ng"/></svg>NGN</span></div>
   <ul class="gl-notes fade">
     <li data-i18n="gl_off">The front desk keeps working when the internet drops, and syncs by itself when it is back.</li>
-    <li data-i18n="gl_lab">Every feature is tested on real gym floors before it reaches everyone.</li>
+    <li data-i18n="gl_lab">Built around the gym owner's day: the desk, the money, the team and the members.</li>
   </ul>
 </section>
 
@@ -578,7 +571,7 @@
 <section class="sec alt" id="features">
   <div class="eye fade" data-i18n="eco_eye">Inside the ecosystem</div>
   <h2 class="fade" data-i18n-html="eco_h2">Built for everyone<br>who makes your gym work.</h2>
-  <p class="s-sub fade" data-i18n="eco_sub">The tools you run the business with and the experience that keeps members coming back, sharing one source of truth. Turn on what fits your gym, switch off what doesn't.</p>
+  <p class="s-sub fade" data-i18n="eco_sub">The tools you run the business with and the belonging that keeps members coming back, on one source of truth. Turn on what fits your gym, switch off what doesn't.</p>
 
   <svg class="oa-defs" width="0" height="0" aria-hidden="true" focusable="false">
     <defs>
@@ -653,7 +646,7 @@
                 <div class="oa-scan oa-in" style="--d:.05s"><div class="oa-qr"></div><div class="oa-beam"></div></div>
                 <div class="oa-box oa-pop" style="--d:1s">
                   <div class="oa-row"><img class="oa-av lg" src="/assets/images/members/m1.webp" alt="" width="46" height="46"><div class="oa-grow"><div class="oa-nm" data-i18n="ph_n1">James T.</div><div class="oa-mt"><span dir="ltr">#11226</span> · <span data-oa-t="oa_plan"></span></div></div></div>
-                  <div class="oa-st"><span class="oa-pill bad s1" data-i18n="oa_exp2">Expired 2 days ago</span><span class="oa-pill warn s2" data-i18n="oa_grace">Grace day 2 of 2 · let in</span></div>
+                  <div class="oa-st"><span class="oa-pill bad s1" data-i18n="oa_exp2">Expired 2 days ago</span><span class="oa-pill warn s2" data-i18n="oa_exp2">Expired 2 days ago</span></div>
                 </div>
                 <div class="oa-renew"><span data-i18n="oa_renew">Renew 1 month</span><span class="oa-num" data-oa-m="fee"></span></div>
                 <div class="oa-methods">
@@ -707,7 +700,7 @@
                 <div class="oa-toast amber oa-pop" style="--d:3.3s"><span class="oa-tk">!</span><span><b data-oa-t="oa_short"></b><span data-i18n="oa_short_sub">Sent to you right away</span></span></div>
               </div>
 
-              <!-- S4 AT RISK: members going quiet, brought back by their training partner -->
+              <!-- S4 AT RISK: members going quiet, brought back by a personal message -->
               <div class="oa-scr" data-scr="4">
                 <div class="oa-ttl oa-in"><span data-i18n="oa_risk">At risk</span><small data-i18n="oa_risk_n">9 members</small></div>
                 <div class="oa-risk">
@@ -716,7 +709,6 @@
                   <div class="oa-more oa-in" style="--d:.24s" data-i18n="oa_more">+ 7 more members</div>
                 </div>
                 <div class="oa-pair oa-pop" style="--d:.6s">
-                  <div class="oa-row"><div class="oa-duoav"><img class="oa-av" src="/assets/images/members/m2.webp" alt="" width="30" height="30"><img class="oa-av" src="/assets/images/members/m1.webp" alt="" width="30" height="30"></div><span class="oa-pill tl" data-i18n="oa_pairs">Training partners</span></div>
                   <p data-oa-h="oa_pair_p"></p>
                   <div class="oa-nudge" data-oa-t="oa_nudge"></div>
                 </div>
@@ -744,12 +736,12 @@
             <li><button class="oa-pain" type="button" aria-pressed="false">
               <span class="oa-ic"><svg aria-hidden="true"><use href="#oa-i1"/></svg></span>
               <span class="oa-txt"><q data-i18n="oa_q2">Expired members still walk in.</q><b data-i18n="oa_b2">Scan, see the status, renew in seconds</b>
-              <small data-i18n="oa_d2">Two grace days, then the desk renews on the spot. No arguments at the door.</small></span>
+              <small data-i18n="oa_d2">The desk sees it the moment they walk in and renews on the spot. No arguments at the door.</small></span>
               <span class="oa-bar" aria-hidden="true"></span></button></li>
             <li><button class="oa-pain" type="button" aria-pressed="false">
               <span class="oa-ic"><svg aria-hidden="true"><use href="#oa-i2"/></svg></span>
               <span class="oa-txt"><q data-i18n="oa_q3">I chase payments on WhatsApp all day.</q><b data-i18n="oa_b3">Reminders go out on their own</b>
-              <small data-i18n="oa_d3">Timed to each member's habit, in your gym's app, with one tap to message them on WhatsApp from the desk.</small></span>
+              <small data-i18n="oa_d3">Before the end date, on the day and after it, in your gym's app, with one tap to message them on WhatsApp from the desk.</small></span>
               <span class="oa-bar" aria-hidden="true"></span></button></li>
             <li><button class="oa-pain" type="button" aria-pressed="false">
               <span class="oa-ic"><svg aria-hidden="true"><use href="#oa-i3"/></svg></span>
@@ -759,7 +751,7 @@
             <li><button class="oa-pain" type="button" aria-pressed="false">
               <span class="oa-ic"><svg aria-hidden="true"><use href="#oa-i4"/></svg></span>
               <span class="oa-txt"><q data-i18n="oa_q5">Members quit and I never see it coming.</q><b data-i18n="oa_b5">See who stopped coming, and bring them back</b>
-              <small data-i18n="oa_d5">Refka flags members who go quiet and brings them back through the friend they train with.</small></span>
+              <small data-i18n="oa_d5">Refka shows you who has gone quiet, so your gym reaches out while they still feel like part of it.</small></span>
               <span class="oa-bar" aria-hidden="true"></span></button></li>
           </ul>
           <div class="oa-foot"><span data-i18n="oa_f1">Works on any phone</span><span data-i18n="oa_f2">Your staff get their own logins</span><span data-i18n="s1_tag">Free, on your own or with our team</span></div>
@@ -780,14 +772,8 @@
         <div class="eco-card fade d2">
           <div class="eco-icon" aria-hidden="true"><svg><use href="#ic-phone"/></svg></div>
           <h3 data-i18n="e6_t">Their Membership in Their Pocket</h3>
-          <p data-i18n="e6_p">Members see when their membership ends, renew from the app and ask for a freeze when they travel. Fewer questions at the desk.</p>
-          <div class="chips"><span class="chip" data-i18n="e6_c1">Renew in the app</span><span class="chip" data-i18n="e6_c2">Freeze requests</span><span class="chip" data-i18n="e6_c3">Reminder before it ends</span></div>
-        </div>
-        <div class="eco-card fade d3">
-          <div class="eco-icon" aria-hidden="true"><svg><use href="#ic-store"/></svg></div>
-          <h3 data-i18n-html="e3_t">New revenue streams <span class="soon">Coming soon</span></h3>
-          <p data-i18n="e3_p">Sell your products and supplements in a small shop inside the app, and members pay at the desk. Connect your gym with pharmacies, supplement and sportswear stores nearby, or with shops you already know: your members get discounts, your gym's name gets known, and where a shop agrees, you earn a commission on what your members buy.</p>
-          <div class="chips"><span class="chip" data-i18n="e3_c1">Your gym's shop</span><span class="chip" data-i18n="e3_c2">Discounts nearby</span><span class="chip" data-i18n="e3_c3">Discounts for members</span></div>
+          <p data-i18n="e6_p">Members open the app and know where they stand: days left, visits, balance and renewal. Fewer questions at the desk, fewer awkward conversations.</p>
+          <div class="chips"><span class="chip" data-i18n="e6_c1">Renew in the app</span><span class="chip" data-i18n="e6_c2">Days left at a glance</span><span class="chip" data-i18n="e6_c3">Reminder before it ends</span></div>
         </div>
       </div>
     </div>
@@ -798,28 +784,23 @@
 <section class="sec">
   <div class="eye fade" data-i18n="app_eye">What your members see</div>
   <h2 class="fade" data-i18n-html="app_h2">An app for your members.<br>With your gym's name and logo.</h2>
-  <p class="s-sub fade" data-i18n="app_sub">Your gym's name, logo and colors for every gym. Community, memberships and gym info work from day one, and AI coaching and partner discounts are on their way.</p>
+  <p class="s-sub fade" data-i18n="app_sub">Your gym's name, logo and colors on every screen. Members see your gym, not another app: their membership, their people and their progress in one place.</p>
   <div class="app-grid rail">
     <div class="app-card fade d1">
       <div class="tab-n"><span data-i18n="a_tab">TAB</span> 01</div>
-      <h3 data-i18n-html="a1_t">AI training and nutrition <span class="soon">Coming soon</span></h3>
-      <p data-i18n="a1_p">Personal training and nutrition plans built around your gym's equipment and each member's goal, renewed every month as they progress.</p>
+      <h3 data-i18n="a1_t">Workouts and personal bests</h3>
+      <p data-i18n="a1_p">Members log every set and watch their best lifts climb. Progress they can see is a reason to come back tomorrow, and it lives in your gym's app.</p>
     </div>
     <div class="app-card core fade d2">
       <div class="core-b" data-i18n="a_core">CORE</div>
       <div class="tab-n"><span data-i18n="a_tab">TAB</span> 02</div>
       <h3 data-i18n="a2_t">Community</h3>
-      <p data-i18n="a2_p">Every member has a profile, so everyone knows each other: who trains, when, and what for. They share wins and join events. Nobody can message anyone before they accept, and every member can choose women-only or men-only mode and block anyone.</p>
+      <p data-i18n="a2_p">Every member has a face and a name here. They share wins, cheer for each other and find people to train with. Nobody can message anyone before they accept, and every member chooses who can see them.</p>
     </div>
     <div class="app-card fade d3">
       <div class="tab-n"><span data-i18n="a_tab">TAB</span> 03</div>
-      <h3 data-i18n-html="a3_t">Products and discounts <span class="soon">Coming soon</span></h3>
-      <p data-i18n="a3_p">Your products, and discounts from shops near your gym, in the app. Members buy at your desk, or show a personal code at a nearby shop to get their discount. More reasons for your members to stay, and where a shop agrees, your gym earns a commission too.</p>
-    </div>
-    <div class="app-card fade d4">
-      <div class="tab-n"><span data-i18n="a_tab">TAB</span> 04</div>
       <h3 data-i18n="a4_t">Gym Info and Trainers</h3>
-      <p data-i18n="a4_p">Opening hours, announcements and a profile for every trainer: specialty, open slots and the price of a private session. Members book straight from the app, so your trainers sell more sessions and you earn more.</p>
+      <p data-i18n="a4_p">Members meet your trainers in the app and choose who they train with. The trainer logs each session, the member sees the progress, and you see the personal training income.</p>
     </div>
   </div>
 </section>
@@ -888,9 +869,8 @@
         <li data-i18n="f_match">Training partners and gym community</li>
         <li data-i18n="f_analytics">Reports dashboard</li>
         <li data-i18n="f_support">Support on WhatsApp, 24/7</li>
-        <li data-i18n-html="f_partner3">Partner discounts <span class="soon">Coming soon</span></li>
+        <li data-i18n="f_extra">Personal training, guest passes and extras</li>
       </ul>
-      <p class="inc-add" data-i18n="cx_add">Optional add-ons, priced separately: AI coaching and WhatsApp messages.</p>
     </div>
   </div>
 
@@ -939,7 +919,6 @@
       <li data-i18n="f_priority">Priority support</li>
       <li data-i18n="f_integr">Connect your existing systems</li>
       <li data-i18n="f_sla">Service level agreement (SLA)</li>
-      <li data-i18n-html="f_api_wh">API access and webhooks <span class="soon">Coming soon</span></li>
     </ul>
   </div>
 </section>
@@ -970,7 +949,7 @@
     <details class="faq"><summary data-i18n="faq_q4">Who owns my gym's and my members' data?</summary><p data-i18n="faq_a4">You do. Refka uses your data only to run the service for you, never sells it, and you can download a full copy at any time.</p></details>
     <details class="faq"><summary data-i18n="faq_q10">Is my gym's data safe?</summary><p data-i18n="faq_a10">Yes. Refka runs on secure cloud servers with encrypted connections, every gym's data is kept strictly separate, and everything is backed up every night to a separate encrypted copy. Each person on your team only sees what their role allows.</p></details>
     <details class="faq"><summary data-i18n="faq_q5">What happens if I stop paying?</summary><p data-i18n="faq_a5">There is no contract. After a 7-day grace period your account is paused. Your member data is kept for 90 days, so you can come back and find everything as you left it, or download a full copy, and is then deleted.</p></details>
-    <details class="faq"><summary data-i18n="faq_q6">Who sets it up, and is it in my language?</summary><p><span data-i18n="faq_a6">Set it up yourself in minutes, or our team sets it up with you at no extra cost. Refka works in Arabic and English for you, your team and your members, with more languages coming, and our support team answers on WhatsApp 24/7, in every time zone.</span></p></details>
+    <details class="faq"><summary data-i18n="faq_q6">Who sets it up, and is it in my language?</summary><p><span data-i18n="faq_a6">Set it up yourself in minutes, or our team sets it up with you at no extra cost. Refka works in Arabic and English for you, your team and your members, and our support team answers on WhatsApp 24/7, in every time zone.</span></p></details>
     <details class="faq"><summary data-i18n="faq_q7">Can I try it before I pay?</summary><p data-i18n="faq_a7">Yes. You get 30 days free with every feature and no credit card. If you decide to continue during the trial, you keep your remaining free days.</p></details>
     <details class="faq"><summary data-i18n="faq_q8">Is Refka available in my country?</summary><p data-i18n="faq_a8">Yes. Refka works in any country: choose yours when you sign up, and prices, currency, time zone and phone numbers follow it. Every gym is onboarded personally with its owner, wherever it is.</p></details>
   </div>
@@ -980,8 +959,8 @@
 <!-- MISSION -->
 <section class="sec center mission" aria-labelledby="msVision">
   <div class="eye fade" data-i18n="ms_eye">What we believe</div>
-  <p class="ms-vision fade" id="msVision" data-i18n-html="ms_vision">A gym is a society.<br>Refka connects all of it.</p>
-  <p class="ms-mission fade" data-i18n="ms_mission">The owner who builds it, the team who runs it, the members who bring it to life and the brands that serve them. One ecosystem, where everyone wins when members stay.</p>
+  <p class="ms-vision fade" id="msVision" data-i18n-html="ms_vision">A gym is a second family.<br>Refka keeps it together.</p>
+  <p class="ms-mission fade" data-i18n="ms_mission">The owner who built it, the team who runs it and the members who bring it to life, connected in one ecosystem. When people belong, they stay. When they stay, your gym grows.</p>
   <div class="ms-cta fade"><button class="btn-teal lg" id="ctaEnd" data-i18n="ctaM" data-click="goRegister">Start free for 30 days</button></div>
   <p class="hero-note ms-note fade" data-i18n-html="note">No credit card · No contract · <b>Free setup with our team</b></p>
 </section>
@@ -1445,9 +1424,9 @@
   </div>
 </div>
 
-<script src="/assets/js/i18n/en.js?v=b316230758" defer></script>
-<script src="/assets/js/app.js?v=b316230758" defer></script>
-<script src="/assets/js/form.js?v=b316230758" defer></script>
-<script src="/assets/js/motion.js?v=b316230758" defer></script>
+<script src="/assets/js/i18n/en.js?v=334bdb0464" defer></script>
+<script src="/assets/js/app.js?v=334bdb0464" defer></script>
+<script src="/assets/js/form.js?v=334bdb0464" defer></script>
+<script src="/assets/js/motion.js?v=334bdb0464" defer></script>
 </body>
 </html>
