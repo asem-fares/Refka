@@ -456,14 +456,6 @@ function applyLang(code) {
     var n = t[el.dataset.av] || ''; el.textContent = Array.from(n)[0] || '';
   });
 
-  // Next Saturday for the community event, in the visitor's language
-  try {
-    var d = new Date(); d.setDate(d.getDate() + ((6 - d.getDay() + 7) % 7));
-    g('evDay').textContent = new Intl.NumberFormat(numLocale()).format(d.getDate());
-    g('evMon').textContent = new Intl.DateTimeFormat(numLocale(), { month:'short' }).format(d).replace('.', '').toUpperCase();
-  } catch(e) {}
-
-
   // Legal documents are English-only: say so in the visitor's language
   document.querySelectorAll('.modal-legal-note').forEach(function(el) {
     el.textContent = code === 'en' ? '' : t.legal_en;
