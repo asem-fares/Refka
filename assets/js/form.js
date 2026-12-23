@@ -237,7 +237,7 @@ function saveLead() {
     'Name': a.name, 'Gym': a.gym, 'City': a.city, 'Country (detected)': cName + ' (' + _country + ')',
     'Active members': a.members, 'First thing to fix': a.need_t + ' (' + a.need + ')',
     'WhatsApp': a.phone, 'Referred by': a.ref || '-',
-    'Language': _lang, 'Prices shown in': _cur, 'Price calculator': fmtNum(CALC.n) + ' members, ' + (quote(CALC.n).custom ? 'custom' : _cur + ' ' + quote(CALC.n).total + ' a month'),
+    'Language': _lang, 'Prices shown in': _cur, 'Price calculator': fmtNum(CALC.n) + ' members, ' + _cur + ' ' + quote(CALC.n).total + ' a month',
     'Submitted (UTC)': new Date().toISOString().replace('T', ' ').slice(0, 16)
   };
   if (window.gtag) gtag('event', 'generate_lead', { plan: _ch.plan || 'none', type: _ch.mode, country: _country, language: _lang });
