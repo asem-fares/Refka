@@ -65,11 +65,11 @@
 <meta name="twitter:image" content="https://refka.tech/assets/images/og-image-360-ar.jpg">
 
 <!-- Fonts (self-hosted) and styles -->
-<script src="/assets/js/boot.js?v=3e93cf49bc"></script>
+<script src="/assets/js/boot.js?v=b316230758"></script>
 <link rel="preload" as="font" type="font/woff2" href="/assets/fonts/sora-latin-800-normal.woff2" crossorigin>
 <link rel="preload" as="font" type="font/woff2" href="/assets/fonts/inter-latin-400-normal.woff2" crossorigin>
-<link rel="stylesheet" href="/assets/css/fonts.css?v=3e93cf49bc">
-<link rel="stylesheet" href="/assets/css/site.css?v=3e93cf49bc">
+<link rel="stylesheet" href="/assets/css/fonts.css?v=b316230758">
+<link rel="stylesheet" href="/assets/css/site.css?v=b316230758">
 
 <!-- Structured data -->
 <script type="application/ld+json">
@@ -180,7 +180,7 @@
       "priceCurrency": "USD",
       "unitText": "active member per month"
     },
-    "description": "Per active member per month, less as the gym grows. In Egypt: EGP 3 for the first 300 members, EGP 2 up to 1,000 and EGP 1 up to 1,500, minimum EGP 399 per month. More than 1,500 members: custom price."
+    "description": "Per active member per month, less as the gym grows. In Egypt: EGP 3 for the first 300 members, EGP 2 up to 1,000 and EGP 1 for every member above 1,000, minimum EGP 399 per month. No member limit."
   },
   "featureList": [
     "Front desk check-in with barcode and QR",
@@ -838,14 +838,14 @@
       <div class="cx-field">
         <div class="cx-lab"><label for="cxN" data-i18n="pf_q">كم عضواً نشطاً في جيمك؟</label>
           <input class="cx-num" id="cxN" type="text" inputmode="numeric" autocomplete="off" maxlength="7" value="500"></div>
-        <input class="cx-range" id="cxRange" type="range" min="50" max="1600" step="10" value="500" data-i18n-aria="pf_q" aria-label="How many active members does your gym have?">
+        <input class="cx-range" id="cxRange" type="range" min="0" max="215" step="1" value="45" data-i18n-aria="pf_q" aria-label="How many active members does your gym have?">
         <div class="cx-chips" id="cxChips">
           <button class="pf-btn" type="button" data-click="calcSet" data-click-arg="150">150</button>
           <button class="pf-btn" type="button" data-click="calcSet" data-click-arg="300">300</button>
           <button class="pf-btn" type="button" data-click="calcSet" data-click-arg="500">500</button>
           <button class="pf-btn" type="button" data-click="calcSet" data-click-arg="1000">1,000</button>
-          <button class="pf-btn" type="button" data-click="calcSet" data-click-arg="1500">1,500</button>
-          <button class="pf-btn" type="button" data-click="calcSet" data-click-arg="1600">1,500+</button>
+          <button class="pf-btn" type="button" data-click="calcSet" data-click-arg="2000">2,000</button>
+          <button class="pf-btn" type="button" data-click="calcSet" data-click-arg="3000">3,000</button>
         </div>
       </div>
       <div class="cx-field">
@@ -863,7 +863,7 @@
       </ul>
     </div>
     <div class="cx-out">
-      <div class="cx-std" id="cxStd">
+      <div class="cx-std">
         <div class="cx-k" data-i18n="cx_price">سعرك</div>
         <div class="cx-total" aria-live="polite"><b class="p-price" id="cxTotal" dir="ltr"></b><span data-i18n="cx_mo">شهرياً</span></div>
         <div class="cx-min" id="cxMin"></div>
@@ -874,12 +874,6 @@
         </dl>
         <button class="btn-teal lg" id="calcBtn" data-i18n="ctaM" data-click="goRegister">ابدأ مجاناً لمدة 30 يوماً</button>
       </div>
-      <div class="cx-ent" id="cxEnt" hidden>
-        <div class="p-tier">ENTERPRISE</div>
-        <div class="p-price word" data-i18n="ent_custom">حسب الطلب</div>
-        <p id="cxOver"></p>
-        <button class="btn-teal lg" id="calcEntBtn" data-i18n="ent" data-click="goContact">تواصل معنا ←</button>
-      </div>
       <p class="wa-inline"><span data-i18n="wa_pr_q">عندك سؤال عن سعرك؟</span> <a class="wa-link wa-cta" data-wa="pricing" href="https://wa.me/201149421081" target="_blank" rel="noopener"><svg viewBox="0 0 32 32" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M16.04 3C9 3 3.3 8.66 3.3 15.67c0 2.24.6 4.43 1.73 6.36L3.2 28.8l6.95-1.8a12.8 12.8 0 0 0 5.89 1.43h.01c7.03 0 12.75-5.66 12.75-12.67C28.8 8.66 23.08 3 16.04 3zm0 23.24h-.01a10.6 10.6 0 0 1-5.38-1.47l-.39-.23-4.13 1.07 1.1-4-.25-.41a10.42 10.42 0 0 1-1.62-5.53c0-5.8 4.75-10.53 10.6-10.53 2.83 0 5.49 1.1 7.49 3.09a10.43 10.43 0 0 1 3.1 7.45c0 5.81-4.75 10.56-10.51 10.56zm5.81-7.88c-.32-.16-1.88-.92-2.17-1.03-.29-.1-.5-.16-.71.16-.21.31-.82 1.03-1 1.24-.19.21-.37.24-.69.08-.32-.16-1.34-.49-2.56-1.57-.95-.84-1.59-1.88-1.77-2.2-.19-.31-.02-.48.14-.64.14-.14.32-.37.48-.55.16-.19.21-.32.32-.53.1-.21.05-.4-.03-.55-.08-.16-.71-1.71-.98-2.34-.26-.62-.52-.53-.71-.54h-.61c-.21 0-.55.08-.84.39-.29.31-1.1 1.07-1.1 2.62s1.13 3.04 1.29 3.25c.16.21 2.22 3.37 5.38 4.72.75.32 1.34.52 1.8.66.75.24 1.44.2 1.98.12.6-.09 1.88-.76 2.14-1.5.27-.74.27-1.37.19-1.5-.08-.13-.29-.21-.61-.37z"/></svg><span data-i18n="wa_pr_a">اسألنا على واتساب</span></a></p>
     </div>
   </div>
@@ -887,7 +881,7 @@
   <div class="inc-grid">
     <div class="p-card featured fade d1">
       <h3 class="inc-h" data-i18n="cx_inc">كل شيء مشمول، لكل جيم</h3>
-      <ul class="p-feats two">
+      <ul class="p-feats grid">
         <li data-i18n="f_brand">تطبيق باسم جيمك واللوجو والألوان</li>
         <li data-i18n="f_dash">الاستقبال والمدفوعات والموظفون</li>
         <li data-i18n="f_qr">تسجيل الأعضاء بكود QR</li>
@@ -898,22 +892,6 @@
         <li data-i18n-html="f_partner3">خصومات الشركاء <span class="soon">قريباً</span></li>
       </ul>
       <p class="inc-add" data-i18n="cx_add">إضافات اختيارية بسعر منفصل: التدريب بالذكاء الاصطناعي ورسائل واتساب.</p>
-    </div>
-    <div class="p-card enterprise fade d2">
-      <div class="p-tier">ENTERPRISE</div>
-      <div class="p-price word" data-i18n="ent_custom">حسب الطلب</div>
-      <div class="p-members"><svg aria-hidden="true"><use href="#ic-users"/></svg><span data-i18n="m_ent">أكثر من 1,500 عضو أو إعداد خاص</span></div>
-      <ul class="p-feats">
-        <li data-i18n="f_all_pro">كل ما في السعر الأساسي</li>
-        <li data-i18n="f_branding">هوية بصرية مخصصة بالكامل</li>
-        <li data-i18n="f_white">إمكانية العلامة البيضاء</li>
-        <li data-i18n="f_manager">مدير حساب خاص</li>
-        <li data-i18n="f_priority">دعم بأولوية</li>
-        <li data-i18n="f_integr">ربط مع أنظمتك الحالية</li>
-        <li data-i18n-html="f_api_wh">ربط برمجي (API و Webhooks) <span class="soon">قريباً</span></li>
-        <li data-i18n="f_sla">اتفاقية مستوى الخدمة (SLA)</li>
-      </ul>
-      <button class="btn-sm-outline" id="entBtn" data-i18n="ent" data-click="goContact">تواصل معنا ←</button>
     </div>
   </div>
 
@@ -943,6 +921,28 @@
     <button class="btn-outline" id="refBtn" data-i18n="ref" data-click="goRefer">شارك Refka على واتساب ←</button>
   </div>
 
+</section>
+
+<!-- ENTERPRISE: a custom setup for a gym of any size. It has nothing to do with the number of members. -->
+<section class="sec" id="enterprise" aria-labelledby="entH2">
+  <div class="ent-card fade">
+    <div class="ent-l">
+      <div class="p-tier">ENTERPRISE</div>
+      <h2 id="entH2" data-i18n="ent_h2">تريد Refka مصمَّمة خصيصاً لجيمك؟</h2>
+      <p data-i18n="ent_p">لأي جيم، مهما كان عدد أعضائه، يريد شيئاً خاصاً به: هويتك في كل مكان، وأنظمتك مربوطة، ومدير حساب مخصص لك. قل لنا ما تحتاجه ونرسل لك عرض سعر.</p>
+      <div class="ent-cta"><button class="btn-teal lg" id="entBtn" data-i18n="ent" data-click="goContact">تواصل معنا ←</button><span class="ent-price" data-i18n="ent_custom">حسب الطلب</span></div>
+    </div>
+    <ul class="p-feats">
+      <li data-i18n="f_all_pro">كل ما في السعر الأساسي</li>
+      <li data-i18n="f_branding">هوية بصرية مخصصة بالكامل</li>
+      <li data-i18n="f_white">إمكانية العلامة البيضاء</li>
+      <li data-i18n="f_manager">مدير حساب خاص</li>
+      <li data-i18n="f_priority">دعم بأولوية</li>
+      <li data-i18n="f_integr">ربط مع أنظمتك الحالية</li>
+      <li data-i18n="f_sla">اتفاقية مستوى الخدمة (SLA)</li>
+      <li data-i18n-html="f_api_wh">ربط برمجي (API و Webhooks) <span class="soon">قريباً</span></li>
+    </ul>
+  </div>
 </section>
 
 <!-- FAQ: native <details>, works without JavaScript -->
@@ -1146,7 +1146,7 @@
     <p>Gym owners are responsible for their gym's compliance with applicable local laws, including laws governing the collection of member data and parental consent for minors.</p>
 
     <h2>4. Subscription Plans and Payment</h2>
-    <p>Refka is priced per active member. Active members are members with a running membership, including grace days; frozen, expired and cancelled members do not count. The monthly price is the sum of a rate per active member that falls as the gym grows (one rate for members 1 to 300, a lower rate for members 301 to 1,000, and a lower rate again for members 1,001 to 1,500), subject to a minimum monthly price. The rates and the minimum for your country are shown in the Pricing section of our website. For more than 1,500 active members, or a custom setup, the price is agreed with you in writing. You are billed every 3 months in advance for three times the monthly price; the number of active members is taken at the start of each billing period and does not change your invoice until the next one. AI coaching and WhatsApp messages are optional add-ons, priced separately and charged only if you turn them on. When a gym owner runs more than one branch, each branch is priced on its own active members and every branch after the most expensive one is billed at 15% off, on one invoice. Customers who agreed other prices or terms with us in writing before this change keep them for the period agreed.</p>
+    <p>Refka is priced per active member. Active members are members with a running membership, including grace days; frozen, expired and cancelled members do not count. The monthly price is the sum of a rate per active member that falls as the gym grows (one rate for members 1 to 300, a lower rate for members 301 to 1,000, and a lower rate again for every member above 1,000), subject to a minimum monthly price. The rates and the minimum for your country are shown in the Pricing section of our website. There is no limit on the number of active members. Enterprise is an optional custom setup, available to gyms of any size; its price is agreed with you in writing. You are billed every 3 months in advance for three times the monthly price; the number of active members is taken at the start of each billing period and does not change your invoice until the next one. AI coaching and WhatsApp messages are optional add-ons, priced separately and charged only if you turn them on. When a gym owner runs more than one branch, each branch is priced on its own active members and every branch after the most expensive one is billed at 15% off, on one invoice. Customers who agreed other prices or terms with us in writing before this change keep them for the period agreed.</p>
     <p>In Egypt, Saudi Arabia, the United Arab Emirates and the euro countries, prices are fixed in the local currency. Elsewhere, prices are set in US dollars per geographic zone and shown in your local currency for reference. Your zone and currency are set by your gym's country at registration. All prices are exclusive of applicable taxes, which will be added at checkout where required by law.</p>
     <p>Subscriptions paid by card renew automatically at the end of each billing period unless cancelled before the renewal date, and you authorize Refka (via Stripe or Paymob) to charge your card for all amounts due. For payment methods that do not renew automatically, such as InstaPay or Vodafone Cash in Egypt, we send you a payment link before each renewal date.</p>
     <div class="modal-warning">
@@ -1154,7 +1154,7 @@
     </div>
 
     <h2>5. Free Trial</h2>
-    <p>New gym owner accounts receive a 30-day free trial with access to all standard features, for up to 1,500 active members. Optional add-ons are not part of the trial. No credit card is required to start a trial. If you choose to continue during the trial, you keep your remaining free days and the paid subscription starts when the trial ends. At the end of the trial period, your account will be paused unless you choose to continue with a paid subscription. Member data is kept for 90 days after the account is paused, then permanently deleted unless you reactivate.</p>
+    <p>New gym owner accounts receive a 30-day free trial with access to all standard features. Optional add-ons are not part of the trial. No credit card is required to start a trial. If you choose to continue during the trial, you keep your remaining free days and the paid subscription starts when the trial ends. At the end of the trial period, your account will be paused unless you choose to continue with a paid subscription. Member data is kept for 90 days after the account is paused, then permanently deleted unless you reactivate.</p>
     <p>Refka reserves the right to modify or discontinue the free trial offer at any time without notice. One free trial per gym owner. Trial abuse, including creating multiple accounts to extend trial access, is grounds for immediate account termination.</p>
 
     <h2>6. Cancellation and Refunds</h2>
@@ -1446,9 +1446,9 @@
   </div>
 </div>
 
-<script src="/assets/js/i18n/en.js?v=3e93cf49bc" defer></script>
-<script src="/assets/js/app.js?v=3e93cf49bc" defer></script>
-<script src="/assets/js/form.js?v=3e93cf49bc" defer></script>
-<script src="/assets/js/motion.js?v=3e93cf49bc" defer></script>
+<script src="/assets/js/i18n/en.js?v=b316230758" defer></script>
+<script src="/assets/js/app.js?v=b316230758" defer></script>
+<script src="/assets/js/form.js?v=b316230758" defer></script>
+<script src="/assets/js/motion.js?v=b316230758" defer></script>
 </body>
 </html>

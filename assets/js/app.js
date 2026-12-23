@@ -146,9 +146,9 @@ var _lang = 'en';
 // + GCC per v3.0). Display currency = visitor's country.
 // ═══════════════════════════════════════════════════════════════
 // One price per ACTIVE member, falling as the gym grows. `u` is the base unit of a zone or currency:
-// members 1-300 cost 3u each, 301-1,000 cost 2u, 1,001-1,500 cost 1u. `min` is the lowest monthly price.
-// Above MAX_STD active members the price is agreed with the owner (Enterprise).
-var BANDS = [[300, 3], [1000, 2], [1500, 1]], MAX_STD = 1500;
+// members 1-300 cost 3u each, 301-1,000 cost 2u, every member above 1,000 costs 1u. `min` is the lowest monthly price.
+// There is no member limit. Enterprise is a custom setup for a gym of any size, never a size limit.
+var BANDS = [[300, 3], [1000, 2], [Infinity, 1]];
 var RATES = { A: { u: 0.05, min: 20, fee: 40 }, B: { u: 0.03, min: 12, fee: 15 } };   // USD; fee = what a member pays the gym (starting value of the calculator only)
 var ZONE_A = ('US CA GB DE FR AE SA QA KW BH OM JP KR SG AU NZ HK IL CH NL BE AT DK SE NO FI IE ES IT PT PL CZ ' +
               'SI EE SK HU LV LT HR MT CY IS LU GR TW MO SM AD PR').split(' ');
@@ -287,7 +287,7 @@ function quote(n) {
     var c = Math.max(0, Math.min(n, b[0]) - prev), l = { from: prev + 1, to: b[0], count: c, rate: R.u * b[1], amount: c * R.u * b[1] };
     prev = b[0]; sum += l.amount; return l;
   });
-  return { n: n, lines: lines, sum: sum, min: R.min, total: Math.max(R.min, Math.round(sum * 100) / 100), floor: sum < R.min, custom: n > MAX_STD };
+  return { n: n, lines: lines, sum: sum, min: R.min, total: Math.max(R.min, Math.round(sum * 100) / 100), floor: sum < R.min };
 }
 // Small amounts keep their decimals (0.15), whole ones stay clean (EGP 1,300).
 function fmtRate(v) {
@@ -355,6 +355,9 @@ function calcNum(s) {
   s = String(s).replace(/[٠-٩]/g, function (d) { return d.charCodeAt(0) - 0x0660; }).replace(/[۰-۹]/g, function (d) { return d.charCodeAt(0) - 0x06F0; });
   return s.replace(/[^0-9]/g, '');
 }
+// The slider moves 10 members a step up to 1,500, then 50 a step up to 5,000. The box takes any number.
+function posToN(p) { p = +p; return p <= 145 ? 50 + p * 10 : 1500 + (p - 145) * 50; }
+function nToPos(n) { return Math.max(0, Math.min(215, n <= 1500 ? Math.round((n - 50) / 10) : 145 + Math.round((n - 1500) / 50))); }
 function calcSet(n, from) {
   n = Math.max(1, Math.min(99999, Math.round(+n) || 1));
   CALC.n = n;
@@ -368,25 +371,23 @@ function renderCalc(from) {
   var q = quote(CALC.n), r = g('cxRange'), N = g('cxN'), Fe = g('cxFee');
   if (from !== 'n') N.value = fmtNum(CALC.n);
   if (from !== 'fee') Fe.value = fmtNum(CALC.fee);
-  r.value = Math.min(CALC.n, +r.max);
+  if (from !== 'r') r.value = nToPos(CALC.n);
   r.style.setProperty('--fill', ((r.value - r.min) / (r.max - r.min) * 100).toFixed(2) + '%');
-  r.setAttribute('aria-valuetext', q.custom ? fmtNum(MAX_STD) + '+' : fmtNum(CALC.n));
+  r.setAttribute('aria-valuetext', fmtNum(CALC.n));
   g('cxCur').textContent = _cur;
   box.querySelectorAll('.cx-chips .pf-btn').forEach(function (b) {
-    var v = +b.getAttribute('data-click-arg'), on = v > MAX_STD ? q.custom : v === CALC.n;
-    b.textContent = v > MAX_STD ? fmtNum(MAX_STD) + '+' : fmtNum(v);
+    var v = +b.getAttribute('data-click-arg'), on = v === CALC.n;
+    b.textContent = fmtNum(v);
     b.classList.toggle('on', on); b.setAttribute('aria-pressed', on ? 'true' : 'false');
   });
   [].forEach.call(g('cxBands').children, function (li, i) {
-    var l = q.lines[i], on = l.count > 0 && !q.custom;
+    var l = q.lines[i], on = l.count > 0, last = l.to === Infinity;
     li.classList.toggle('on', on);
-    li.querySelector('.cx-bl').textContent = i ? tr('cx_next', { a: fmtNum(l.from), b: fmtNum(l.to) }) : tr('cx_first', { n: fmtNum(l.to) });
+    li.querySelector('.cx-bl').textContent = last ? tr('cx_above', { n: fmtNum(l.from - 1) }) : i ? tr('cx_next', { a: fmtNum(l.from), b: fmtNum(l.to) }) : tr('cx_first', { n: fmtNum(l.to) });
     li.querySelector('.cx-br').textContent = fmtRate(l.rate);
     li.querySelector('.cx-ba').textContent = on ? '× ' + fmtNum(l.count) + ' = \u2068' + fmtSum(l.amount) + '\u2069' : '';
-    li.querySelector('i').style.setProperty('--w', (on ? l.count / (l.to - l.from + 1) * 100 : 0) + '%');
+    li.querySelector('i').style.setProperty('--w', (on ? Math.min(1, l.count / (last ? 4000 : l.to - l.from + 1)) * 100 : 0) + '%');
   });
-  g('cxStd').hidden = q.custom; g('cxEnt').hidden = !q.custom;
-  g('cxOver').textContent = tr('cx_over', { n: fmtNum(MAX_STD) });
   g('cxTotal').textContent = fmtSum(q.total);
   g('cxMin').textContent = tr('cx_min', { p: fmtSum(q.min) }); g('cxMin').classList.toggle('on', q.floor);
   g('cxAvg').textContent = fmtRate(Number((q.total / q.n).toPrecision(3)));
@@ -404,7 +405,7 @@ function renderCalc(from) {
     if (m) CALC.n = Math.min(m, 99999);
     if (f) CALC.fee = f;
   } catch (e) {}
-  g('cxRange').addEventListener('input', function () { calcSet(this.value); });
+  g('cxRange').addEventListener('input', function () { calcSet(posToN(this.value), 'r'); });
   g('cxN').addEventListener('input', function () { var v = +calcNum(this.value); if (v) calcSet(v, 'n'); });
   g('cxFee').addEventListener('input', function () { CALC.fee = +calcNum(this.value); renderCalc('fee'); });
   ['cxN', 'cxFee'].forEach(function (id) {
@@ -801,8 +802,7 @@ function trackCTA(location, plan) {
 }
 (function() {
   [['navCta','navbar',null], ['mobCta','mobile_menu',null], ['ctaMain','hero',null],
-   ['calcBtn','pricing',null], ['calcEntBtn','pricing','enterprise'],
-   ['entBtn','pricing','enterprise'], ['refBtn','referral',null], ['ctaEnd','closing',null]
+   ['calcBtn','pricing',null], ['entBtn','enterprise','enterprise'], ['refBtn','referral',null], ['ctaEnd','closing',null]
   ].forEach(function(m) { var el = g(m[0]); if (el) el.addEventListener('click', function(){ trackCTA(m[1], m[2]); }); });
   var hit = {};
   window.addEventListener('scroll', function() {
@@ -869,7 +869,7 @@ function swapPair() { setPair(_pair === 'm' ? 'w' : 'm'); }
 // ═══════════════════════════════════════════════════════════════
 var WA_NUMBER = '201149421081';
 function setWhatsApp() {
-  var t = T[_lang] || T.en, msg = t.wa_msg || T.en.wa_msg, cname = _country, q = quote(CALC.n), price = q.custom ? (t.ent_custom || T.en.ent_custom) : fmtSum(q.total);
+  var t = T[_lang] || T.en, msg = t.wa_msg || T.en.wa_msg, cname = _country, q = quote(CALC.n), price = fmtSum(q.total);
   try { cname = new Intl.DisplayNames([numLocale(), 'en'], { type: 'region' }).of(_country); } catch (e) {}
   document.querySelectorAll('#waBtn, #waBubbleLink, .wa-link').forEach(function(a) {
     var ctx = a.getAttribute('data-wa'), m = (ctx && t['wa_msg_' + ctx]) || msg;   // a link knows where it sits: pricing, setup

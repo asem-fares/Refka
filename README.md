@@ -46,7 +46,7 @@ in boot.js, a button in the language picker and an hreflang line in index.html a
 
 **Change prices.** Refka is priced per active member. `BANDS`, `RATES` (USD, per zone) and `FIXED`
 (EGP, SAR, AED, EUR) at the top of `assets/js/app.js`; `quote(n)` is the only function that works out a price.
-`MAX_STD` is where Enterprise (custom price) starts. When a price changes, also update the `offers` block in
+There is no member limit; Enterprise is a custom setup for a gym of any size, in its own section. When a price changes, also update the `offers` block in
 `index.html` and section 4 of the Terms. Zone A is the `ZONE_A` country list; every other country is Zone B.
 The zone comes from the gym's country, never from the visitor's IP.
 
