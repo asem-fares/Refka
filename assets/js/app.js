@@ -1,4 +1,4 @@
-/* Refka website: page behaviour: menu, background, pricing engine, language, phone demos, owner app, modals, WhatsApp. Classic scripts, loaded with defer in this order:
+/* Refka website: page behaviour: menu, background, demo currency, language, phone demos, owner app, modals, WhatsApp. Classic scripts, loaded with defer in this order:
    boot.js (in <head>) -> i18n/en.js -> app.js -> form.js. No build step. */
 // ─── NON-LANG JS (mobile menu, canvas, scroll, fade) ─────────
 // MOBILE MENU
@@ -141,17 +141,9 @@ function g(id) { return document.getElementById(id); }
 var _lang = 'en';
 
 // ═══════════════════════════════════════════════════════════════
-// PRICING ENGINE  (source of truth: Refka Pricing Reference v3.0)
-// USD base prices per zone. Zone = gym country (IMF Advanced list
-// + GCC per v3.0). Display currency = visitor's country.
+// MONEY IN THE DEMOS: the owner and member phones show amounts in the visitor's currency.
+// Refka's own price is not on the site: owners ask for it ("Contact us" and WhatsApp in the pricing section).
 // ═══════════════════════════════════════════════════════════════
-// One price per ACTIVE member, falling as the gym grows. `u` is the base unit of a zone or currency:
-// members 1-300 cost 3u each, 301-1,000 cost 2u, every member above 1,000 costs 1u. `min` is the lowest monthly price.
-// There is no member limit. Enterprise is a custom setup for a gym of any size, never a size limit.
-var BANDS = [[300, 3], [1000, 2], [Infinity, 1]];
-var RATES = { A: { u: 0.05, min: 20, fee: 40 }, B: { u: 0.03, min: 12, fee: 15 } };   // USD; fee = what a member pays the gym (starting value of the calculator only)
-var ZONE_A = ('US CA GB DE FR AE SA QA KW BH OM JP KR SG AU NZ HK IL CH NL BE AT DK SE NO FI IE ES IT PT PL CZ ' +
-              'SI EE SK HU LV LT HR MT CY IS LU GR TW MO SM AD PR').split(' ');
 var EURO = 'DE FR NL BE AT FI IE ES IT PT SI EE SK LV LT HR MT CY LU GR BG SM AD MC ME XK'.split(' ');   // Bulgaria: euro since 1 Jan 2026
 var CUR = {
   EG:'EGP', SA:'SAR', AE:'AED', QA:'QAR', KW:'KWD', BH:'BHD', OM:'OMR', JO:'JOD', MA:'MAD', TN:'TND', DZ:'DZD',
@@ -174,23 +166,9 @@ var FX = { USD:1, EUR:0.8887, JPY:158.02, CZK:21.615, DKK:6.6425, GBP:0.74989, H
   SAR:3.75, AED:3.6725, QAR:3.64, KWD:0.307, BHD:0.376, OMR:0.3845, JOD:0.709, EGP:52.98, ALL:81.20 };
 if (window.REFKA_FX) { for (var k in window.REFKA_FX) FX[k] = window.REFKA_FX[k]; }
 
-// FIXED LOCAL PRICES (zone:currency). A gym billed in one of these currencies always sees and
-// pays these exact amounts: they never move with the exchange rate. Review them every quarter.
-// Every other country is billed in US dollars; its local amount is shown as an estimate.
-var FIXED = {
-  'B:EGP': { u: 1,    min: 399, fee: 500 },
-  'A:SAR': { u: 0.2,  min: 79,  fee: 200 },
-  'A:AED': { u: 0.2,  min: 79,  fee: 200 },
-  'A:EUR': { u: 0.05, min: 19,  fee: 35 }
-};
-function fixedList() { return FIXED[_zone + ':' + _cur] || null; }
+// Country detection lives in boot.js (it runs before the page is drawn).
+var _country = 'US', _cur = 'USD';
 
-// Country detection and the time-zone table live in boot.js (they run before the page is drawn).
-var TZ = RFK.TZ;
-
-var _country = 'US', _zone = 'A', _cur = 'USD';
-
-function zoneOf(cc) { return ZONE_A.indexOf(cc) > -1 ? 'A' : 'B'; }
 function curOf(cc) { var c = CUR[cc] || 'USD'; return FX[c] ? c : 'USD'; }
 
 function detectCountry() { return RFK.country; }
@@ -273,36 +251,9 @@ function fmtNum(v) {
   try { return new Intl.NumberFormat(numLocale()).format(v); } catch(e) { return String(v); }
 }
 
-// The rate card in the visitor's currency. Converted rates are rounded once, here, so the lines always add up to the total.
-function rateCard() {
-  var F = fixedList(); if (F) return F;
-  var R = RATES[_zone]; if (_cur === 'USD') return R;
-  var u = R.u * FX[_cur];
-  return { u: Number(u >= 0.025 && u < 0.1 ? u.toFixed(2) : u.toPrecision(2)), min: nice(R.min * FX[_cur]), fee: nice(R.fee * FX[_cur]) };
-}
-// The price of a gym with n active members. The only place where a price is worked out.
-function quote(n) {
-  var R = rateCard(), prev = 0, sum = 0;
-  var lines = BANDS.map(function (b) {
-    var c = Math.max(0, Math.min(n, b[0]) - prev), l = { from: prev + 1, to: b[0], count: c, rate: R.u * b[1], amount: c * R.u * b[1] };
-    prev = b[0]; sum += l.amount; return l;
-  });
-  return { n: n, lines: lines, sum: sum, min: R.min, total: Math.max(R.min, Math.round(sum * 100) / 100), floor: sum < R.min };
-}
-// Small amounts keep their decimals (0.15), whole ones stay clean (EGP 1,300).
-function fmtRate(v) {
-  var d = 0; while (d < 4 && Math.abs(v * Math.pow(10, d) - Math.round(v * Math.pow(10, d))) > 1e-6) d++;
-  if (d === 1) d = 2;
-  try { return new Intl.NumberFormat(numLocale(), { style: 'currency', currency: _cur, minimumFractionDigits: d, maximumFractionDigits: d }).format(v); }
-  catch (e) { return _cur + ' ' + v.toFixed(d); }
-}
-function fmtSum(v) { return fmtRate(v >= 1000 ? Math.round(v) : Math.round(v * 100) / 100); }
-
-function renderPrices() {
-  var F = fixedList();
-  if (typeof renderCalc === 'function') renderCalc();
+function renderMoney() {
   document.querySelectorAll('[data-usd]').forEach(function(el) { el.textContent = fmt(local(+el.dataset.usd)); });
-  var t = T[_lang] || T.en, n = g('locNote');
+  var t = T[_lang] || T.en;
   // Payment methods follow the visitor's country: Egypt shows InstaPay and Vodafone Cash.
   var eg = _country === 'EG';
   document.documentElement.classList.toggle('cc-eg', eg);
@@ -310,110 +261,7 @@ function renderPrices() {
   document.querySelectorAll('[data-pm]').forEach(function(el) { var k = PM[el.getAttribute('data-pm')]; el.textContent = t[k] || T.en[k]; });
   if (typeof setWhatsApp === 'function') setWhatsApp();
   if (typeof renderOwnerApp === 'function') renderOwnerApp();
-  fitText();
-  if (n) n.textContent = (F ? (t.loc_fixed || T.en.loc_fixed) : (_cur === 'USD' ? t.loc_usd : t.loc_conv)) + ' ' + t.loc_final;
 }
-
-function buildCountrySelect() {
-  var sel = g('countrySel'); if (!sel) return;
-  var seen = {}, list = [];
-  Object.keys(CUR).concat(ZONE_A, Object.keys(TZ).map(function(k){ return TZ[k]; })).forEach(function(c) {
-    if (!seen[c]) { seen[c] = 1; list.push(c); }
-  });
-  if (!seen[_country]) list.push(_country);
-  var dn = null;
-  try { dn = new Intl.DisplayNames([numLocale(), 'en'], { type:'region' }); } catch(e) {}
-  var rows = list.map(function(c) {
-    var name = c; try { name = dn ? dn.of(c) : c; } catch(e) {}
-    return { c:c, name:name };
-  });
-  try {
-    var coll = new Intl.Collator(numLocale());
-    rows.sort(function(a,b){ return coll.compare(a.name, b.name); });
-  } catch(e) { rows.sort(function(a,b){ return a.name < b.name ? -1 : 1; }); }
-  sel.innerHTML = '';
-  rows.forEach(function(r) {
-    var o = document.createElement('option');
-    o.value = r.c; o.textContent = r.name + ' (' + curOf(r.c) + ')';
-    if (r.c === _country) o.selected = true;
-    sel.appendChild(o);
-  });
-}
-
-function setCountry(cc, remember) {
-  _country = cc; _zone = zoneOf(cc); _cur = curOf(cc);
-  if (remember) { try { localStorage.setItem('rfk_cc', cc); } catch(e) {} }
-  var sel = g('countrySel'); if (sel && sel.value !== cc) sel.value = cc;
-  if (_lang === 'ar') { applyLang('ar'); if (window.rfkSetPair) window.rfkSetPair(); return; }
-  renderPrices();
-}
-
-// ─── PRICE CALCULATOR ────────────────────────────────────────
-// A link can open it ready filled: refka.tech/?country=EG&members=500&fee=600#pricing
-var CALC = { n: 500, fee: null, cur: null };
-function calcNum(s) {
-  s = String(s).replace(/[٠-٩]/g, function (d) { return d.charCodeAt(0) - 0x0660; }).replace(/[۰-۹]/g, function (d) { return d.charCodeAt(0) - 0x06F0; });
-  return s.replace(/[^0-9]/g, '');
-}
-// The slider moves 10 members a step up to 1,500, then 50 a step up to 5,000. The box takes any number.
-function posToN(p) { p = +p; return p <= 145 ? 50 + p * 10 : 1500 + (p - 145) * 50; }
-function nToPos(n) { return Math.max(0, Math.min(215, n <= 1500 ? Math.round((n - 50) / 10) : 145 + Math.round((n - 1500) / 50))); }
-function calcSet(n, from) {
-  n = Math.max(1, Math.min(99999, Math.round(+n) || 1));
-  CALC.n = n;
-  renderCalc(from);
-}
-function renderCalc(from) {
-  var box = g('calc'); if (!box) return;
-  var t = T[_lang] || T.en;
-  function tr(k, v) { return String(t[k] !== undefined ? t[k] : T.en[k]).replace(/\{(\w+)\}/g, function (x, i) { return v && v[i] !== undefined ? v[i] : x; }); }
-  if (CALC.cur !== _cur) { if (CALC.cur !== null || CALC.fee === null) CALC.fee = rateCard().fee; CALC.cur = _cur; }   // a new currency starts from its own typical fee
-  var q = quote(CALC.n), r = g('cxRange'), N = g('cxN'), Fe = g('cxFee');
-  if (from !== 'n') N.value = fmtNum(CALC.n);
-  if (from !== 'fee') Fe.value = fmtNum(CALC.fee);
-  if (from !== 'r') r.value = nToPos(CALC.n);
-  r.style.setProperty('--fill', ((r.value - r.min) / (r.max - r.min) * 100).toFixed(2) + '%');
-  r.setAttribute('aria-valuetext', fmtNum(CALC.n));
-  g('cxCur').textContent = _cur;
-  box.querySelectorAll('.cx-chips .pf-btn').forEach(function (b) {
-    var v = +b.getAttribute('data-click-arg'), on = v === CALC.n;
-    b.textContent = fmtNum(v);
-    b.classList.toggle('on', on); b.setAttribute('aria-pressed', on ? 'true' : 'false');
-  });
-  [].forEach.call(g('cxBands').children, function (li, i) {
-    var l = q.lines[i], on = l.count > 0, last = l.to === Infinity;
-    li.classList.toggle('on', on);
-    li.querySelector('.cx-bl').textContent = last ? tr('cx_above', { n: fmtNum(l.from - 1) }) : i ? tr('cx_next', { a: fmtNum(l.from), b: fmtNum(l.to) }) : tr('cx_first', { n: fmtNum(l.to) });
-    li.querySelector('.cx-br').textContent = fmtRate(l.rate);
-    li.querySelector('.cx-ba').textContent = on ? '× ' + fmtNum(l.count) + ' = \u2068' + fmtSum(l.amount) + '\u2069' : '';
-    li.querySelector('i').style.setProperty('--w', (on ? Math.min(1, l.count / (last ? 4000 : l.to - l.from + 1)) * 100 : 0) + '%');
-  });
-  g('cxTotal').textContent = fmtSum(q.total);
-  g('cxMin').textContent = tr('cx_min', { p: fmtSum(q.min) }); g('cxMin').classList.toggle('on', q.floor);
-  g('cxAvg').textContent = fmtRate(Number((q.total / q.n).toPrecision(3)));
-  var pct = q.total / (q.n * CALC.fee) * 100, ok = CALC.fee > 0;
-  g('cxPct').textContent = ok ? new Intl.NumberFormat(numLocale(), { style: 'percent', maximumFractionDigits: pct < 1 ? 2 : 1 }).format(pct / 100) : '-';
-  g('cxCov').textContent = ok ? fmtNum(Math.ceil(q.total / CALC.fee - 1e-9)) : '-';
-  window.PF_PICK = q.n <= 500 ? 'starter' : q.n <= 1500 ? 'growth' : q.n <= 3000 ? 'pro' : 'enterprise';   // the size suggested in the sign-up chat
-  if (typeof fitText === 'function') fitText();
-  if (typeof setWhatsApp === 'function') setWhatsApp();
-}
-(function () {
-  if (!g('calc')) return;
-  try {
-    var q = new URLSearchParams(location.search), m = +calcNum(q.get('members') || ''), f = +calcNum(q.get('fee') || '');
-    if (m) CALC.n = Math.min(m, 99999);
-    if (f) CALC.fee = f;
-  } catch (e) {}
-  g('cxRange').addEventListener('input', function () { calcSet(posToN(this.value), 'r'); });
-  g('cxN').addEventListener('input', function () { var v = +calcNum(this.value); if (v) calcSet(v, 'n'); });
-  g('cxFee').addEventListener('input', function () { CALC.fee = +calcNum(this.value); renderCalc('fee'); });
-  ['cxN', 'cxFee'].forEach(function (id) {
-    g(id).addEventListener('focus', function () { this.select(); });
-    g(id).addEventListener('blur', function () { if (id === 'cxFee' && !CALC.fee) CALC.fee = rateCard().fee; renderCalc(); });
-    g(id).addEventListener('keydown', function (e) { if (e.key === 'Enter') this.blur(); });
-  });
-})();
 
 // Live FX: the production server injects window.REFKA_FX (daily rates, USD base) before this script.
 // No third-party call from the browser (GDPR: no visitor IP sent to an FX provider without consent).
@@ -473,8 +321,7 @@ function applyLang(code) {
   if (can) can.href = 'https://refka.tech/' + (code === 'en' ? '' : code === 'ar' ? 'ar/' : '?lang=' + code);
   var md = document.querySelector('meta[name=description]'); if (md && t.metaDesc) md.content = t.metaDesc;
 
-  buildCountrySelect();
-  renderPrices();
+  renderMoney();
   if (window.gtag) gtag('event', 'language_change', { language: code });
   try { document.dispatchEvent(new Event('refka:lang')); } catch (e) {}
 }
@@ -512,15 +359,9 @@ function applyLang(code) {
   });
 })();
 
-// Init: country first (prices), then language (renders everything)
+// Init: country first (currency), then language (renders everything)
 (function() {
-  var cc = detectCountry();
-  _country = cc; _zone = zoneOf(cc); _cur = curOf(cc);
-  var sel = g('countrySel');
-  if (sel) sel.addEventListener('change', function() {
-    setCountry(sel.value, true);
-    if (window.gtag) gtag('event', 'country_change', { country: sel.value });
-  });
+  _country = detectCountry(); _cur = curOf(_country);
 
   // boot.js already chose the language and started loading its file; apply it as soon as it is here.
   RFK.whenLang(RFK.lang, function(code) {
@@ -610,7 +451,7 @@ function setLang(code) {
 // and times follow their language. Every amount comes from one monthly
 // fee, so the sums on the screens always add up.
 // ═══════════════════════════════════════════════════════════════
-// (renderPrices runs before this part of the file, so no top-level vars here: only function declarations)
+// (renderMoney runs before this part of the file, so no top-level vars here: only function declarations)
 function oaMoney() {
   var fee = local(17.9), short = local(3.8);   // one month at the demo gym: EGP 950 at the base rate
   return {
@@ -743,58 +584,31 @@ if (document.fonts && document.fonts.ready) document.fonts.ready.then(function (
   show(0);
 })();
 
-// Long words ("Индивидуально", "Indywidualnie") shrink to fit the price box instead of spilling out.
-function fitText() {
-  document.querySelectorAll('.p-price').forEach(function (el) {
-    el.style.fontSize = '';
-    var size = parseFloat(getComputedStyle(el).fontSize) || 40;
-    while (el.scrollWidth > el.clientWidth + 1 && size > 18) { size -= 1; el.style.fontSize = size + 'px'; }
-  });
-}
+// The WhatsApp button is always on screen. On phones it also says "Ask us" once, after the first screen is scrolled past.
 (function () {
-  var t = null;
-  window.addEventListener('resize', function () { clearTimeout(t); t = setTimeout(fitText, 150); });
-  if (document.fonts && document.fonts.ready) document.fonts.ready.then(fitText);
-})();
-
-// On phones the WhatsApp button would sit on top of the hero text and buttons: it waits until they scroll away.
-(function () {
-  var fab = g('waBtn'), ctas = document.querySelector('#hero .hero-text');   // the headline, text and buttons
-  if (!fab) return;
-  if (!ctas || !('IntersectionObserver' in window)) { fab.classList.remove('away'); return; }   // starts hidden in the HTML so it never flashes over the hero
+  var fab = g('waBtn'), hero = document.querySelector('#hero .hero-text');   // the headline, text and buttons
+  if (!fab || !hero || !('IntersectionObserver' in window)) return;
   var phone = window.matchMedia('(max-width: 900px)');
-  var r = ctas.getBoundingClientRect();   // decide before the first animation frame, so it never flashes over the buttons
-  if (phone.matches && r.top < window.innerHeight && r.bottom > 0) fab.classList.add('away');
-  // It also steps aside over the price calculator, where it would cover the numbers;
-  // the calculator has its own WhatsApp link.
-  var heroOn = phone.matches && r.top < window.innerHeight && r.bottom > 0, plansOn = false;
-  function place() { fab.classList.toggle('away', phone.matches && (heroOn || plansOn)); }
-  var plans = g('calc');
-  if (plans) new IntersectionObserver(function (es) { es.forEach(function (e) { plansOn = e.isIntersecting; place(); }); },
-    { rootMargin: '0px 0px -90px 0px' }).observe(plans);
   new IntersectionObserver(function (es) {
     es.forEach(function (e) {
-      heroOn = e.isIntersecting; place();
       var said = false; try { said = sessionStorage.getItem('rfk_wah') === '1'; } catch (x) {}
-      if (!e.isIntersecting && phone.matches && !said) {
-        try { sessionStorage.setItem('rfk_wah', '1'); } catch (x) {}
-        setTimeout(function () { fab.classList.add('hint'); setTimeout(function () { fab.classList.remove('hint'); }, 4200); }, 500);
-      }
+      if (e.isIntersecting || !phone.matches || said) return;
+      try { sessionStorage.setItem('rfk_wah', '1'); } catch (x) {}
+      setTimeout(function () { fab.classList.add('hint'); setTimeout(function () { fab.classList.remove('hint'); }, 4200); }, 500);
     });
-  }).observe(ctas);
+  }).observe(hero);
 })();
 
 // ─── CONVERSION TRACKING ─────────────────────────────────────
 function trackCTA(location, plan) {
   if (!window.gtag) return;
   gtag('event', 'begin_trial', {
-    cta_location: location, plan: plan || 'unspecified', zone: _zone, country: _country,
-    currency: _cur, members: CALC.n, language: _lang
+    cta_location: location, plan: plan || 'unspecified', country: _country, language: _lang
   });
 }
 (function() {
   [['navCta','navbar',null], ['mobCta','mobile_menu',null], ['ctaMain','hero',null],
-   ['calcBtn','pricing',null], ['entBtn','enterprise','enterprise'], ['refBtn','referral',null], ['ctaEnd','closing',null]
+   ['priceBtn','pricing',null], ['entBtn','enterprise','enterprise'], ['refBtn','referral',null], ['ctaEnd','closing',null]
   ].forEach(function(m) { var el = g(m[0]); if (el) el.addEventListener('click', function(){ trackCTA(m[1], m[2]); }); });
   var hit = {};
   window.addEventListener('scroll', function() {
@@ -846,7 +660,6 @@ function setPair(p) {
     box.setAttribute('data-ini', Array.from(String(t[k] || T.en[k] || ''))[0] || '');
   });
 }
-window.rfkSetPair = function () { setPair(_pair); };
 function swapPair() { setPair(_pair === 'm' ? 'w' : 'm'); }
 (function () {
   var cc = _country || 'US';
@@ -861,11 +674,11 @@ function swapPair() { setPair(_pair === 'm' ? 'w' : 'm'); }
 // ═══════════════════════════════════════════════════════════════
 var WA_NUMBER = '201149421081';
 function setWhatsApp() {
-  var t = T[_lang] || T.en, msg = t.wa_msg || T.en.wa_msg, cname = _country, q = quote(CALC.n), price = fmtSum(q.total);
+  var t = T[_lang] || T.en, msg = t.wa_msg || T.en.wa_msg, cname = _country;
   try { cname = new Intl.DisplayNames([numLocale(), 'en'], { type: 'region' }).of(_country); } catch (e) {}
   document.querySelectorAll('#waBtn, #waBubbleLink, .wa-link').forEach(function(a) {
     var ctx = a.getAttribute('data-wa'), m = (ctx && t['wa_msg_' + ctx]) || msg;   // a link knows where it sits: pricing, setup
-    a.href = 'https://wa.me/' + WA_NUMBER + '?text=' + encodeURIComponent(m.replace('{c}', cname).replace('{n}', fmtNum(CALC.n)).replace('{p}', price));
+    a.href = 'https://wa.me/' + WA_NUMBER + '?text=' + encodeURIComponent(m.replace('{c}', cname));
   });
 }
 (function() {

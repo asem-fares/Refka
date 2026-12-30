@@ -9,15 +9,13 @@ var CLICK_ACTIONS = {
   goRegister: function (arg) { goRegister(arg || null); },
   goRefer: function () { shareRefka(); },
   goContact: function () { goContact(); },
+  goPrice: function () { openSignup('price'); },
   closeMob: function () { closeMob(); },
   closeMobRegister: function () { closeMob(); goRegister(); },
   scrollHow: function () { var h = g('how'); if (h) h.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); },
   openModal: function (arg) { openModal(arg); },
-  closeModal: function (arg) { closeModal(arg); },
-  calcSet: function (arg) { calcSet(arg); if (window.gtag) gtag('event', 'price_calculator', { members: +arg }); }
+  closeModal: function (arg) { closeModal(arg); }
 };
-// The gym size picked in the price calculator is suggested in the sign-up chat.
-var PF_CHIP = { starter: '<500', growth: '500-1500', pro: '1500-3000', enterprise: '3000+' };
 document.addEventListener('click', function (e) {
   var el = e.target.closest ? e.target.closest('[data-click]') : null;
   if (!el) return;
@@ -145,7 +143,6 @@ function askStep() {
       st.opts.forEach(function (o) {
         var c = document.createElement('button'); c.type = 'button'; c.className = 'chat-chip';
         c.textContent = st.i18n ? tr(o[1]) : o[1];
-        if (st.k === 'members' && window.PF_PICK && PF_CHIP[window.PF_PICK] === o[0]) c.classList.add('suggest');   // what the owner chose in the calculator
         c.addEventListener('click', function () { answer(o[0], c.textContent); });
         row.appendChild(c);
       });
@@ -203,6 +200,7 @@ function waText() {
   lines.push(tr('ch_wa_need') + ' ' + a.need_t);
   if (_ch.plan) lines.push(tr('ch_wa_plan') + ' ' + PLAN_NAMES[_ch.plan]);
   if (a.ref) lines.push(tr('ch_wa_ref') + ' ' + a.ref);
+  if (_ch.mode === 'price') lines.push(tr('ch_wa_price'));
   return lines.join('\n');
 }
 
@@ -232,12 +230,12 @@ function saveLead() {
   var payload = {
     _subject: 'Refka lead: ' + a.gym + ', ' + a.city + ' (' + _country + ')',
     _template: 'table', _captcha: 'false',
-    'Type': _ch.mode === 'contact' ? 'Enterprise / contact' : 'Founding gym',
+    'Type': { contact: 'Enterprise / contact', price: 'Price request' }[_ch.mode] || 'Founding gym',
     'Plan': _ch.plan ? PLAN_NAMES[_ch.plan] : 'Not chosen',
     'Name': a.name, 'Gym': a.gym, 'City': a.city, 'Country (detected)': cName + ' (' + _country + ')',
     'Active members': a.members, 'First thing to fix': a.need_t + ' (' + a.need + ')',
     'WhatsApp': a.phone, 'Referred by': a.ref || '-',
-    'Language': _lang, 'Prices shown in': _cur, 'Price calculator': fmtNum(CALC.n) + ' members, ' + _cur + ' ' + quote(CALC.n).total + ' a month',
+    'Language': _lang,
     'Submitted (UTC)': new Date().toISOString().replace('T', ' ').slice(0, 16)
   };
   if (window.gtag) gtag('event', 'generate_lead', { plan: _ch.plan || 'none', type: _ch.mode, country: _country, language: _lang });
