@@ -63,7 +63,7 @@ document.addEventListener('keydown', function (e) {
 // APP_URL and every button sends gym owners straight to registration,
 // with their language, country and chosen plan.
 // ═══════════════════════════════════════════════════════════════
-var APP_URL = '/app/owner/';                        // the owner console, same site
+var APP_URL = '';                                   // empty: "Start free" opens the chat below. Put the new app's address here when it is live
 var LEADS_INBOX = 'community@refka.tech';
 var LEADS_ENDPOINT = 'https://formsubmit.co/ajax/' + LEADS_INBOX;
 var LIVE_HOST = /(^|\.)refka\.tech$/;               // only the real site sends emails
@@ -230,7 +230,7 @@ function saveLead() {
   var payload = {
     _subject: 'Refka lead: ' + a.gym + ', ' + a.city + ' (' + _country + ')',
     _template: 'table', _captcha: 'false',
-    'Type': { contact: 'Enterprise / contact', price: 'Price request' }[_ch.mode] || 'Founding gym',
+    'Type': { contact: 'Enterprise / contact', price: 'Price request' }[_ch.mode] || 'Free trial',
     'Plan': _ch.plan ? PLAN_NAMES[_ch.plan] : 'Not chosen',
     'Name': a.name, 'Gym': a.gym, 'City': a.city, 'Country (detected)': cName + ' (' + _country + ')',
     'Active members': a.members, 'First thing to fix': a.need_t + ' (' + a.need + ')',
