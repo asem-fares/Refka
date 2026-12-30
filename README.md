@@ -1,7 +1,7 @@
 # Refka website (refka.tech)
 
-The public marketing site for Refka: one page, 22 languages, local-currency pricing, and a
-"Start Free Trial" form that emails each request to the team. Plain HTML, CSS and JavaScript.
+The public marketing site for Refka: one page in 22 languages. Prices are on request: "Contact us" opens a
+short chat that emails each request to the team, and a WhatsApp button is always on screen. Plain HTML, CSS and JavaScript.
 No framework, no build step, no third-party requests except the form endpoint.
 
 The previous site is kept untouched on the `legacy-site` branch.
@@ -22,7 +22,7 @@ assets/css/fonts.css     self-hosted fonts (Sora, Inter, IBM Plex Sans Arabic)
 assets/css/site.css      all styles: layout, legibility layer, Arabic/RTL, form
 assets/js/boot.js        runs first (in <head>): picks country and language, sets lang/dir, starts the language file
 assets/js/i18n/<lang>.js translations: one file per language (en.js always loads; the visitor's language loads on demand)
-assets/js/app.js         menu, background, pricing engine, language switcher, member phone demo, owner app section, modals, WhatsApp button
+assets/js/app.js         menu, background, demo currency, language switcher, member phone demo, owner app section, modals, WhatsApp button
 assets/js/form.js        click handling, modal focus handling, the signup/contact form
 assets/fonts/            woff2 files + LICENSE.txt (SIL Open Font License)
 assets/icons/            favicon and app icons
@@ -44,17 +44,15 @@ first). Brand rules: "Refka" in Latin letters in every language, Arabic included
 the word Enterprise stays in English. A new language needs its file, its code in `LANGS`
 in boot.js, a button in the language picker and an hreflang line in index.html and sitemap.xml.
 
-**Change prices.** Refka is priced per active member. `BANDS`, `RATES` (USD, per zone) and `FIXED`
-(EGP, SAR, AED, EUR) at the top of `assets/js/app.js`; `quote(n)` is the only function that works out a price.
-There is no member limit; Enterprise is a custom setup for a gym of any size, in its own section. When a price changes, also update the `offers` block in
-`index.html` and section 4 of the Terms. Zone A is the `ZONE_A` country list; every other country is Zone B.
-The zone comes from the gym's country, never from the visitor's IP.
+**Prices are on request (since 31 Dec 2026).** The site shows no amounts, in the page, the scripts or the structured data.
+In the pricing section "Contact us" opens the chat (`openSignup('price')` in form.js) and the second button opens WhatsApp
+with `wa_msg_pricing`. To bring the price calculator back, revert the commit "Pricing on request"; that also restores the
+`offers` block in `index.html` and the sentence about published rates in section 4 of the Terms.
 
-**Send an owner a ready calculation.** `refka.tech/?country=EG&members=500&fee=600#pricing`
-(Arabic: `refka.tech/ar/?country=EG&members=500&fee=600#pricing`).
+**WhatsApp button.** `#waBtn` is always visible, phones included. The number is `WA_NUMBER` in `app.js` and in `form.js`.
 
-**Exchange rates.** `FX` in `assets/js/app.js` is a dated snapshot used only to *display* prices
-in local currency. A server can override it by defining `window.REFKA_FX` before app.js loads.
+**Exchange rates.** `FX` in `assets/js/app.js` is a dated snapshot used only to show the amounts in the
+phone demos in the visitor's currency. A server can override it by defining `window.REFKA_FX` before app.js loads.
 
 **Where form requests go.** `LEADS_INBOX` in `assets/js/form.js` (currently
 `community@refka.tech`), delivered by FormSubmit. Before launch, submit the form once on
@@ -115,8 +113,8 @@ refka.tech run in preview mode and send nothing.
 ## Checking a change
 
 Open `index.html` in a browser (the form runs in preview mode), then check at least: English,
-Arabic (right-to-left) and German; a phone-width window; every "Start Free Trial" button; the
-pricing country selector; the legal documents in the footer. The browser console must show no
+Arabic (right-to-left) and German; a phone-width window; every "Start free" button; "Contact us"
+and WhatsApp in the pricing section; the legal documents in the footer. The browser console must show no
 errors, and there must be no horizontal scrolling on a phone.
 
 ## Search engines (SEO)
